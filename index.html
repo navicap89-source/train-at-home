@@ -12,7 +12,14 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>Train at Home</title>
 <style>
+@font-face{font-family:"Google Sans Flex";font-style:normal;font-weight:1 1000;font-stretch:25% 151%;font-display:swap;
+  src:url(fonts/google-sans-flex-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Google Sans Flex";font-style:normal;font-weight:1 1000;font-stretch:25% 151%;font-display:swap;
+  src:url(fonts/google-sans-flex-latin-ext.woff2) format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{
+  --w-body:400;--w-ui:560;--w-strong:620;--w-title:690;--w-num:480;
   --bg:#ffffff;--surface:#f5f4f1;--card:#ffffff;--ink:#202124;--mut:#5f6368;--line:#e4e2dd;
   --acc:#1a73e8;--onacc:#ffffff;--acc2:#e8f0fe;--btn:#202124;--onbtn:#ffffff;
   --warn:#8a4b00;--warnbg:#fdf2df;--back:#1e45b8;--backbg:#e9effc;--wr:#6b2fd6;--wrbg:#f1ebfd;
@@ -22,6 +29,7 @@
   --navh:64px;
 }
 @media (prefers-color-scheme:dark){:root{
+  --w-body:380;--w-ui:540;--w-strong:600;--w-title:660;--w-num:440;
   --bg:#121212;--surface:#1e1f20;--card:#1e1f20;--ink:#e8eaed;--mut:#9aa0a6;--line:#3c4043;
   --acc:#8ab4f8;--onacc:#202124;--acc2:#24324a;--btn:#e8eaed;--onbtn:#202124;
   --warn:#f3b552;--warnbg:#2f2410;--back:#97b3ff;--backbg:#16203a;--wr:#c7a8ff;--wrbg:#231a37;
@@ -30,14 +38,14 @@
   --skin:#d9a782;--shirt:#5f97cc;--pants:#8394a6;--hair:#8a6248;--shoe:#cfd7de;--dbc:#2bc4b0;--floorc:rgba(255,255,255,.12);--matc:rgba(255,255,255,.06);
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Google Sans Text","Google Sans",Roboto,system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:var(--w-body) 16px/1.55 "Google Sans Flex",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body.locked{overflow:hidden}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-h1{font:500 1.9rem/1.2 "Google Sans",Roboto,system-ui,sans-serif;letter-spacing:-.02em;margin:2px 0 6px}
-h2{font:500 1.45rem/1.25 "Google Sans",Roboto,system-ui,sans-serif;letter-spacing:-.01em;margin:0}
-h3{font:500 1.15rem/1.3 "Google Sans",Roboto,system-ui,sans-serif;margin:0}
-.eyebrow,.date{font-size:.75rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+h1{font-family:inherit;font-weight:var(--w-title);font-size:2rem;line-height:1.15;letter-spacing:-.025em;margin:2px 0 6px}
+h2{font-family:inherit;font-weight:var(--w-title);font-size:1.5rem;line-height:1.2;letter-spacing:-.018em;margin:0}
+h3{font-family:inherit;font-weight:var(--w-strong);font-size:1.15rem;line-height:1.3;letter-spacing:-.008em;margin:0}
+.eyebrow,.date{font-size:.75rem;font-weight:var(--w-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
 .sub{color:var(--mut);margin:0 0 12px;font-size:.95rem}
 .lead{color:var(--mut);margin:0 0 16px}
 .mut{color:var(--mut)}
@@ -46,16 +54,16 @@ main{max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 22px)
 section{display:none}section.on{display:block;animation:fade .25s ease}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}}
 /* buttons */
-.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:999px;border:1px solid var(--btn);background:var(--btn);color:var(--onbtn);font-weight:600;font-size:1rem}
+.pill{letter-spacing:.005em;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:999px;border:1px solid var(--btn);background:var(--btn);color:var(--onbtn);font-weight:var(--w-ui);font-size:1rem}
 .pill.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .pill.block{display:flex;width:100%}
 .pill.sm{min-height:42px;padding:0 16px;font-size:.92rem}
 .pill:disabled{opacity:.35}
 .pill.pulse{animation:pulse 1.4s ease 2}
 @keyframes pulse{50%{transform:scale(1.04)}}
-.link{background:none;border:0;color:var(--acc);font-weight:600;min-height:44px;padding:0;font-size:.95rem}
+.link{background:none;border:0;color:var(--acc);font-weight:var(--w-ui);min-height:44px;padding:0;font-size:.95rem}
 .iconbtn{width:48px;height:48px;border-radius:50%;border:0;background:var(--surface);font-size:1.25rem;display:grid;place-items:center}
-.chip{min-height:42px;padding:0 15px;border-radius:21px;border:1px solid var(--line);background:var(--bg);font-size:.9rem;font-weight:600;display:inline-flex;align-items:center}
+.chip{min-height:42px;padding:0 15px;border-radius:21px;border:1px solid var(--line);background:var(--bg);font-size:.9rem;font-weight:var(--w-ui);display:inline-flex;align-items:center}
 .chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .pchips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
 a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
@@ -67,7 +75,7 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .floor{stroke:var(--floorc);stroke-width:2}
 .mat{fill:var(--matc)}
 .t0{background:var(--t0)}.t1{background:var(--t1)}.t2{background:var(--t2)}.t3{background:var(--t3)}.t4{background:var(--t4)}.t5{background:var(--t5)}
-.view{position:absolute;left:14px;top:12px;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.view{position:absolute;left:14px;top:12px;font-size:.72rem;font-weight:var(--w-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 /* today */
 .hero{border-radius:28px;overflow:hidden;margin:18px 0 6px;position:relative}
 .hero-fig svg{display:block;width:100%;height:auto;max-height:230px;margin-top:8px}
@@ -81,16 +89,16 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .tile{flex:none;width:156px;scroll-snap-align:start;border:0;background:none;padding:0;text-align:left}
 .timg{border-radius:18px;overflow:hidden;aspect-ratio:1/1;display:flex;align-items:flex-end}
 .timg svg{width:100%;height:auto;display:block}
-.tt{font-weight:600;margin-top:8px;line-height:1.25}
+.tt{font-weight:var(--w-ui);margin-top:8px;line-height:1.25}
 .ts{font-size:.85rem;color:var(--mut)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:var(--surface);border-radius:20px;padding:12px 8px}
 .wd{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.8rem}
-.wl{color:var(--mut);font-size:.72rem;font-weight:600}
-.wn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:600}
+.wl{color:var(--mut);font-size:.72rem;font-weight:var(--w-ui)}
+.wn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:var(--w-ui)}
 .wd.today .wn{background:var(--ink);color:var(--bg)}
 .wd.future{opacity:.45}
 .wm{display:flex;gap:2px;min-height:18px}
-.mk{font-style:normal;font-size:.64rem;font-weight:700;width:17px;height:17px;border-radius:5px;display:inline-grid;place-items:center}
+.mk{font-style:normal;font-size:.64rem;font-weight:var(--w-strong);width:17px;height:17px;border-radius:5px;display:inline-grid;place-items:center}
 .legend i.ms{background:var(--acc)}.legend i.mm{background:var(--good)}
 .ms{background:var(--acc);color:var(--onacc)}
 .mm{background:var(--good);color:var(--bg)}
@@ -103,22 +111,22 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .lthumb{width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:flex;align-items:flex-end}
 .lthumb svg{width:100%;height:auto;display:block}
 .lt{flex:1;min-width:0}
-.lt .ln{font-weight:600;line-height:1.25}
+.lt .ln{font-weight:var(--w-ui);line-height:1.25}
 .lt .ls{font-size:.86rem;color:var(--mut)}
 .dots{display:flex;gap:4px;flex:none}
 .dots i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line)}
 .dots i.on{background:var(--acc);border-color:var(--acc)}
-.chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:.9rem;font-weight:700}
+.chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:.9rem;font-weight:var(--w-strong)}
 .chk.on{background:var(--good);border-color:var(--good);color:var(--bg)}
 .card{background:var(--surface);border-radius:24px;padding:18px;margin:0 0 14px}
 .card .sub{margin-bottom:6px}
 .card .seg{background:var(--bg)}
-.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 2px;text-align:left;font-weight:600;font-size:1rem}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 2px;text-align:left;font-weight:var(--w-ui);font-size:1rem}
 .hrow:last-child{border-bottom:0}
 .hq{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin:6px 0 2px}
 .hq i{aspect-ratio:1;border-radius:3px;background:var(--none)}
 .hq i.on{background:var(--acc)}.hq i.fut{opacity:.3}
-.hname{display:flex;justify-content:space-between;font-size:.9rem;font-weight:600;margin-top:12px}
+.hname{display:flex;justify-content:space-between;font-size:.9rem;font-weight:var(--w-ui);margin-top:12px}
 .settings{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 /* layers (exercise page + workout mode) */
 .layer{position:fixed;inset:0;z-index:25;background:var(--bg);display:none;flex-direction:column}
@@ -146,7 +154,7 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .foot .pill.ghost{flex:0 0 auto}
 /* notes */
 details{margin-top:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}
+summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:var(--w-ui);cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary::after{content:'';width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-5px 6px 0 10px;transition:transform .2s}
 details[open]>summary::after{transform:rotate(225deg);margin-top:5px}
@@ -157,26 +165,26 @@ ol.cues{margin:0 0 10px;padding-left:22px}ol.cues li{margin:5px 0}
 .n-back{background:var(--backbg)}.n-back b{color:var(--back)}
 .n-wr{background:var(--wrbg)}.n-wr b{color:var(--wr)}
 .rules ul{padding-left:20px;margin:6px 0 12px}.rules li{margin:5px 0}.rules details{border:0}
-.hint{background:var(--acc2);color:var(--acc);border-radius:14px;padding:10px 12px;font-size:.92rem;margin:10px 0 0;font-weight:600}
+.hint{background:var(--acc2);color:var(--acc);border-radius:14px;padding:10px 12px;font-size:.92rem;margin:10px 0 0;font-weight:var(--w-ui)}
 /* tracker */
 .trk{margin-top:16px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
-.row label{font-weight:600;font-size:.95rem}
+.row label{font-weight:var(--w-ui);font-size:.95rem}
 .step{display:flex;align-items:center;gap:6px}
 .step button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:1.5rem;line-height:1}
-.step input{width:72px;height:52px;text-align:center;border:0;border-radius:14px;background:var(--surface);font-size:1.3rem;font-weight:600}
+.step input{width:72px;height:52px;text-align:center;border:0;border-radius:14px;background:var(--surface);font-size:1.35rem;font-weight:var(--w-strong)}
 .step span{width:26px;color:var(--mut);font-size:.9rem}
 .sets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
-.set{min-height:70px;border-radius:18px;border:2px dashed var(--line);background:transparent;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
-.set small{font-weight:500;font-size:.8rem;color:var(--mut)}
+.set{min-height:70px;border-radius:18px;border:2px dashed var(--line);background:transparent;font-weight:var(--w-ui);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
+.set small{font-weight:var(--w-body);font-size:.8rem;color:var(--mut)}
 .set.done{border:2px solid var(--acc);background:var(--acc);color:var(--onacc)}
 .set.done small{color:var(--onacc);opacity:.9}
 .seg{display:flex;background:var(--surface);border-radius:999px;padding:4px;gap:4px;margin-bottom:8px}
-.seg button{flex:1;min-height:42px;border:0;border-radius:999px;background:transparent;font-weight:600;font-size:.92rem;color:var(--mut)}
+.seg button{flex:1;min-height:42px;border:0;border-radius:999px;background:transparent;font-weight:var(--w-ui);font-size:.92rem;color:var(--mut)}
 .seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .last{color:var(--mut);font-size:.88rem;margin-top:10px}
 .feel{margin:14px 0}
-.feel .lbl{font-weight:600;margin-bottom:6px}
+.feel .lbl{font-weight:var(--w-ui);margin-bottom:6px}
 .chip.fg.on{background:var(--good);border-color:var(--good);color:var(--bg)}
 .chip.fn.on{background:var(--niggle);border-color:var(--niggle);color:#202124}
 .chip.fs.on{background:var(--sore);border-color:var(--sore);color:var(--bg)}
@@ -186,7 +194,7 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 .two{display:flex;gap:10px;margin-top:16px}.two .pill{flex:1}
 /* nav */
 #nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);height:calc(var(--navh) + env(safe-area-inset-bottom))}
-#nav button{flex:1;max-width:120px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.74rem;font-weight:600;color:var(--mut)}
+#nav button{flex:1;max-width:120px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.74rem;font-weight:var(--w-ui);color:var(--mut)}
 #nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;padding:4px 18px;box-sizing:content-box;border-radius:16px}
 #nav button.on{color:var(--ink)}
 #nav button.on svg{background:var(--acc2);color:var(--acc)}
@@ -194,44 +202,44 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 #rest{position:fixed;left:0;right:0;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 8px);z-index:30;transform:translateY(calc(100% + var(--navh) + 80px));visibility:hidden;transition:transform .25s,visibility 0s .25s;padding:0 12px}
 #rest.on{transform:none;visibility:visible;transition:transform .25s}
 #rest .in{max-width:640px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:22px;padding:10px 10px 10px 18px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);position:relative;overflow:hidden}
-#rest .t{font-size:1.9rem;font-weight:600;font-variant-numeric:tabular-nums;min-width:86px}
+#rest .t{font-size:1.9rem;font-weight:var(--w-num);letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-width:86px}
 #rest .l{flex:1;font-size:.88rem;opacity:.8;line-height:1.3}
-#rest button{min-height:48px;min-width:58px;border-radius:999px;border:0;background:rgba(127,127,127,.3);color:inherit;font-weight:600}
+#rest button{min-height:48px;min-width:58px;border-radius:999px;border:0;background:rgba(127,127,127,.3);color:inherit;font-weight:var(--w-ui)}
 #rest .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);width:0}
 #rest.go .in{background:var(--acc);color:var(--onacc)}
 /* hold overlay */
 #ov{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 16px)}
 #ov.on{display:flex}
 #ov .in{max-width:520px;width:100%;margin:auto;text-align:center}
-#ov .ex{font:500 1.4rem/1.3 "Google Sans",Roboto,system-ui,sans-serif}
+#ov .ex{font-weight:var(--w-title);font-size:1.45rem;line-height:1.25;letter-spacing:-.015em}
 #ov .fig{border-radius:24px;overflow:hidden;margin:14px 0;background:var(--t5)}
 #ov .fig svg{width:100%;height:auto;display:block}
 #ov .lbl{font-size:1.05rem;color:var(--mut);min-height:1.6em}
-#ov .big{font-size:5.5rem;font-weight:500;font-variant-numeric:tabular-nums;line-height:1;margin:6px 0 10px}
+#ov .big{font-size:6rem;font-weight:var(--w-num);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;margin:6px 0 10px}
 #ov .pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 #ov .pbar i{display:block;height:100%;background:var(--acc);width:0}
 #ov .nx{color:var(--mut);font-size:.9rem;margin-top:8px;min-height:1.4em}
 #ov .cue{font-size:.95rem;margin-top:8px;min-height:1.4em}
 #ov .btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px}
-#ov .btns button{min-height:54px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+#ov .btns button{min-height:54px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:var(--w-ui)}
 #ov.prep .big{color:var(--mut)}
 /* log */
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
 .stat{background:var(--surface);border-radius:20px;padding:14px}
-.stat .v{font:500 2rem/1.1 "Google Sans",Roboto,system-ui,sans-serif}
+.stat .v{font-weight:var(--w-strong);font-size:2.1rem;line-height:1.1;letter-spacing:-.02em}
 .stat .k{font-size:.82rem;color:var(--mut)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
-.cal .h{font-size:.7rem;font-weight:600;color:var(--mut);text-align:center}
+.cal .h{font-size:.7rem;font-weight:var(--w-ui);color:var(--mut);text-align:center}
 .cal .c{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-radius:12px;font-size:.8rem;min-height:52px}
 .cal .c.today{outline:2px solid var(--ink)}
 .cal .c.future{opacity:.35}
 .cal .c .mks{display:flex;gap:2px}
 .fr{display:flex;align-items:center;gap:10px;margin:10px 0}
-.fr .fl{width:88px;font-size:.88rem;font-weight:600;flex:none}
+.fr .fl{width:88px;font-size:.88rem;font-weight:var(--w-ui);flex:none}
 .sq{display:flex;gap:4px;flex-wrap:wrap}
 .sq i,.legend i{width:16px;height:16px;border-radius:4px;display:inline-block;background:var(--none)}
 .f-good{background:var(--good)!important}.f-niggle{background:var(--niggle)!important}.f-sore{background:var(--sore)!important}
-.readout{font-weight:600;min-height:1.5em;margin:6px 0}
+.readout{font-weight:var(--w-ui);min-height:1.5em;margin:6px 0}
 .chart svg{width:100%;height:auto;display:block}
 .chart .grid{stroke:var(--line);stroke-width:1}
 .chart .ax{fill:var(--mut);font-size:10px}
@@ -243,14 +251,14 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 .chiprail::-webkit-scrollbar{display:none}.chiprail .chip{flex:none}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mut);font-weight:600;font-size:.78rem}
+th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
 .entry{border-bottom:1px solid var(--line);padding:12px 0}
 .entry .eh{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.tag{font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em}
+.tag{font-size:.7rem;font-weight:var(--w-strong);padding:3px 9px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em}
 .tag.s{background:var(--acc);color:var(--onacc)}.tag.m{background:var(--good);color:var(--bg)}
 .del{min-height:40px;min-width:40px;border-radius:50%;border:0;background:transparent;color:var(--mut);font-size:1rem}
 .entry ul{margin:6px 0 0;padding-left:18px;font-size:.92rem}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;z-index:50;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;z-index:50;font-weight:var(--w-ui);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 </style>
 </head>
@@ -671,7 +679,7 @@ function habitsProgress(){
     for(let i=0;i<28;i++){const ds=dstr(addDays(start,i)),on=!!(HAB[ds]&&HAB[ds][x.id]);if(on)cnt++;cells+=`<i class="${on?'on':''}" title="${fmtDate(ds)}: ${on?'done':'not done'}"></i>`}
     let st=0,d=new Date();if(!(HAB[t]&&HAB[t][x.id]))d=addDays(d,-1);
     while(HAB[dstr(d)]&&HAB[dstr(d)][x.id]){st++;d=addDays(d,-1)}
-    body+=`<div class="hname"><span>${esc(x.name)}</span><span class="mut" style="font-weight:500">${cnt}/28 days${st>1?` · ${st}-day streak`:''}</span></div><div class="hq">${cells}</div>`});
+    body+=`<div class="hname"><span>${esc(x.name)}</span><span class="mut" style="font-weight:var(--w-body)">${cnt}/28 days${st>1?` · ${st}-day streak`:''}</span></div><div class="hq">${cells}</div>`});
   return `<div class="card"><h3>Daily habits</h3><div class="sub">Last 4 weeks, oldest first – today is the last square</div>${body}
   <div class="legend"><span><i style="background:var(--acc)"></i>Done</span><span><i></i>Not done</span></div></div>`;
 }
@@ -682,7 +690,7 @@ function renderToday(){
   const hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
   const alt=sg.kind==='s'?'<button class="link" data-a="flow">Or do the 10-minute mobility flow</button>':sg.kind==='m'?'<button class="link" data-a="startwk">Or start a strength workout</button>':'';
   v.innerHTML=`<div class="date">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</div><h1>${greet}</h1>
-  ${staleBanner()}
+  ${staleBanner()}${backupBanner()}
   <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Suggested today</div><h2>${sg.title}</h2><p>${esc(sg.sub)}</p>
    ${sg.btn?`<button class="pill" data-a="${sg.kind==='s'?'startwk':'flow'}">${sg.btn}</button>`:''}</div></div>${alt}
   ${habitsCard()}
@@ -790,7 +798,7 @@ function renderTracker(id){
   const ps=ex.perSide?' per side':'';
   el.innerHTML=`${ex.variants?`<div class="seg">${ex.variants.map((nm,i)=>`<button class="${d.v===i?'on':''}" data-a="var" data-ex="${id}" data-i="${i}">${esc(nm)}</button>`).join('')}</div>`:''}
   ${ex.weighted?`<div class="row"><label>Weight${ex.optW?' <span class="mut">(optional)</span>':''}</label><div class="step"><button data-a="w-" data-ex="${id}" aria-label="Less weight">−</button><input inputmode="decimal" data-f="w" data-ex="${id}" value="${d.w}" aria-label="Weight in kg"><span>kg</span><button data-a="w+" data-ex="${id}" aria-label="More weight">+</button></div></div>`:''}
-  <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:400">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}" aria-label="${ex.unit==='sec'?'Seconds':'Reps'}"><span>${ex.unit==='sec'?'s':''}</span><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
+  <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}" aria-label="${ex.unit==='sec'?'Seconds':'Reps'}"><span>${ex.unit==='sec'?'s':''}</span><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
   <div class="sets">${d.sets.map((s,i)=>`<button class="set ${s?'done':''}" data-a="set" data-ex="${id}" data-i="${i}">${s?'✓ Set '+(i+1):'Set '+(i+1)}<small>${s?((ex.weighted&&s.w?s.w+' kg × ':'× ')+s.r+(ex.unit==='sec'?' s':'')):'tap when done'}</small></button>`).join('')}</div>
   ${ex.timed?`<button class="pill block" style="margin-top:12px" data-a="hold" data-ex="${id}">⏱ Hold timer · ${d.r} s left, then right</button>`:''}
   <div class="last">${L?`Last time (${fmtDate(L.date)}${ex.variants&&L.it.v!=null?', '+esc(ex.variants[L.it.v]):''}): ${esc(setsText(L.it,ex))}`:'No history yet – start light and own the form.'}</div>`;
@@ -874,8 +882,38 @@ function renderLog(){
   <div class="rowh"><h3>History</h3><span class="mut">${LOG.length} session${LOG.length===1?'':'s'}</span></div>
   ${shown.length?shown.map(entryHTML).join(''):'<p class="mut">Nothing logged yet. Finish a workout and tap “Save workout”.</p>'}
   ${hist.length>shown.length?`<button class="pill ghost block" style="margin-top:12px" data-a="histall">Show all ${hist.length}</button>`:''}
-  <div class="card" style="margin-top:22px"><h3>Backup</h3><div class="sub">Clearing Chrome’s site data wipes the log. Keep a copy now and then.</div>
-   <div class="two"><button class="pill ghost" data-a="export">Export</button><button class="pill ghost" data-a="import">Import</button></div></div>`;
+  ${backupCard()}`;
+}
+
+/* ---------- keeping data safe ---------- */
+let PERSIST=null;
+function hasData(){return LOG.length>0||Object.keys(HAB).length>0}
+function backupAge(){return SET.lastBackup?daysBetween(SET.lastBackup,today()):null}
+function backupCard(){
+  const age=backupAge();
+  return `<div class="card" style="margin-top:22px" id="bkCard"><h3>Keep your data safe</h3>
+  <div class="sub">Your log lives in Chrome on this phone. Back it up to Google Drive so a reset or a new phone can’t wipe it.</div>
+  <ul class="sum">
+   <li><span>Protected from automatic clearing</span><span>${PERSIST===true?'✓ Yes':PERSIST===false?'Not yet':'Checking…'}</span></li>
+   <li><span>Last backup</span><span>${age==null?'Never':age===0?'Today':age===1?'Yesterday':age+' days ago'}</span></li>
+  </ul>
+  <button class="pill block" data-a="export">Back up now</button>
+  <button class="pill ghost block" style="margin-top:8px" data-a="import">Restore from a backup file</button>
+  <div class="mut" style="font-size:.82rem;margin-top:10px">“Back up now” opens Android’s share sheet: choose <b>Drive</b> (or Gmail to yourself). To restore, pick that file here – entries you already have aren’t duplicated.</div></div>`;
+}
+function backupBanner(){
+  if(!hasData()||LOG.length+Object.keys(HAB).length<4)return '';
+  const age=backupAge();if(age!=null&&age<14)return '';
+  if(SET.backupSnooze&&daysBetween(SET.backupSnooze,today())<0)return '';
+  return `<div class="banner" style="background:var(--acc2)"><div><b>Back up your progress</b><br><span class="mut">${age==null?'You haven’t made a backup yet.':`Last backup ${age} days ago.`} Takes 10 seconds.</span></div>
+  <div class="bb"><button class="pill sm" data-a="export">Back up now</button><button class="pill sm ghost" data-a="snooze">Later</button></div></div>`;
+}
+async function doBackup(){
+  const name=`training-backup-${today()}.json`,json=JSON.stringify({app:'train-at-home',version:2,exported:new Date().toISOString(),log:LOG,habits:HAB,settings:SET},null,1);
+  const done=()=>{SET.lastBackup=today();store.set(K.set,SET);toast('Backup saved ✓');if(TAB==='log'||TAB==='today')show(TAB,true)};
+  try{const file=new File([json],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Training backup'});done();return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(new Blob([json],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);done();
 }
 
 /* ---------- navigation ---------- */
@@ -944,8 +982,8 @@ document.addEventListener('click',ev=>{
   case 'metric':PROG.metric=b.dataset.m;renderLog();break;
   case 'histall':PROG.all=true;renderLog();break;
   case 'del':if(confirm('Delete this entry?')){LOG=LOG.filter(e=>String(e.id)!==b.dataset.id);store.set(K.log,LOG);renderLog()}break;
-  case 'export':{const blob=new Blob([JSON.stringify({app:'train-at-home',version:1,exported:new Date().toISOString(),log:LOG,habits:HAB},null,1)],{type:'application/json'});
-    const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=`training-log-${today()}.json`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);break}
+  case 'export':doBackup();break;
+  case 'snooze':SET.backupSnooze=dstr(addDays(new Date(),7));store.set(K.set,SET);show(TAB,true);break;
   case 'import':$('imp').click();break;
   }
 });
@@ -967,6 +1005,7 @@ $('imp').addEventListener('change',ev=>{const file=ev.target.files[0];if(!file)r
 
 /* ---------- boot ---------- */
 history.replaceState({d:0},'');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).then(v=>{PERSIST=v;const c=$('bkCard');if(c)c.outerHTML=backupCard()}).catch(()=>{PERSIST=false});
 show('today');
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
