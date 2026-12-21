@@ -126,7 +126,20 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .hrow:last-child{border-bottom:0}
 .syncst{font-weight:var(--w-ui);font-size:.92rem;margin:8px 0 2px;color:var(--good)}
 .syncst.error{color:var(--sore)}.syncst.offline,.syncst.syncing{color:var(--mut)}
-.syncdot{letter-spacing:.04em;text-transform:none;font-size:.78rem}
+.syncdot{font-size:inherit}
+.today-date{margin:-2px 0 0}
+.hero.done .hero-txt{padding:22px}
+.hero-txt h2+.pill{margin-top:14px}
+.hq i.tday,.legend i.tday{box-shadow:inset 0 0 0 2px var(--ink)}
+#sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4)}
+#sheet.on{display:flex}
+#sheet .sh{background:var(--bg);border-radius:28px 28px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);max-width:560px;width:100%;margin:0 auto;animation:shup .2s ease-out}
+#sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px}
+#sheet h3{margin:0 0 6px;font-size:1.2rem}
+#sheet p{margin:0 0 20px;color:var(--mut)}
+#sheet .pill{width:100%;margin-top:8px}
+#sheet .pill.danger{background:var(--sore);color:#fff;border-color:var(--sore)}
+@keyframes shup{from{transform:translateY(100%)}to{transform:none}}
 .syncdot.ok{color:var(--good)}.syncdot.error{color:var(--sore)}
 .hq{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin:6px 0 2px}
 .hq i{aspect-ratio:1;border-radius:3px;background:var(--none)}
@@ -290,6 +303,8 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
   <button data-a="rest+">+15</button><button data-a="restskip">Skip</button>
   <div class="bar" id="restBar"></div>
 </div></div>
+
+<div id="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="grab"></div><h3 id="shT"></h3><p id="shP"></p><button class="pill" id="shOk" data-a="shok"></button><button class="pill ghost" data-a="shno">Cancel</button></div></div>
 
 <div id="ov" aria-live="polite"><div class="in">
   <div class="ex" id="ovEx"></div>
@@ -592,7 +607,9 @@ const sortLog=()=>LOG.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.id-y.id);
 
 /* ---------- layers (exercise page, workout mode, timer) with Android back-button support ---------- */
 const LAYERS=[];
-const CLOSERS={page:()=>{$('page').innerHTML='';afterClose()},wk:()=>{$('wk').innerHTML='';afterClose()},ov:()=>finishHO()};
+const CLOSERS={page:()=>{$('page').innerHTML='';afterClose()},wk:()=>{$('wk').innerHTML='';afterClose()},ov:()=>finishHO(),sheet:()=>{const f=SH.yes?SH.fn:null;SH.fn=null;SH.yes=false;f&&f()}};
+const SH={fn:null,yes:false};
+function ask(title,text,ok,fn,danger){SH.fn=fn;SH.yes=false;$('shT').textContent=title;$('shP').textContent=text;const b=$('shOk');b.textContent=ok;b.classList.toggle('danger',!!danger);openLayer('sheet')}
 function openLayer(n){LAYERS.push(n);history.pushState({d:LAYERS.length},'');$(n).classList.add('on');document.body.classList.add('locked')}
 function closeTop(){if(LAYERS.length)history.back()}
 function closeAll(){if(LAYERS.length)history.go(-LAYERS.length)}
@@ -659,7 +676,7 @@ function suggestion(){
   const gap=lastS?daysBetween(lastS.date,t):99;
   if(!strToday&&gap>=2)return{kind:'s',title:'Strength day',sub:`${STR.length} exercises · about 35 minutes${lastS?' · last one '+(gap===2?'2 days ago':gap+' days ago'):''}`,btn:'Start workout'};
   if(!mobToday)return{kind:'m',title:'Mobility flow',sub:strToday?'10 minutes · a good cool-down after today’s strength':'10 minutes · strength again '+(gap===1?'tomorrow':'soon'),btn:'Start the flow'};
-  return{kind:'done',title:'All done for today',sub:'Nice work. Recovery is part of the plan.',btn:null};
+  return{kind:'done',title:'All done for today',sub:'',btn:null};
 }
 function weekStrip(){
   const now=new Date(),mon=addDays(now,-((now.getDay()+6)%7)),t=today();let h='<div class="week">';
@@ -681,12 +698,12 @@ function habitsCard(){
 function habitsProgress(){
   const t=today(),start=addDays(new Date(),-27);let body='';
   HABITS.forEach(x=>{let cells='',cnt=0;
-    for(let i=0;i<28;i++){const ds=dstr(addDays(start,i)),on=!!(HAB[ds]&&HAB[ds][x.id]);if(on)cnt++;cells+=`<i class="${on?'on':''}" title="${fmtDate(ds)}: ${on?'done':'not done'}"></i>`}
+    for(let i=0;i<28;i++){const ds=dstr(addDays(start,i)),on=!!(HAB[ds]&&HAB[ds][x.id]);if(on)cnt++;cells+=`<i class="${on?'on':''}${i===27?' tday':''}" title="${fmtDate(ds)}: ${on?'done':'not done'}"></i>`}
     let st=0,d=new Date();if(!(HAB[t]&&HAB[t][x.id]))d=addDays(d,-1);
     while(HAB[dstr(d)]&&HAB[dstr(d)][x.id]){st++;d=addDays(d,-1)}
     body+=`<div class="hname"><span>${esc(x.name)}</span><span class="mut" style="font-weight:var(--w-body)">${cnt}/28 days${st>1?` · ${st}-day streak`:''}</span></div><div class="hq">${cells}</div>`});
-  return `<div class="card"><h3>Daily habits</h3><div class="sub">Last 4 weeks, oldest first – today is the last square</div>${body}
-  <div class="legend"><span><i style="background:var(--acc)"></i>Done</span><span><i></i>Not done</span></div></div>`;
+  return `<div class="card"><h3>Daily habits</h3>${body}
+  <div class="legend"><span><i style="background:var(--acc)"></i>Done</span><span><i></i>Not done</span><span><i class="tday"></i>Today</span></div></div>`;
 }
 
 /* ---------- Today ---------- */
@@ -694,9 +711,10 @@ function renderToday(){
   const v=$('v-today'),sg=suggestion(),hx=byId(sg.kind==='s'?'rdl':sg.kind==='m'?'catcow':'twist'),k=figKit(hx,sg.kind==='done');
   const hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
   const alt=sg.kind==='s'?'<button class="pill ghost block alt" data-a="flow">Do the 10-minute mobility flow instead</button>':sg.kind==='m'?'<button class="pill ghost block alt" data-a="startwk">Start a strength workout instead</button>':'';
-  v.innerHTML=`<div class="date" style="display:flex;justify-content:space-between;gap:8px"><span>${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</span>${syncDot()}</div><h1>${greet}</h1>
+  const done=sg.kind==='done';
+  v.innerHTML=`<h1>${greet}</h1><div class="sub today-date">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}${syncDot()}</div>
   ${staleBanner()}${backupBanner()}
-  <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Suggested today</div><h2>${sg.title}</h2><p>${esc(sg.sub)}</p>
+  <div class="hero t${hx.t}${done?' done':''}">${done?'':`<div class="hero-fig">${k.svg}</div>`}<div class="hero-txt">${done?'':'<div class="eyebrow">Suggested today</div>'}<h2>${sg.title}</h2>${sg.sub?`<p>${esc(sg.sub)}</p>`:''}
    ${sg.btn?`<button class="pill" data-a="${sg.kind==='s'?'startwk':'flow'}">${sg.btn}</button>`:''}</div></div>${alt}
   ${habitsCard()}
   <div class="rowh"><h3>This week</h3><button class="link" data-a="tab" data-t="log">See progress</button></div>${weekStrip()}
@@ -721,7 +739,7 @@ function rulesCard(){
 function renderStrength(){
   const v=$('v-strength'),n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today(),hx=byId('rdl'),k=figKit(hx);
   v.innerHTML=`<h1>Strength</h1>${staleBanner()}
-  <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Workout</div><h2>Strength session</h2><p>Six exercises, three sets each, with a rest timer between sets.</p>
+  <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Workout</div><h2>Strength session</h2>
    <button class="pill" data-a="startwk">${started?`Continue · ${n} of ${STR.length} done`:'Start workout'}</button></div></div>
   <div class="list">${STR.map((ex,i)=>{const t=figKit(ex,true),d=DRAFT.ex[ex.id],c=d.sets.filter(Boolean).length;
     return `<button class="lrow" data-a="startwk" data-i="${i}" aria-label="${esc(ex.name)}, ${c} of 3 sets done"><div class="lthumb t${ex.t}">${t.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div><div class="dots">${d.sets.map(x=>`<i class="${x?'on':''}"></i>`).join('')}</div></button>`}).join('')}</div>`;
@@ -732,7 +750,7 @@ function renderStrength(){
 function renderMobility(){
   const v=$('v-mobility'),hx=byId('catcow'),k=figKit(hx);
   v.innerHTML=`<h1>Mobility</h1>
-  <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Guided</div><h2>10-minute flow</h2><p>All four stretches with timers, side switches and beeps. Keep the screen on.</p><button class="pill" data-a="flow">Start the flow</button></div></div>
+  <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Guided</div><h2>10-minute flow</h2><button class="pill" data-a="flow">Start the flow</button></div></div>
   <div class="list" id="mobList"></div><p class="sub center" id="mobCount"></p>`;
   updMobCount();hookFigs(v);
 }
@@ -869,7 +887,7 @@ function renderLog(){
     return{d:fmtDate(e.date),y:metric==='w'?b.w:b.r,txt:`${fmtDate(e.date)}${vn}: ${ex.weighted&&b.w?b.w+' kg × ':''}${b.r}${ex.unit==='sec'?' s':' reps'}`}});
   const unitLbl=metric==='w'?'kg, top set':(ex.unit==='sec'?'seconds, best set':'reps, best set');
   const hist=LOG.slice().reverse(),shown=PROG.all?hist:hist.slice(0,8);
-  v.innerHTML=`<div class="date">Saved on this phone</div><h1>Progress</h1>
+  v.innerHTML=`<h1>Progress</h1>
   <div class="stats"><div class="stat"><div class="v">${wk.filter(e=>e.type==='strength').length}<span class="mut" style="font-size:1rem"> / 3</span></div><div class="k">strength sessions this week</div></div>
    <div class="stat"><div class="v">${wk.filter(e=>e.type==='mobility').length}<span class="mut" style="font-size:1rem"> / 7</span></div><div class="k">mobility sessions this week</div></div></div>
   <div class="card"><h3>Last 4 weeks</h3>${calendar()}<div class="legend"><span><i class="mk ms">S</i>Strength</span><span><i class="mk mm">M</i>Mobility</span></div></div>
@@ -1011,7 +1029,7 @@ function syncCard(){
    <button class="pill block" data-a="signin" ${SY.state==='signing'?'disabled':''}>${SY.state==='signing'?'Opening Google…':'Sign in with Google'}</button>`}</div>`;
 }
 function updSyncUI(){const c=$('syncCard');if(c)c.outerHTML=syncCard();const t=$('syncDot');if(t)t.outerHTML=syncDot()}
-function syncDot(){return `<span id="syncDot" class="syncdot ${SY.user?SY.state:'none'}">${SY.user?(SY.state==='ok'?'✓ Synced':SY.state==='syncing'?'Syncing…':SY.state==='offline'?'Offline':'Sync issue'):''}</span>`}
+function syncDot(){const bad=SY.user&&(SY.state==='offline'||SY.state==='error');return `<span id="syncDot" class="syncdot ${bad?SY.state:'none'}">${bad?(SY.state==='offline'?' · Offline – will sync later':' · Sync issue – see Settings'):''}</span>`}
 addEventListener('online',()=>syncNow());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
 setInterval(()=>{if(document.visibilityState==='visible'&&SY.user&&Date.now()-(SET.lastSync||0)>60000)syncNow()},30000);
@@ -1033,6 +1051,7 @@ function tickSet(ex,d,val){
   const k=STR.indexOf(ex);startRest(left?`Rest · set ${i+2} next`:(k<STR.length-1?`Rest · next up: ${short(STR[k+1])}`:'Rest · then finish'),restFor(ex));
   if(navigator.vibrate)navigator.vibrate(30);
 }
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeTop()});
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const a=b.dataset.a,id=b.dataset.ex,ex=id&&byId(id),d=id&&DRAFT.ex[id];
@@ -1071,7 +1090,7 @@ document.addEventListener('click',ev=>{
     if(!items.length){toast('Tick at least one set first');break}
     LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,back:DRAFT.back,wrist:DRAFT.wrist,note:(DRAFT.note||'').trim()});
     sortLog();store.set(K.log,LOG);DRAFT=freshDraft();saveDraft();hideRest();TAB='log';closeAll();if(!LAYERS.length)show('log');toast('Workout saved ✓');break}
-  case 'discard':if(confirm('Clear all ticked sets for this workout?')){DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)}break;
+  case 'discard':ask('Discard this workout?','All ticked sets will be cleared.','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
   case 'flow':{let segs=[];MOBX.forEach((x,i)=>segs=segs.concat(segsMob(x,i===0)));
     runSegs(segs,()=>{MOBX.forEach(x=>MOB.done[x.id]=true);saveMob();syncMobLog();updMobCount();if(!LAYERS.length)show(TAB,true);toast('Flow complete · logged ✓')});break}
   case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();syncMobLog();updMobCount()});break;
@@ -1082,10 +1101,13 @@ document.addEventListener('click',ev=>{
   case 'prog':PROG.id=id;renderLog();break;
   case 'metric':PROG.metric=b.dataset.m;renderLog();break;
   case 'histall':PROG.all=true;renderLog();break;
-  case 'del':if(confirm('Delete this entry?')){LOG=LOG.filter(e=>String(e.id)!==b.dataset.id);store.set(K.log,LOG);renderLog()}break;
+  case 'del':{const id=b.dataset.id,e=LOG.find(x=>String(x.id)===id);if(!e)break;
+    ask('Delete this entry?',`${e.type==='mobility'?'Mobility':'Strength'} · ${fmtDate(e.date)}. This can’t be undone.`,'Delete',()=>{LOG=LOG.filter(x=>String(x.id)!==id);store.set(K.log,LOG);renderLog()},true);break}
+  case 'shok':SH.yes=true;closeTop();break;
+  case 'shno':closeTop();break;
   case 'export':doBackup();break;
   case 'signin':signIn();break;
-  case 'signout':if(confirm('Sign out? Your data stays on this device; it just stops syncing.'))signOutNow();break;
+  case 'signout':ask('Sign out?','Your data stays on this phone; it just stops syncing.','Sign out',signOutNow);break;
   case 'syncnow':syncNow();break;
   case 'snooze':SET.backupSnooze=dstr(addDays(new Date(),7));store.set(K.set,SET);show(TAB,true);break;
   case 'import':$('imp').click();break;
