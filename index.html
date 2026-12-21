@@ -123,6 +123,10 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .card .seg{background:var(--bg)}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 2px;text-align:left;font-weight:var(--w-ui);font-size:1rem}
 .hrow:last-child{border-bottom:0}
+.syncst{font-weight:var(--w-ui);font-size:.92rem;margin:8px 0 2px;color:var(--good)}
+.syncst.error{color:var(--sore)}.syncst.offline,.syncst.syncing{color:var(--mut)}
+.syncdot{letter-spacing:.04em;text-transform:none;font-size:.78rem}
+.syncdot.ok{color:var(--good)}.syncdot.error{color:var(--sore)}
 .hq{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin:6px 0 2px}
 .hq i{aspect-ratio:1;border-radius:3px;background:var(--none)}
 .hq i.on{background:var(--acc)}.hq i.fut{opacity:.3}
@@ -689,7 +693,7 @@ function renderToday(){
   const v=$('v-today'),sg=suggestion(),hx=byId(sg.kind==='s'?'rdl':sg.kind==='m'?'catcow':'twist'),k=figKit(hx,sg.kind==='done');
   const hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
   const alt=sg.kind==='s'?'<button class="link" data-a="flow">Or do the 10-minute mobility flow</button>':sg.kind==='m'?'<button class="link" data-a="startwk">Or start a strength workout</button>':'';
-  v.innerHTML=`<div class="date">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</div><h1>${greet}</h1>
+  v.innerHTML=`<div class="date" style="display:flex;justify-content:space-between;gap:8px"><span>${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</span>${syncDot()}</div><h1>${greet}</h1>
   ${staleBanner()}${backupBanner()}
   <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Suggested today</div><h2>${sg.title}</h2><p>${esc(sg.sub)}</p>
    ${sg.btn?`<button class="pill" data-a="${sg.kind==='s'?'startwk':'flow'}">${sg.btn}</button>`:''}</div></div>${alt}
@@ -882,7 +886,7 @@ function renderLog(){
   <div class="rowh"><h3>History</h3><span class="mut">${LOG.length} session${LOG.length===1?'':'s'}</span></div>
   ${shown.length?shown.map(entryHTML).join(''):'<p class="mut">Nothing logged yet. Finish a workout and tap “Save workout”.</p>'}
   ${hist.length>shown.length?`<button class="pill ghost block" style="margin-top:12px" data-a="histall">Show all ${hist.length}</button>`:''}
-  ${backupCard()}`;
+  ${syncCard()}${backupCard()}`;
 }
 
 /* ---------- keeping data safe ---------- */
@@ -902,6 +906,7 @@ function backupCard(){
   <div class="mut" style="font-size:.82rem;margin-top:10px">“Back up now” opens Android’s share sheet: choose <b>Drive</b> (or Gmail to yourself). To restore, pick that file here – entries you already have aren’t duplicated.</div></div>`;
 }
 function backupBanner(){
+  if(SET.syncUid)return '';
   if(!hasData()||LOG.length+Object.keys(HAB).length<4)return '';
   const age=backupAge();if(age!=null&&age<14)return '';
   if(SET.backupSnooze&&daysBetween(SET.backupSnooze,today())<0)return '';
@@ -915,6 +920,95 @@ async function doBackup(){
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Training backup'});done();return}}catch(e){if(e&&e.name==='AbortError')return}
   const u=URL.createObjectURL(new Blob([json],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);done();
 }
+
+/* ---------- cloud sync: Google sign-in + Firestore (one private document per user) ---------- */
+const FB_CFG={apiKey:"AIzaSyBM_nZ_5QFSh8KxnBrRr6xxWJjs-AIfsxI",authDomain:"train-at-home-c4400.firebaseapp.com",projectId:"train-at-home-c4400",
+  storageBucket:"train-at-home-c4400.firebasestorage.app",messagingSenderId:"924806932986",appId:"1:924806932986:web:62e1e81d4ce1b282e91c43"};
+const K_SH='hr.sync.base.v1';
+const SY={fb:null,user:null,state:'off',err:'',timer:null,busy:false,again:false};
+const _rawSet=store.set;
+store.set=(k,v)=>{_rawSet(k,v);if(k===K.log||k===K_H)markDirty()};
+function markDirty(){if(!SY.user)return;clearTimeout(SY.timer);SY.timer=setTimeout(syncNow,1200)}
+async function fbLoad(){
+  if(SY.fb)return SY.fb;
+  const[app,auth,fs]=await Promise.all([import('./firebase/firebase-app.js'),import('./firebase/firebase-auth.js'),import('./firebase/firebase-firestore-lite.js')]);
+  const a=app.initializeApp(FB_CFG),au=auth.getAuth(a),db=fs.getFirestore(a);
+  SY.fb={app,auth,fs,au,db};
+  try{await auth.getRedirectResult(au)}catch(e){SY.state='error';SY.err=errMsg(e)}
+  auth.onAuthStateChanged(au,u=>{SY.user=u;SET.syncUid=u?u.uid:null;_rawSet(K.set,SET);
+    if(u)syncNow();else if(SY.state!=='error')SY.state='off';updSyncUI()});
+  return SY.fb;
+}
+function errMsg(e){const c=String((e&&e.code)||'');
+  if(c.includes('unauthorized-domain'))return 'This address isn’t allowed yet. In Firebase: Authentication → Settings → Authorized domains → add navicap89-source.github.io.';
+  if(c.includes('permission-denied'))return 'Firebase refused access. Publish the Firestore security rule (Firestore → Rules).';
+  if(!navigator.onLine||c.includes('network')||c.includes('unavailable')||c.includes('deadline'))return 'No connection – will sync when you’re back online.';
+  if(c.includes('popup-blocked'))return 'The sign-in window was blocked. Try again.';
+  return 'Sync problem: '+((e&&e.message)||c||'unknown');}
+async function signIn(){
+  SY.state='signing';SY.err='';updSyncUI();
+  try{const F=await fbLoad(),pr=new F.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
+    try{await F.auth.signInWithPopup(F.au,pr)}
+    catch(e){const c=String(e.code||'');
+      if(c.includes('popup-closed')||c.includes('cancelled-popup')){SY.state='off';updSyncUI();return}
+      if(c.includes('popup-blocked')||c.includes('operation-not-supported')){await F.auth.signInWithRedirect(F.au,pr);return}
+      throw e}
+  }catch(e){SY.state='error';SY.err=errMsg(e);updSyncUI()}
+}
+async function signOutNow(){if(!SY.fb)return;await SY.fb.auth.signOut(SY.fb.au);SY.state='off';SET.syncUid=null;_rawSet(K.set,SET);updSyncUI();toast('Signed out · your data stays on this device')}
+/* three-way merge: what changed on this device since the last sync wins over the cloud copy, and vice versa; deletions carry over */
+const byKey=a=>{const m={};(a||[]).forEach(e=>{if(e&&e.id!=null)m[String(e.id)]=e});return m};
+function merge3(base,loc,rem){const out={};
+  for(const k of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){
+    const b=JSON.stringify(base[k]),l=JSON.stringify(loc[k]),r=JSON.stringify(rem[k]);
+    const v=l===r?loc[k]:l===b?rem[k]:r===b?loc[k]:(loc[k]!==undefined?loc[k]:rem[k]);
+    if(v!==undefined)out[k]=v}
+  return out}
+const flatHab=h=>{const o={};for(const d in h||{})for(const k in h[d])if(h[d][k])o[d+'|'+k]=true;return o};
+const unflatHab=o=>{const h={};for(const key in o){const[d,k]=key.split('|');(h[d]=h[d]||{})[k]=true}return h};
+function mergeAll(base,rem){
+  const log=Object.values(merge3(byKey(base.log),byKey(LOG),byKey(rem.log))).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.id-y.id);
+  return{log:JSON.parse(JSON.stringify(log)),habits:unflatHab(merge3(flatHab(base.habits),flatHab(HAB),flatHab(rem.habits)))};
+}
+async function syncNow(){
+  if(!SY.user||!SY.fb)return;if(SY.busy){SY.again=true;return}
+  SY.busy=true;SY.state='syncing';updSyncUI();
+  try{
+    const F=SY.fb,uid=SY.user.uid,ref=F.fs.doc(F.db,'users',uid);
+    const sh=store.get(K_SH,null),base=sh&&sh.uid===uid?sh:{log:[],habits:{}},first=!(sh&&sh.uid===uid);
+    let m;
+    await F.fs.runTransaction(F.db,async tx=>{
+      const snap=await tx.get(ref),rem=snap.exists()?snap.data():{};
+      m=mergeAll(base,{log:rem.log||[],habits:rem.habits||{}});
+      const same=JSON.stringify(m.log)===JSON.stringify(rem.log||[])&&JSON.stringify(flatHab(m.habits))===JSON.stringify(flatHab(rem.habits||{}));
+      if(!same)tx.set(ref,{log:m.log,habits:m.habits,app:'train-at-home',updated:F.fs.serverTimestamp()});
+    });
+    const changed=JSON.stringify(m.log)!==JSON.stringify(LOG)||JSON.stringify(flatHab(m.habits))!==JSON.stringify(flatHab(HAB));
+    LOG=m.log;HAB=m.habits;_rawSet(K.log,LOG);_rawSet(K_H,HAB);_rawSet(K_SH,{uid,log:m.log,habits:m.habits});
+    SY.state='ok';SY.err='';SET.lastSync=Date.now();_rawSet(K.set,SET);
+    if(first)toast('Synced with your Google account ✓');
+    if(changed&&!LAYERS.length)show(TAB,true);
+  }catch(e){SY.state=navigator.onLine?'error':'offline';SY.err=errMsg(e)}
+  SY.busy=false;updSyncUI();
+  if(SY.again){SY.again=false;syncNow()}
+}
+function timeAgo(ms){const m=Math.round((Date.now()-ms)/6e4);return m<1?'just now':m<60?m+' min ago':new Date(ms).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'})}
+function syncCard(){
+  const u=SY.user,st=SY.state==='syncing'?'Syncing…':SY.state==='offline'?'Offline – will sync when you’re back online':SY.state==='error'?'⚠ '+SY.err:'✓ Synced'+(SET.lastSync?' · '+timeAgo(SET.lastSync):'');
+  return `<div class="card" id="syncCard" style="margin-top:22px"><h3>Sync across devices</h3>
+  ${u?`<div class="sub">Signed in as <b>${esc(u.email||u.displayName||'you')}</b>. Workouts, stretches and habits are saved online and appear on your phone and computer.</div>
+   <div class="syncst ${SY.state}">${esc(st)}</div>
+   <div class="two"><button class="pill ghost" data-a="syncnow">Sync now</button><button class="pill ghost" data-a="signout">Sign out</button></div>`
+  :SET.syncUid&&!SY.fb?`<div class="sub">Connecting…</div>`
+  :`<div class="sub">Sign in with Google to keep everything safe online and see it on your computer too. Your data stays private to your account.</div>
+   ${SY.state==='error'?`<div class="syncst error">⚠ ${esc(SY.err)}</div>`:''}
+   <button class="pill block" data-a="signin" ${SY.state==='signing'?'disabled':''}>${SY.state==='signing'?'Opening Google…':'Sign in with Google'}</button>`}</div>`;
+}
+function updSyncUI(){const c=$('syncCard');if(c)c.outerHTML=syncCard();const t=$('syncDot');if(t)t.outerHTML=syncDot()}
+function syncDot(){return `<span id="syncDot" class="syncdot ${SY.user?SY.state:'none'}">${SY.user?(SY.state==='ok'?'✓ Synced':SY.state==='syncing'?'Syncing…':SY.state==='offline'?'Offline':'Sync issue'):''}</span>`}
+addEventListener('online',()=>syncNow());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
+setInterval(()=>{if(document.visibilityState==='visible'&&SY.user&&Date.now()-(SET.lastSync||0)>60000)syncNow()},30000);
 
 /* ---------- navigation ---------- */
 let TAB='today';
@@ -983,6 +1077,9 @@ document.addEventListener('click',ev=>{
   case 'histall':PROG.all=true;renderLog();break;
   case 'del':if(confirm('Delete this entry?')){LOG=LOG.filter(e=>String(e.id)!==b.dataset.id);store.set(K.log,LOG);renderLog()}break;
   case 'export':doBackup();break;
+  case 'signin':signIn();break;
+  case 'signout':if(confirm('Sign out? Your data stays on this device; it just stops syncing.'))signOutNow();break;
+  case 'syncnow':syncNow();break;
   case 'snooze':SET.backupSnooze=dstr(addDays(new Date(),7));store.set(K.set,SET);show(TAB,true);break;
   case 'import':$('imp').click();break;
   }
@@ -1005,6 +1102,7 @@ $('imp').addEventListener('change',ev=>{const file=ev.target.files[0];if(!file)r
 
 /* ---------- boot ---------- */
 history.replaceState({d:0},'');
+if(SET.syncUid)fbLoad().catch(e=>{SY.state='error';SY.err=errMsg(e);updSyncUI()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).then(v=>{PERSIST=v;const c=$('bkCard');if(c)c.outerHTML=backupCard()}).catch(()=>{PERSIST=false});
 show('today');
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
