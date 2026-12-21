@@ -57,12 +57,16 @@ h1{font-size:1.35rem;margin:8px 4px 4px}
 .chip.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 details{margin-top:10px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;color:var(--acc)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 0 0 10px;transition:transform .2s}
+details[open]>summary::after{transform:rotate(225deg);margin-top:4px}
 ol.cues{margin:4px 0 8px;padding-left:22px}ol.cues li{margin:4px 0}
 .note{border-radius:10px;padding:8px 10px;margin:8px 0;font-size:.93rem}
 .note b{display:block;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
 .n-bad{background:var(--warnbg)}.n-bad b{color:var(--warn)}
 .n-back{background:var(--backbg)}.n-back b{color:var(--back)}
 .n-wr{background:var(--wrbg)}.n-wr b{color:var(--wr)}
+a.demo-chip{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink);margin-left:auto}
 a.demo{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:600;margin-top:6px}
 .trk{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
@@ -268,8 +272,7 @@ const EX=[
  poses:[HF0,HF1],labels:['Set up','Stretch'],
  cues:['Half-kneel with a cushion under the back knee.','Tuck your tailbone under and squeeze the glute of the back leg.','Shift the hips forward slightly until you feel the front of the back hip.','Optional: reach the arm on the kneeling side overhead.'],
  mistake:'Arching the lower back and leaning forward – it stops the stretch and compresses the spine.',
- back:'The pelvic tuck (posterior tilt) is what protects your back here. Small movement, big stretch.',
- wrist:'No load. For balance, rest an open hand on the front knee or lightly on a chair.'},
+ back:'The pelvic tuck (posterior tilt) is what protects your back here. Small movement, big stretch.'},
 {id:'hips9090',kind:'m',name:'90/90 hip switches',q:'90 90 hip switches',tgt:'2 × 50 s, slow switches',view:'front view · facing you',v:'front',fs:-1,mob:{rounds:2,sec:50,cue:'Slow: about 3 s to switch sides, chest tall.'},
  poses:[NN0,NN1,NN2],labels:['Left','Middle','Right'],
  cues:['Sit tall, feet wider than hips, knees bent.','Lower both knees to one side, keeping the chest tall.','Lift the knees back through the middle and lower to the other side.','Move slowly and stay in a pain-free range.'],
@@ -286,8 +289,7 @@ const EX=[
  poses:[LT0,LT1],labels:['Start','Twist'],
  cues:['Lie on your back, arms out in a T.','Bring one knee up and guide it across your body with the opposite hand.','Keep both shoulders heavy on the floor; turn your head the other way if comfortable.','Breathe slowly and let gravity do the work.'],
  mistake:'Forcing the knee down to the floor or letting the opposite shoulder lift.',
- back:'Twisting can irritate a disc in some people. Go only as far as is pain-free, and skip it during a flare-up.',
- wrist:'No load. Guide the knee with an open palm on the outside of the knee.'}
+ back:'Twisting can irritate a disc in some people. Go only as far as is pain-free, and skip it during a flare-up.'}
 ];
 EX.forEach(e=>e.poses=e.poses.map(p=>M(p,{m:p.m||[(p.p[0]+p.s[0])/2,(p.p[1]+p.s[1])/2]})));
 const STR=EX.filter(e=>e.kind==='s'), MOBX=EX.filter(e=>e.kind==='m');
@@ -454,20 +456,25 @@ const saveDraft=()=>store.set(K.draft,DRAFT);
 let MOB=store.get(K.mob,null);
 if(!MOB||MOB.date!==today())MOB={date:today(),done:{}};
 const saveMob=()=>store.set(K.mob,MOB);
+function syncMobLog(){
+  const done=MOBX.filter(x=>MOB.done[x.id]).map(x=>x.id),i=LOG.findIndex(e=>e.type==='mobility'&&e.date===MOB.date);
+  if(i>=0){if(done.length)LOG[i].done=done;else LOG.splice(i,1)}
+  else if(done.length){LOG.push({id:Date.now(),date:MOB.date,type:'mobility',done});LOG.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.id-y.id)}
+  store.set(K.log,LOG);
+}
 
 /* ---------- rendering: shared card parts ---------- */
 function figBlock(ex,key){
   return `<div class="fig"><svg viewBox="0 0 200 115" id="svg-${key}" role="img" aria-label="${esc(ex.name)}: ${esc(ex.labels.join(' to '))}"></svg><div class="view">${esc(ex.view)}</div></div>
-  <div class="pchips" id="pc-${key}">${ex.labels.map((l,i)=>`<button class="chip pchip" data-a="pose" data-k="${key}" data-i="${i}">${esc(l)}</button>`).join('')}<button class="chip" data-a="play" data-k="${key}" id="pp-${key}">Pause</button></div>`;
+  <div class="pchips" id="pc-${key}">${ex.labels.map((l,i)=>`<button class="chip pchip" data-a="pose" data-k="${key}" data-i="${i}">${esc(l)}</button>`).join('')}<button class="chip" data-a="play" data-k="${key}" id="pp-${key}">Pause</button><a class="chip demo-chip" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.q)}" target="_blank" rel="noopener">▶ Demo</a></div>`;
 }
 function infoBlock(ex){
-  return `<details open><summary>Form cues &amp; notes</summary>
+  return `<details><summary>Form cues &amp; notes</summary>
   <ol class="cues">${ex.cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>
   <div class="note n-bad"><b>Common mistake</b>${esc(ex.mistake)}</div>
   ${ex.back?`<div class="note n-back"><b>Back-friendly</b>${esc(ex.back)}</div>`:''}
   ${ex.wrist?`<div class="note n-wr"><b>Wrist-friendly</b>${esc(ex.wrist)}</div>`:''}
-  </details>
-  <a class="demo" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.q)}" target="_blank" rel="noopener">▶ Watch a demo on YouTube</a>`;
+  </details>`;
 }
 function hookFigs(root){
   root.querySelectorAll('svg[id^="svg-"]').forEach(svg=>{
@@ -544,11 +551,10 @@ function renderMobility(){
    <div class="mdone"><button class="btn" data-a="mtimer" data-ex="${ex.id}">⏱ Timer</button>
    <button class="btn ghost check ${MOB.done[ex.id]?'on':''}" data-a="mcheck" data-ex="${ex.id}" id="mc-${ex.id}">${MOB.done[ex.id]?'✓ Done':'Mark done'}</button></div>
   </article>`).join('')}
-  <div class="card"><h2>Log today\u2019s mobility</h2><div class="tgt" id="mobCount"></div>
-   <button class="btn" data-a="msave">Save mobility session</button></div>`;
+  <p class="sub" id="mobCount" style="text-align:center"></p>`;
   updMobCount();hookFigs(v);
 }
-function updMobCount(){const n=MOBX.filter(e=>MOB.done[e.id]).length;const el=$('mobCount');if(el)el.textContent=`${n} of ${MOBX.length} done today`;
+function updMobCount(){const n=MOBX.filter(e=>MOB.done[e.id]).length;const el=$('mobCount');if(el)el.textContent=n?`${n} of ${MOBX.length} done today – saved to your log automatically`:'Finished stretches are saved to your log automatically';
   MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b){b.classList.toggle('on',!!MOB.done[e.id]);b.textContent=MOB.done[e.id]?'✓ Done':'Mark done'}})}
 
 /* ---------- log view ---------- */
@@ -628,7 +634,7 @@ document.addEventListener('click',ev=>{
   case 'w-':case 'w+':d.w=clampNum(Math.round((+d.w+(a==='w+'?.5:-.5))*2)/2,0,60);saveDraft();renderTracker(id);break;
   case 'r-':case 'r+':{const st=ex.unit==='sec'?5:1;d.r=clampNum(+d.r+(a==='r+'?st:-st),1,300);saveDraft();renderTracker(id);break}
   case 'set':{const i=+b.dataset.i;
-    if(d.sets[i]){d.sets[i]=null}
+    if(d.sets[i]){if(!confirm(`Undo set ${i+1} of ${ex.name}?`))break;d.sets[i]=null}
     else{d.sets[i]={w:ex.weighted?+d.w||0:0,r:+d.r||0};const left=d.sets.filter(x=>!x).length;
       startRest(left?`Rest · set ${d.sets.findIndex(x=>!x)+1} next`:'Rest · next exercise');
       if(navigator.vibrate)navigator.vibrate(30)}
@@ -647,11 +653,9 @@ document.addEventListener('click',ev=>{
     LOG.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.id-y.id);store.set(K.log,LOG);
     DRAFT=freshDraft();saveDraft();hideRest();toast('Workout saved ✓');show('log');break}
   case 'discard':if(confirm('Clear all ticked sets for this workout?')){DRAFT=freshDraft();saveDraft();renderStrength()}break;
-  case 'flow':{let segs=[];MOBX.forEach((x,i)=>segs=segs.concat(segsMob(x,i===0)));runSegs(segs,()=>{MOBX.forEach(x=>MOB.done[x.id]=true);saveMob();updMobCount();toast('Flow complete – tap Save to log it')});break}
-  case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();updMobCount()});break;
-  case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();updMobCount();break;
-  case 'msave':{const done=MOBX.filter(x=>MOB.done[x.id]).map(x=>x.id);if(!done.length){toast('Mark at least one stretch done');break}
-    LOG.push({id:Date.now(),date:today(),type:'mobility',done});store.set(K.log,LOG);MOB={date:today(),done:{}};saveMob();toast('Mobility saved ✓');show('log');break}
+  case 'flow':{let segs=[];MOBX.forEach((x,i)=>segs=segs.concat(segsMob(x,i===0)));runSegs(segs,()=>{MOBX.forEach(x=>MOB.done[x.id]=true);saveMob();syncMobLog();updMobCount();toast('Flow complete – logged ✓')});break}
+  case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();syncMobLog();updMobCount()});break;
+  case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();syncMobLog();updMobCount();break;
   case 'ovpause':HO.paused=!HO.paused;if(HO.paused){HO.remain=HO.end-Date.now();b.textContent='Resume'}else{HO.end=Date.now()+HO.remain;b.textContent='Pause'}break;
   case 'ovskip':nextSeg();break;
   case 'ovstop':endHO(false);break;
