@@ -1,0 +1,409 @@
+// 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
+import * as THREE from './vendor/three-lab.min.js';
+const { GLTFLoader, OrbitControls } = THREE;
+
+/* ------------------------------------------------------------------ *
+ * Exercise motions
+ * Each pose is a set of 3D joint positions (metres, Y up). Only the
+ * directions between joints are used, so any character size works.
+ * Keys: P pelvis, C chest top, H head, s/e/w shoulder/elbow/wrist,
+ * h/k/a/t hip/knee/ankle/toe, with L or R (the character's own side).
+ * ------------------------------------------------------------------ */
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function mirror(p) {
+  const o = {};
+  for (const k in p) {
+    const m = k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k;
+    o[m] = V(p[k].x, p[k].y, -p[k].z);
+  }
+  return o;
+}
+function pose(base, over) { const o = {}; for (const k in base) o[k] = base[k].clone(); for (const k in over) o[k] = over[k]; return o; }
+
+// Glute bridge: lying on the back, head toward -X, face up. Character's left is -Z.
+const bridgeDown = {
+  P: V(0, .10, 0), C: V(-.5, .10, 0), H: V(-.72, .12, 0),
+  sL: V(-.48, .10, -.18), eL: V(-.2, .05, -.22), wL: V(.06, .04, -.22),
+  sR: V(-.48, .10, .18), eR: V(-.2, .05, .22), wR: V(.06, .04, .22),
+  hL: V(0, .10, -.1), kL: V(.21, .49, -.11), aL: V(.42, .08, -.12), tL: V(.58, .03, -.12),
+  hR: V(0, .10, .1), kR: V(.21, .49, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
+};
+const bridgeUp = pose(bridgeDown, {
+  P: V(0, .33, 0), C: V(-.44, .10, 0), H: V(-.66, .11, 0),
+  hL: V(0, .33, -.1), kL: V(.40, .53, -.11), aL: V(.42, .08, -.12), tL: V(.58, .03, -.12),
+  hR: V(0, .33, .1), kR: V(.40, .53, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
+});
+
+// Bird dog: on hands and knees, head toward +X, face down. Character's left is -Z.
+const birdTable = {
+  P: V(0, .53, 0), C: V(.5, .55, 0), H: V(.68, .57, 0),
+  sL: V(.5, .55, -.18), eL: V(.5, .27, -.17), wL: V(.5, 0, -.16),
+  sR: V(.5, .55, .18), eR: V(.5, .27, .17), wR: V(.5, 0, .16),
+  hL: V(0, .53, -.1), kL: V(0, .08, -.1), aL: V(-.45, .06, -.1), tL: V(-.6, .04, -.1),
+  hR: V(0, .53, .1), kR: V(0, .08, .1), aR: V(-.45, .06, .1), tR: V(-.6, .04, .1),
+};
+const birdReach = pose(birdTable, { // right arm forward, left leg back
+  eR: V(.8, .57, .18), wR: V(1.08, .58, .18),
+  kL: V(-.45, .54, -.1), aL: V(-.9, .55, -.1), tL: V(-.95, .41, -.1),
+});
+
+const stand = {
+  P: V(0, 1, 0), C: V(0, 1.5, 0), H: V(0, 1.7, 0),
+  sL: V(.18, 1.45, 0), eL: V(.2, 1.17, 0), wL: V(.21, .9, 0), sR: V(-.18, 1.45, 0), eR: V(-.2, 1.17, 0), wR: V(-.21, .9, 0),
+  hL: V(.1, 1, 0), kL: V(.1, .55, 0), aL: V(.1, .08, 0), tL: V(.1, 0, .15), hR: V(-.1, 1, 0), kR: V(-.1, .55, 0), aR: V(-.1, .08, 0), tR: V(-.1, 0, .15),
+};
+export const DEBUG_POSES = { stand };
+export const EXERCISES = {
+  bridge: {
+    name: 'Glute bridge', cue: 'Squeeze your glutes to lift, ribs down, pause at the top.',
+    frontDir: V(1, .15, 0), mat: true,
+    keys: [[0, bridgeDown], [.5, bridgeDown], [1.8, bridgeUp], [3.0, bridgeUp], [4.3, bridgeDown]],
+  },
+  birddog: {
+    name: 'Bird dog', cue: 'Reach long through the opposite hand and heel – keep the hips level.',
+    frontDir: V(1, .15, 0), mat: true,
+    keys: [[0, birdTable], [.4, birdTable], [1.9, birdReach], [3.4, birdReach], [4.7, birdTable], [5.1, birdTable],
+      [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
+  },
+};
+const ease = t => t * t * (3 - 2 * t);
+function poseAt(ex, time) {
+  const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
+  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const [t0, a] = K[i], [t1, b] = K[i + 1], f = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))));
+  const o = {}; for (const k in a) o[k] = a[k].clone().lerp(b[k], f);
+  return o;
+}
+
+/* ------------------------------------------------------------------ *
+ * Built-in mannequin (made here, no licence needed). Mixamo-style names.
+ * ------------------------------------------------------------------ */
+export function buildMannequin() {
+  const root = new THREE.Group(); root.name = 'Mannequin';
+  const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .75 });
+  const shirt = M(0x3f74c4), pants = M(0x2c3140), skin = M(0xe2a57e), hair = M(0x4a2c1d), shoe = M(0x1c1e22), dark = M(0x202124);
+  const B = (name, parent, x, y, z) => { const b = new THREE.Bone(); b.name = name; b.position.set(x, y, z); parent.add(b); return b; };
+  const add = (bone, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; bone.add(m); return m; };
+  const seg = (bone, to, r, mat) => { // capsule from bone origin to a local point
+    const d = to.clone(), len = d.length(), g = new THREE.CapsuleGeometry(r, Math.max(.001, len - r * .6), 6, 14);
+    const m = add(bone, g, mat); m.position.copy(d.clone().multiplyScalar(.5));
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return m;
+  };
+  const hips = B('Hips', root, 0, .95, 0);
+  const sp = B('Spine', hips, 0, .10, 0), sp1 = B('Spine1', sp, 0, .13, 0), sp2 = B('Spine2', sp1, 0, .13, 0);
+  const neck = B('Neck', sp2, 0, .17, 0), head = B('Head', neck, 0, .09, 0); B('HeadTop_End', head, 0, .22, 0);
+  const pel = add(hips, new THREE.CapsuleGeometry(.11, .14, 6, 14), pants, 0, .0, 0); pel.rotation.z = Math.PI / 2; pel.scale.set(1, 1, .9);
+  const torso = add(sp1, new THREE.CapsuleGeometry(.15, .3, 8, 18), shirt, 0, .03, 0); torso.scale.set(1.12, 1, .66);
+  seg(neck, V(0, .11, 0), .05, skin);
+  add(head, new THREE.SphereGeometry(.115, 24, 16), skin, 0, .1, 0);
+  const hr = add(head, new THREE.SphereGeometry(.122, 24, 12, 0, Math.PI * 2, 0, Math.PI * .5), hair, 0, .11, -.012); hr.rotation.x = -.42;
+  add(head, new THREE.SphereGeometry(.026, 10, 8), skin, 0, .085, .118);
+  add(head, new THREE.SphereGeometry(.014, 8, 6), dark, .042, .12, .1);
+  add(head, new THREE.SphereGeometry(.014, 8, 6), dark, -.042, .12, .1);
+  for (const [S, sx] of [['Left', 1], ['Right', -1]]) {
+    const sh = B(S + 'Shoulder', sp2, .04 * sx, .12, 0), arm = B(S + 'Arm', sh, .15 * sx, -.02, 0);
+    const fa = B(S + 'ForeArm', arm, .02 * sx, -.29, 0), hand = B(S + 'Hand', fa, 0, -.27, 0); B(S + 'HandEnd', hand, 0, -.09, 0);
+    add(arm, new THREE.SphereGeometry(.062, 14, 10), shirt);
+    seg(arm, V(.02 * sx, -.29, 0), .054, shirt); seg(fa, V(0, -.27, 0), .042, skin);
+    const hm = add(hand, new THREE.SphereGeometry(.05, 12, 10), skin, 0, -.045, 0); hm.scale.set(.75, 1.2, 1);
+    const ul = B(S + 'UpLeg', hips, .1 * sx, -.05, 0), lg = B(S + 'Leg', ul, 0, -.43, 0), ft = B(S + 'Foot', lg, 0, -.41, 0);
+    const toe = B(S + 'ToeBase', ft, 0, -.04, .13); B(S + 'Toe_End', toe, 0, 0, .06);
+    seg(ul, V(0, -.43, 0), .078, pants); seg(lg, V(0, -.41, 0), .06, pants);
+    add(ft, new THREE.BoxGeometry(.1, .075, .25), shoe, 0, -.03, .06);
+  }
+  return root;
+}
+
+/* ------------------------------------------------------------------ *
+ * Finding the humanoid bones in any model
+ * ------------------------------------------------------------------ */
+const SLOT_NAMES = ['upLegL', 'upLegR', 'lowLegL', 'lowLegR', 'footL', 'footR', 'upArmL', 'upArmR', 'lowArmL', 'lowArmR', 'neck', 'head'];
+const REQUIRED = ['upLegL', 'upLegR', 'lowLegL', 'lowLegR', 'upArmL', 'upArmR', 'lowArmL', 'lowArmR'];
+function sideOf(raw) {
+  const n = raw.replace(/_\d+$/, ''), lo = n.toLowerCase();
+  if (lo.includes('left')) return 'L';
+  if (lo.includes('right')) return 'R';
+  const tok = lo.split(/[^a-z0-9]+/);
+  if (tok.includes('l')) return 'L';
+  if (tok.includes('r')) return 'R';
+  if (/[a-z0-9]L$/.test(n) || /^L[A-Z_]/.test(n)) return 'L';
+  if (/[a-z0-9]R$/.test(n) || /^R[A-Z_]/.test(n)) return 'R';
+  return '';
+}
+function baseOf(raw) {
+  let s = raw.replace(/_\d+$/, '');
+  s = s.replace(/[._\- ](l|r|L|R)$/, '').replace(/^(l|r|L|R)[._\- ]/, '').replace(/([a-z0-9])(L|R)$/, '$1');
+  s = s.toLowerCase().replace(/mixamorig\d*/g, '').replace(/left|right/g, '');
+  s = s.split(/[^a-z0-9]+/).filter(t => !['l', 'r', 'c', 'j', 'bip', 'bip01', 'def', 'org', 'jbip'].includes(t)).join('');
+  return s;
+}
+const BAD = /(end|tip|nub|pole|target|ik|twist|roll|helper|null|finger|thumb|index|middle|ring|pinky|eye|jaw|hair|^ears?$|tongue|teeth)/;
+function slotOf(base) {
+  if (BAD.test(base)) return null;
+  if (/(upleg|upperleg|thigh|femur)/.test(base)) return 'upLeg';
+  if (/(lowerleg|lowleg|calf|shin|knee|^leg$|^legs$)/.test(base)) return 'lowLeg';
+  if (/(foot|ankle)$/.test(base) || base === 'foot') return 'foot';
+  if (/(forearm|lowerarm|lowarm|elbow)/.test(base)) return 'lowArm';
+  if (/(upperarm|uparm|^arm$)/.test(base)) return 'upArm';
+  if (/neck/.test(base)) return 'neck';
+  if (/^head$/.test(base)) return 'head';
+  return null;
+}
+const depth = o => { let d = 0; while (o.parent) { d++; o = o.parent; } return d; };
+const isAncestor = (a, o) => { for (let p = o.parent; p; p = p.parent) if (p === a) return true; return false; };
+
+function findBones(model, gltf) {
+  const found = {};
+  // 1) VRM avatars carry an explicit humanoid map
+  const ext = gltf && gltf.parser && gltf.parser.json.extensions;
+  if (ext && (ext.VRMC_vrm || ext.VRM)) {
+    const byNode = {}; model.traverse(o => { const a = gltf.parser.associations.get(o); if (a && a.nodes !== undefined) byNode[a.nodes] = o; });
+    const map = { leftUpperLeg: 'upLegL', rightUpperLeg: 'upLegR', leftLowerLeg: 'lowLegL', rightLowerLeg: 'lowLegR', leftFoot: 'footL', rightFoot: 'footR',
+      leftUpperArm: 'upArmL', rightUpperArm: 'upArmR', leftLowerArm: 'lowArmL', rightLowerArm: 'lowArmR', neck: 'neck', head: 'head', leftToes: 'toeL', rightToes: 'toeR', leftHand: 'handL', rightHand: 'handR' };
+    const hb = ext.VRMC_vrm ? Object.entries(ext.VRMC_vrm.humanoid.humanBones).map(([k, v]) => [k, v.node]) : ext.VRM.humanoid.humanBones.map(b => [b.bone, b.node]);
+    for (const [k, n] of hb) if (map[k] && byNode[n]) found[map[k]] = byNode[n];
+  }
+  // 2) otherwise match by name
+  if (REQUIRED.some(k => !found[k])) {
+    const all = []; model.traverse(o => { if (o.isBone) all.push(o); });
+    if (!all.length) model.traverse(o => { if (!o.isMesh && o !== model) all.push(o); });
+    for (const o of all) {
+      const slot = slotOf(baseOf(o.name)); if (!slot) continue;
+      const key = slot === 'neck' || slot === 'head' ? slot : slot + sideOf(o.name);
+      if (key.length === slot.length && slot !== 'neck' && slot !== 'head') continue; // no side found
+      if (!found[key] || depth(o) < depth(found[key])) found[key] = o;
+    }
+  }
+  if (!found.neck && found.head) found.neck = found.head;
+  const missing = REQUIRED.filter(k => !found[k]);
+  if (!found.neck) missing.push('neck');
+  return { found, missing, count: SLOT_NAMES.filter(k => found[k]).length, of: SLOT_NAMES.length };
+}
+
+/* ------------------------------------------------------------------ *
+ * Rig: maps a pose onto the model's own skeleton
+ * ------------------------------------------------------------------ */
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const wpos = o => o.getWorldPosition(new THREE.Vector3());
+function frameQ(left, up) {
+  const x = left.clone().normalize(), y = up.clone().sub(x.clone().multiplyScalar(up.dot(x))).normalize(), z = new THREE.Vector3().crossVectors(x, y);
+  return new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(x, y, z));
+}
+function farthestChild(o) {
+  let best = null, bd = 1e-9; const p = wpos(o);
+  o.traverse(c => { if (c === o || c.isMesh) return; const d = wpos(c).distanceTo(p); if (d > bd && depth(c) <= depth(o) + 2) { bd = d; best = c; } });
+  return best;
+}
+
+export class Rig {
+  constructor(model, gltf) {
+    this.model = model; this.holder = new THREE.Group(); this.holder.add(model);
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    this.info = findBones(model, gltf);
+    this.ok = !this.info.missing.length;
+    this.holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(this.holder, true);
+    this.height = Math.max(.01, box.max.y - box.min.y);
+    this.restBox = box;
+    if (!this.ok) return;
+    const F = this.info.found;
+    // pelvis = the bone that holds both legs and the spine
+    const anc = []; for (let p = F.upLegL.parent; p; p = p.parent) anc.push(p);
+    this.pelvis = anc.find(a => isAncestor(a, F.upLegR) && isAncestor(a, F.neck)) || F.upLegL.parent;
+    const all = new Set(); model.traverse(o => all.add(o));
+    for (const o of all) o.userData.restQ = o.quaternion.clone(), o.userData.restP = o.position.clone();
+    // spine chain from pelvis up to the neck
+    const chain = []; for (let p = F.neck.parent; p && p !== this.pelvis; p = p.parent) chain.unshift(p);
+    const tipOf = (o, next) => {
+      if (next && wpos(next).distanceTo(wpos(o)) > 1e-6) return next;
+      return farthestChild(o);
+    };
+    const J = []; // ordered list of joints to solve
+    const push = (obj, from, to, tip, logical) => { if (!obj) return; J.push({ obj, from, to, tip, logical }); };
+    J.push({ obj: this.pelvis, frame: true });
+    chain.forEach((o, i) => {
+      let tip = null; for (let k = i + 1; k <= chain.length; k++) { const n = chain[k] || F.neck; if (wpos(n).distanceTo(wpos(o)) > 1e-6) { tip = n; break; } }
+      push(o, 'P', 'C', tip);
+    });
+    if (F.neck !== F.head) push(F.neck, 'C', 'H', tipOf(F.neck, F.head));
+    if (F.head) push(F.head, 'C', 'H', tipOf(F.head, null));
+    for (const s of ['L', 'R']) {
+      push(F['upArm' + s], 's' + s, 'e' + s, tipOf(F['upArm' + s], F['lowArm' + s]));
+      push(F['lowArm' + s], 'e' + s, 'w' + s, tipOf(F['lowArm' + s], F['hand' + s] || null));
+      push(F['upLeg' + s], 'h' + s, 'k' + s, tipOf(F['upLeg' + s], F['lowLeg' + s]));
+      const foot = F['foot' + s], low = F['lowLeg' + s], attached = foot && isAncestor(low, foot);
+      push(low, 'k' + s, 'a' + s, tipOf(low, attached ? foot : null));
+      if (foot) J.push({ obj: foot, from: 'a' + s, to: 't' + s, tip: tipOf(foot, F['toe' + s] || null), logical: attached ? null : low, detachedFrom: attached ? null : low });
+    }
+    this.J = J;
+    const solved = new Set(J.map(j => j.obj));
+    for (const j of J) {
+      j.restWQ = j.obj.getWorldQuaternion(new THREE.Quaternion());
+      if (j.tip) { const d = wpos(j.tip).sub(wpos(j.obj)); if (d.length() > 1e-7) { j.restDir = d.normalize(); j.tipLocal = j.obj.worldToLocal(wpos(j.tip)); } }
+      if (!j.logical) for (let p = j.obj.parent; p; p = p.parent) if (solved.has(p)) { j.logical = p; break; }
+    }
+    // detached feet follow the tip of their lower leg
+    for (const j of J) if (j.detachedFrom) { const lj = J.find(x => x.obj === j.detachedFrom); j.legTip = lj && lj.tipLocal; }
+    const PL = F.upLegL, PR = F.upLegR;
+    // vertices that count for floor contact: only those driven by body bones (not hair, bags, capes, extra arms)
+    const allowed = new Set(solved); allowed.add(this.pelvis);
+    for (const k of ['lowArmL', 'lowArmR', 'lowLegL', 'lowLegR', 'footL', 'footR', 'handL', 'handR']) if (F[k]) F[k].traverse(o => { if (!/(sec|hair|bag|cape|skirt|tail|wing)/i.test(o.name)) allowed.add(o); });
+    for (const k of ['upArmL', 'upArmR']) for (let p = F[k].parent; p && !solved.has(p); p = p.parent) allowed.add(p);
+    const nearestBone = o => { for (let p = o.parent; p; p = p.parent) if (p.isBone || solved.has(p)) return p; return null; };
+    this.floorPts = [];
+    model.traverse(o => {
+      if (!o.isMesh || !o.geometry.attributes.position) return;
+      const n = o.geometry.attributes.position.count, step = Math.max(1, Math.ceil(n / 6000)), idx = [];
+      if (o.isSkinnedMesh && o.geometry.attributes.skinIndex) {
+        const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, bones = o.skeleton.bones;
+        for (let i = 0; i < n; i += step) {
+          let bi = 0, bw = -1; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bi = si.getComponent(i, c); } }
+          if (allowed.has(bones[bi])) idx.push(i);
+        }
+      } else if (allowed.has(nearestBone(o))) for (let i = 0; i < n; i += step) idx.push(i);
+      if (idx.length) this.floorPts.push({ mesh: o, idx });
+    });
+    this.restFrame = frameQ(wpos(PL).sub(wpos(PR)), wpos(F.neck).sub(wpos(PL).add(wpos(PR)).multiplyScalar(.5)));
+    this.restPelvis = this.pelvis.getWorldPosition(new THREE.Vector3());
+  }
+  floorY() { // lowest point of the body itself, in world space
+    if (!this.floorPts.length) return new THREE.Box3().setFromObject(this.holder, true).min.y;
+    let m = Infinity; const v = new THREE.Vector3();
+    for (const { mesh, idx } of this.floorPts) for (const i of idx) { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); if (v.y < m) m = v.y; }
+    return m;
+  }
+  reset() { this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
+  apply(p) {
+    if (!this.ok) return;
+    this.holder.position.set(0, 0, 0); this.reset(); this.holder.updateMatrixWorld(true);
+    const delta = new Map();
+    for (const j of this.J) {
+      const o = j.obj, pd = j.logical ? delta.get(j.logical) || new THREE.Quaternion() : new THREE.Quaternion();
+      let d;
+      if (j.frame) {
+        d = frameQ(p.hL.clone().sub(p.hR), p.C.clone().sub(p.P)).multiply(this.restFrame.clone().invert());
+      } else if (j.restDir) {
+        const cur = j.restDir.clone().applyQuaternion(pd), tgt = p[j.to].clone().sub(p[j.from]);
+        d = tgt.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(cur, tgt.normalize()).multiply(pd) : pd.clone();
+      } else d = pd.clone();
+      delta.set(o, d);
+      const wq = d.clone().multiply(j.restWQ);
+      o.parent.updateWorldMatrix(true, false); o.parent.getWorldQuaternion(_q);
+      o.quaternion.copy(_q.invert().multiply(wq));
+      if (j.legTip) { o.updateWorldMatrix(true, false); const lt = j.detachedFrom.localToWorld(j.legTip.clone()); o.position.copy(o.parent.worldToLocal(lt)); }
+      o.updateMatrixWorld(true);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Stage: renderer, camera, lights, floor, playback
+ * ------------------------------------------------------------------ */
+export class Stage {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(35, 1, .01, 100);
+    this.controls = new OrbitControls(this.camera, canvas);
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: .08, enablePan: false, rotateSpeed: .8, maxPolarAngle: Math.PI * .495 });
+    this.controls.addEventListener('change', () => this.dirty = true);
+    this.controls.addEventListener('start', () => { this.camAnim = null; });
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 1.6));
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+    this.scene.add(sun, sun.target);
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--stage').trim() || '#efe9df';
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(bg) }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -.002; this.scene.add(ground); // hides anything that pokes below the floor
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .16 })); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
+    this.mat = new THREE.Mesh(new THREE.BoxGeometry(1, .008, 1), new THREE.MeshStandardMaterial({ color: 0x9db8a4, roughness: .95 })); this.mat.receiveShadow = true; this.scene.add(this.mat);
+    this.time = 0; this.speed = 1; this.playing = true; this.view = 'angle'; this.dirty = true; this.fps = 0;
+    this.last = performance.now(); this._frames = 0; this._fpsT = this.last;
+    new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
+    const loop = now => { requestAnimationFrame(loop); this.tick(now); }; requestAnimationFrame(loop);
+  }
+  resize() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
+    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+    if (this.box) this.setView(this.view, true);
+  }
+  setCharacter(rig) {
+    if (this.rig) this.scene.remove(this.rig.holder);
+    this.rig = rig; this.scene.add(rig.holder); this.prepare();
+  }
+  setExercise(id) { this.ex = EXERCISES[id]; this.time = 0; this.prepare(); }
+  prepare() {
+    const rig = this.rig, ex = this.ex; if (!rig || !ex) return;
+    this.dur = ex.keys[ex.keys.length - 1][0];
+    const s = rig.height / 1.75, box = new THREE.Box3(); this.samples = [];
+    if (rig.ok) {
+      const N = 48;
+      for (let i = 0; i <= N; i++) {
+        const t = this.dur * i / N, p = poseAt(ex, t);
+        rig.apply(p); const hp = rig.pelvis.getWorldPosition(new THREE.Vector3());
+        rig.holder.position.set(p.P.x * s - hp.x, 0, p.P.z * s - hp.z); rig.holder.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(rig.holder, true), y = -rig.floorY();
+        this.samples.push([rig.holder.position.x, y, rig.holder.position.z]);
+        b.min.y += y; b.max.y += y; box.union(b);
+      }
+    } else {
+      rig.holder.position.set(0, 0, 0); rig.holder.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(rig.holder, true), c = b.getCenter(new THREE.Vector3());
+      rig.holder.position.set(-c.x, -b.min.y, -c.z); box.copy(b).translate(rig.holder.position);
+    }
+    this.box = box; this.scale = s;
+    const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+    this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .004, 0);
+    const R = sz.length();
+    this.sun.position.set(c.x + R * .6, R * 2.2, c.z + R * 1.1); this.sun.target.position.copy(c);
+    const sc = this.sun.shadow.camera; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = .01; sc.far = R * 6; sc.updateProjectionMatrix();
+    this.setView(this.view, true); this.dirty = true;
+  }
+  setView(v, instant) {
+    this.view = v; if (!this.box) return;
+    const c = this.box.getCenter(new THREE.Vector3()), r = this.box.getBoundingSphere(new THREE.Sphere()).radius;
+    const fx = this.ex ? this.ex.frontDir : V(1, .15, 0);
+    const dir = { angle: V(.95, .62, 1.35), side: V(0, .14, 1), front: fx.clone(), top: V(0, 1, .001) }[v].normalize();
+    const vf = THREE.MathUtils.degToRad(this.camera.fov) / 2, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
+    const dist = r / Math.sin(Math.min(vf, hf)) * .92;
+    const to = c.clone().add(dir.multiplyScalar(dist));
+    this.controls.minDistance = dist * .35; this.controls.maxDistance = dist * 2.5;
+    if (instant) { this.camera.position.copy(to); this.controls.target.copy(c); this.controls.update(); this.camAnim = null; }
+    else this.camAnim = { p0: this.camera.position.clone(), t0: this.controls.target.clone(), p1: to, t1: c, s: performance.now() };
+    this.dirty = true;
+  }
+  tick(now) {
+    const dt = Math.min(.1, (now - this.last) / 1000); this.last = now;
+    if (document.hidden) return;
+    if (this.camAnim) {
+      const a = this.camAnim, f = ease(Math.min(1, (now - a.s) / 600));
+      this.camera.position.lerpVectors(a.p0, a.p1, f); this.controls.target.lerpVectors(a.t0, a.t1, f);
+      if (f >= 1) this.camAnim = null; this.dirty = true;
+    }
+    this.controls.update();
+    const rig = this.rig;
+    if (rig && this.ex) {
+      if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.dirty = true; }
+      if (this.dirty && rig.ok) {
+        rig.apply(poseAt(this.ex, this.time));
+        const u = this.time / this.dur * (this.samples.length - 1), i = Math.floor(u), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
+        rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+      }
+    }
+    if (this.dirty) { this.renderer.render(this.scene, this.camera); this.dirty = false; this._frames++; }
+    if (now - this._fpsT > 1000) { this.fps = Math.round(this._frames * 1000 / (now - this._fpsT)); this._frames = 0; this._fpsT = now; this.onfps && this.onfps(this.fps); }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Loading models
+ * ------------------------------------------------------------------ */
+const loader = new GLTFLoader();
+export function loadGLB(src) {
+  return new Promise((res, rej) => {
+    const done = g => res({ model: g.scene, gltf: g });
+    if (src instanceof ArrayBuffer) loader.parse(src, '', done, rej); else loader.load(src, done, undefined, rej);
+  });
+}
+export { THREE };

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>3D lab · Train at Home</title>
+<link rel="icon" href="../../icon.svg">
+<style>
+@font-face{font-family:'Google Sans Flex';src:url(../../fonts/google-sans-flex-latin.woff2) format('woff2');font-weight:100 1000;font-display:swap}
+:root{--bg:#fff;--surface:#f5f4f1;--ink:#202124;--mut:#5f6368;--line:#e4e2dd;--acc:#1a73e8;--stage:#efe9df}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--surface:#1e1f20;--ink:#e8eaed;--mut:#9aa0a6;--line:#3c4043;--acc:#8ab4f8;--stage:#2a2622}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 'Google Sans Flex',system-ui,sans-serif;font-optical-sizing:auto}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 18px calc(env(safe-area-inset-bottom) + 40px)}
+a{color:var(--acc)}
+.top{display:flex;align-items:center;gap:6px;min-height:44px}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:0 6px 0 0;color:var(--ink);text-decoration:none;font-weight:560}
+.eyebrow{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:560;margin-top:6px}
+h1{font-size:2rem;line-height:1.15;margin:2px 0 14px;font-weight:690;letter-spacing:-.02em}
+h3{margin:0 0 8px;font-size:1.05rem;font-weight:620}
+.stage{position:relative;border-radius:24px;overflow:hidden;background:var(--stage);height:min(58vh,520px);touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.badge{position:absolute;top:12px;right:12px;font-size:.75rem;background:rgba(255,255,255,.75);color:#202124;padding:3px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
+.hint{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:.8rem;color:var(--mut);pointer-events:none;transition:opacity .6s}
+.cue{color:var(--mut);margin:10px 2px 0;min-height:3em}
+.seg{display:flex;background:var(--surface);border-radius:999px;padding:4px;margin:14px 0 6px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--mut);font:inherit;font-weight:560}
+.seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:560}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.add{border-style:dashed}
+.lbl{font-size:.8rem;color:var(--mut);margin:16px 2px 0;font-weight:560}
+.card{background:var(--surface);border-radius:22px;padding:18px;margin-top:18px}
+.status{font-size:.9rem;color:var(--mut);margin:6px 2px 0}
+.status b{color:var(--ink);font-weight:620}
+.warn{color:#c5221f}
+details summary{cursor:pointer;font-weight:620;min-height:28px}
+details p,details li{color:var(--mut);font-size:.92rem}
+.link{background:none;border:0;color:var(--acc);font:inherit;padding:8px 0;min-height:44px}
+.load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:.95rem;background:var(--stage);transition:opacity .3s}
+.load.off{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a class="back" href="../../">‹ Train at Home</a></div>
+  <div class="eyebrow">Experimental</div>
+  <h1>3D lab</h1>
+
+  <div class="stage" id="stage"><canvas id="cv"></canvas><span class="badge" id="fps">– fps</span>
+    <div class="hint" id="hint">Drag to turn · pinch to zoom</div><div class="load" id="load">Loading 3D…</div></div>
+  <p class="cue" id="cue"></p>
+
+  <div class="seg" id="exSeg"></div>
+  <div class="row"><button class="chip" id="play">Pause</button><button class="chip" data-speed=".5">Slow</button><button class="chip on" data-speed="1">Normal</button></div>
+  <div class="lbl">View</div>
+  <div class="row" id="views"><button class="chip on" data-v="angle">3/4</button><button class="chip" data-v="side">Side</button><button class="chip" data-v="front">Front</button><button class="chip" data-v="top">Top</button></div>
+
+  <div class="card">
+    <h3>Character</h3>
+    <div class="row" id="chars"></div>
+    <div class="status" id="status"></div>
+    <button class="link" id="remove" hidden>Remove this model from the phone</button>
+    <input type="file" id="file" accept=".glb,.vrm,model/gltf-binary" hidden>
+  </div>
+
+  <div class="card"><details><summary>Importing your own models</summary>
+    <ul>
+      <li>Use a <b>.glb</b> file (on Sketchfab: Download → “glTF Binary”) or a <b>.vrm</b> avatar (VRoid Hub).</li>
+      <li>The model needs a <b>human-like skeleton</b>: two arms, two legs, a neck. Mixamo, VRoid, Blender Rigify-export and most “rigged” game characters work.</li>
+      <li>The lab looks for the bones by name and tells you how many body parts it found. If key parts are missing it just shows the model standing still.</li>
+      <li>Imported models stay on this phone only – they’re not uploaded anywhere. Check each model’s licence before sharing it.</li>
+      <li>Keep files under ~20 MB for smooth loading.</li>
+    </ul></details></div>
+
+  <div class="card"><details><summary>Credits</summary>
+    <p>Seed-san: by VirtualCast, Inc., VRM Public License 1.0.<br>Mannequin: made for this app.<br>3D engine: three.js (MIT).</p></details></div>
+</main>
+
+<script type="module">
+import { Stage, Rig, EXERCISES, buildMannequin, loadGLB } from './lab.js';
+const $ = id => document.getElementById(id);
+const KEY = 'lab3d.v1', st = JSON.parse(localStorage.getItem(KEY) || '{}');
+const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+st.ex = EXERCISES[st.ex] ? st.ex : 'bridge'; st.char = st.char || 'mannequin';
+
+/* --- IndexedDB for imported models --- */
+const idb = new Promise((res, rej) => { const r = indexedDB.open('lab3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('models', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const tx = async (mode, fn) => { const db = await idb; return new Promise((res, rej) => { const t = db.transaction('models', mode), s = t.objectStore('models'), r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+const listModels = () => tx('readonly', s => s.getAll());
+const putModel = m => tx('readwrite', s => s.put(m));
+const delModel = id => tx('readwrite', s => s.delete(id));
+
+const stage = new Stage($('cv'));
+stage.onfps = f => $('fps').textContent = f + ' fps';
+const BUILTIN = [{ id: 'mannequin', name: 'Mannequin' }, { id: 'seed', name: 'Seed-san' }];
+let imported = [], loading = 0;
+
+async function renderChars() {
+  imported = (await listModels().catch(() => [])).map(m => ({ id: m.id, name: m.name, imported: true }));
+  $('chars').innerHTML = [...BUILTIN, ...imported].map(c => `<button class="chip ${c.id === st.char ? 'on' : ''}" data-c="${c.id}">${c.name.replace(/[<&>"]/g, '')}</button>`).join('') + '<button class="chip add" id="imp">+ Import model</button>';
+  $('remove').hidden = !imported.some(c => c.id === st.char);
+}
+async function useChar(id) {
+  const n = ++loading; $('load').classList.remove('off'); $('load').textContent = 'Loading model…';
+  try {
+    let model, gltf, name;
+    if (id === 'mannequin') { model = buildMannequin(); name = 'Mannequin'; }
+    else if (id === 'seed') { $('load').textContent = 'Downloading Seed-san (11 MB)…'; ({ model, gltf } = await loadGLB('models/seed-san.vrm')); name = 'Seed-san'; }
+    else { const all = await listModels(); const m = all.find(x => x.id === id); if (!m) return useChar('mannequin'); ({ model, gltf } = await loadGLB(m.buf)); name = m.name; }
+    if (n !== loading) return;
+    const rig = new Rig(model, gltf);
+    stage.setCharacter(rig); st.char = id; save(); renderChars();
+    const i = rig.info;
+    $('status').innerHTML = rig.ok
+      ? `<b>${esc(name)}</b> · found ${i.count} of ${i.of} body parts – ready to move.`
+      : `<b>${esc(name)}</b> · <span class="warn">can’t animate this one</span> – missing: ${i.missing.map(k => k.replace(/L$/, ' (left)').replace(/R$/, ' (right)')).join(', ')}. Showing it standing still.`;
+  } catch (e) {
+    console.error(e); $('status').innerHTML = `<span class="warn">Couldn’t open that model:</span> ${esc(e.message || String(e))}`;
+    if (id !== 'mannequin') { st.char = 'mannequin'; return useChar('mannequin'); }
+  } finally { if (n === loading) $('load').classList.add('off'); }
+}
+const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function renderEx() {
+  $('exSeg').innerHTML = Object.entries(EXERCISES).map(([k, e]) => `<button class="${k === st.ex ? 'on' : ''}" data-ex="${k}">${e.name}</button>`).join('');
+  $('cue').textContent = EXERCISES[st.ex].cue;
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ex) { st.ex = b.dataset.ex; save(); renderEx(); stage.setExercise(st.ex); }
+  else if (b.dataset.c) { if (b.dataset.c !== st.char) useChar(b.dataset.c); }
+  else if (b.id === 'imp') $('file').click();
+  else if (b.id === 'play') { stage.playing = !stage.playing; b.textContent = stage.playing ? 'Pause' : 'Play'; }
+  else if (b.dataset.speed) { stage.speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b)); }
+  else if (b.dataset.v) { stage.setView(b.dataset.v); document.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); }
+  else if (b.id === 'remove') { if (confirm('Remove this model from the phone?')) { await delModel(st.char); st.char = 'mannequin'; useChar('mannequin'); } }
+});
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.size > 60e6) { $('status').innerHTML = '<span class="warn">That file is over 60 MB – too big for a phone.</span>'; return; }
+  $('load').classList.remove('off'); $('load').textContent = 'Reading ' + f.name + '…';
+  try {
+    const buf = await f.arrayBuffer();
+    await loadGLB(buf.slice(0)); // check it opens before saving
+    const id = 'm' + Date.now(), name = f.name.replace(/\.(glb|vrm)$/i, '').slice(0, 28) || 'Model';
+    await putModel({ id, name, buf, added: Date.now() });
+    await renderChars(); useChar(id);
+  } catch (err) { $('load').classList.add('off'); $('status').innerHTML = `<span class="warn">Couldn’t open ${esc(f.name)}:</span> ${esc(err.message || String(err))}`; }
+});
+$('stage').addEventListener('pointerdown', () => $('hint').style.opacity = 0, { once: true });
+
+renderEx(); stage.setExercise(st.ex); await renderChars(); useChar(st.char);
+navigator.storage && navigator.storage.persist && navigator.storage.persist();
+window.__lab = { stage };
+</script>
+</body>
+</html>

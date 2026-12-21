@@ -909,6 +909,7 @@ function renderLog(){
 }
 function renderSettings(){
   $('v-settings').innerHTML=`<h1>Settings</h1>${syncCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
+  <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
 
