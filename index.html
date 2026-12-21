@@ -741,7 +741,7 @@ function updMobCount(){
   if(el)el.textContent=n?`${n} of ${MOBX.length} done today · saved to your log automatically`:'Finished stretches are saved to your log automatically.';
   const L=$('mobList');
   if(L){L.innerHTML=MOBX.map(ex=>{const k=figKit(ex,true),on=!!MOB.done[ex.id];
-    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${k.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div><div class="ls">${esc(ex.ts)}</div></div><span class="chk ${on?'on':''}">${on?'✓':''}</span></button>`}).join('');
+    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${k.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div><span class="chk ${on?'on':''}">${on?'✓':''}</span></button>`}).join('');
     pruneFigs();hookFigs(L)}
   MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b){b.textContent=MOB.done[e.id]?'✓ Done today':'Mark done';b.classList.toggle('ghost',!MOB.done[e.id])}});
 }
