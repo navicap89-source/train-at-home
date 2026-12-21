@@ -112,6 +112,13 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .chk.on{background:var(--good);border-color:var(--good);color:var(--bg)}
 .card{background:var(--surface);border-radius:24px;padding:18px;margin:0 0 14px}
 .card .sub{margin-bottom:6px}
+.card .seg{background:var(--bg)}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 2px;text-align:left;font-weight:600;font-size:1rem}
+.hrow:last-child{border-bottom:0}
+.hq{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin:6px 0 2px}
+.hq i{aspect-ratio:1;border-radius:3px;background:var(--none)}
+.hq i.on{background:var(--acc)}.hq i.fut{opacity:.3}
+.hname{display:flex;justify-content:space-between;font-size:.9rem;font-weight:600;margin-top:12px}
 .settings{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 /* layers (exercise page + workout mode) */
 .layer{position:fixed;inset:0;z-index:25;background:var(--bg);display:none;flex-direction:column}
@@ -648,6 +655,27 @@ function weekStrip(){
   return h+'</div><div class="legend"><span><i class="mk ms">S</i>Strength</span><span><i class="mk mm">M</i>Mobility</span></div>';
 }
 
+/* ---------- daily habits ---------- */
+const HABITS=[{id:'supp',name:'Creatine & protein'},{id:'water',name:'1 bottle of water'},{id:'nosnack',name:'No snacks after dinner'}];
+const K_H='hr.habits.v1';let HAB=store.get(K_H,{});let HDAY=0;
+const habDate=()=>dstr(addDays(new Date(),-HDAY));
+function habitsCard(){
+  const ds=habDate(),h=HAB[ds]||{},n=HABITS.filter(x=>h[x.id]).length;
+  return `<div class="card" id="habCard" style="margin-top:22px"><div class="rowh" style="margin:0"><h3>Daily habits</h3><span class="mut">${n===HABITS.length?'All done ✓':n+' of '+HABITS.length}</span></div>
+  <div class="seg" style="margin:10px 0 4px"><button class="${HDAY===0?'on':''}" data-a="habday" data-d="0">Today</button><button class="${HDAY===1?'on':''}" data-a="habday" data-d="1">Yesterday</button></div>
+  ${HABITS.map(x=>`<button class="hrow" data-a="habit" data-h="${x.id}" aria-pressed="${!!h[x.id]}"><span>${esc(x.name)}</span><span class="chk ${h[x.id]?'on':''}">${h[x.id]?'✓':''}</span></button>`).join('')}</div>`;
+}
+function habitsProgress(){
+  const t=today(),start=addDays(new Date(),-27);let body='';
+  HABITS.forEach(x=>{let cells='',cnt=0;
+    for(let i=0;i<28;i++){const ds=dstr(addDays(start,i)),on=!!(HAB[ds]&&HAB[ds][x.id]);if(on)cnt++;cells+=`<i class="${on?'on':''}" title="${fmtDate(ds)}: ${on?'done':'not done'}"></i>`}
+    let st=0,d=new Date();if(!(HAB[t]&&HAB[t][x.id]))d=addDays(d,-1);
+    while(HAB[dstr(d)]&&HAB[dstr(d)][x.id]){st++;d=addDays(d,-1)}
+    body+=`<div class="hname"><span>${esc(x.name)}</span><span class="mut" style="font-weight:500">${cnt}/28 days${st>1?` · ${st}-day streak`:''}</span></div><div class="hq">${cells}</div>`});
+  return `<div class="card"><h3>Daily habits</h3><div class="sub">Last 4 weeks, oldest first – today is the last square</div>${body}
+  <div class="legend"><span><i style="background:var(--acc)"></i>Done</span><span><i></i>Not done</span></div></div>`;
+}
+
 /* ---------- Today ---------- */
 function renderToday(){
   const v=$('v-today'),sg=suggestion(),hx=byId(sg.kind==='s'?'rdl':sg.kind==='m'?'catcow':'twist'),k=figKit(hx,sg.kind==='done');
@@ -657,6 +685,7 @@ function renderToday(){
   ${staleBanner()}
   <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Suggested today</div><h2>${sg.title}</h2><p>${esc(sg.sub)}</p>
    ${sg.btn?`<button class="pill" data-a="${sg.kind==='s'?'startwk':'flow'}">${sg.btn}</button>`:''}</div></div>${alt}
+  ${habitsCard()}
   <div class="rowh"><h3>This week</h3><button class="link" data-a="tab" data-t="log">See progress</button></div>${weekStrip()}
   <div class="rowh"><h3>Strength</h3><span class="mut">${STR.length} exercises</span></div><div class="rail">${STR.map(tile).join('')}</div>
   <div class="rowh"><h3>Mobility</h3><span class="mut">about 10 minutes</span></div><div class="rail">${MOBX.map(tile).join('')}</div>`;
@@ -831,6 +860,7 @@ function renderLog(){
   <div class="stats"><div class="stat"><div class="v">${wk.filter(e=>e.type==='strength').length}<span class="mut" style="font-size:1rem"> / 3</span></div><div class="k">strength sessions this week</div></div>
    <div class="stat"><div class="v">${wk.filter(e=>e.type==='mobility').length}<span class="mut" style="font-size:1rem"> / 7</span></div><div class="k">mobility sessions this week</div></div></div>
   <div class="card"><h3>Last 4 weeks</h3>${calendar()}<div class="legend"><span><i class="mk ms">S</i>Strength</span><span><i class="mk mm">M</i>Mobility</span></div></div>
+  ${habitsProgress()}
   ${feelCard()}
   <div class="card"><h3>Strength progress</h3>
    <div class="chiprail">${STR.map(e=>`<button class="chip ${e.id===PROG.id?'on':''}" data-a="prog" data-ex="${e.id}">${esc(short(e))}</button>`).join('')}</div>
@@ -870,6 +900,9 @@ document.addEventListener('click',ev=>{
   const a=b.dataset.a,id=b.dataset.ex,ex=id&&byId(id),d=id&&DRAFT.ex[id];
   switch(a){
   case 'tab':show(b.dataset.t);break;
+  case 'habday':HDAY=+b.dataset.d;$('habCard').outerHTML=habitsCard();break;
+  case 'habit':{const ds=habDate(),h=HAB[ds]=HAB[ds]||{};h[b.dataset.h]=!h[b.dataset.h];if(!h[b.dataset.h])delete h[b.dataset.h];if(!Object.keys(h).length)delete HAB[ds];
+    store.set(K_H,HAB);$('habCard').outerHTML=habitsCard();if(h[b.dataset.h]&&navigator.vibrate)navigator.vibrate(20);break}
   case 'open':openEx(id);break;
   case 'back':closeTop();break;
   case 'startwk':startWk(b.dataset.i!=null?+b.dataset.i:null);break;
@@ -911,7 +944,7 @@ document.addEventListener('click',ev=>{
   case 'metric':PROG.metric=b.dataset.m;renderLog();break;
   case 'histall':PROG.all=true;renderLog();break;
   case 'del':if(confirm('Delete this entry?')){LOG=LOG.filter(e=>String(e.id)!==b.dataset.id);store.set(K.log,LOG);renderLog()}break;
-  case 'export':{const blob=new Blob([JSON.stringify({app:'train-at-home',version:1,exported:new Date().toISOString(),log:LOG},null,1)],{type:'application/json'});
+  case 'export':{const blob=new Blob([JSON.stringify({app:'train-at-home',version:1,exported:new Date().toISOString(),log:LOG,habits:HAB},null,1)],{type:'application/json'});
     const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=`training-log-${today()}.json`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);break}
   case 'import':$('imp').click();break;
   }
@@ -927,8 +960,9 @@ function pick(ev){const h=ev.target.closest&&ev.target.closest('[data-pi]');if(!
 document.addEventListener('pointerover',pick);document.addEventListener('pointerdown',pick);
 $('imp').addEventListener('change',ev=>{const file=ev.target.files[0];if(!file)return;const rd=new FileReader();
   rd.onload=()=>{try{const j=JSON.parse(rd.result),arr=Array.isArray(j)?j:j.log;if(!Array.isArray(arr))throw 0;
+    if(j&&j.habits&&typeof j.habits==='object'){for(const[d,h]of Object.entries(j.habits))HAB[d]=Object.assign(HAB[d]||{},h);store.set(K_H,HAB)}
     const have=new Set(LOG.map(e=>String(e.id)));let n=0;arr.forEach(e=>{if(e&&e.date&&e.type&&!have.has(String(e.id))){LOG.push(e);n++}});
-    sortLog();store.set(K.log,LOG);toast(`Imported ${n} entr${n===1?'y':'ies'}`);renderLog()}catch(e){toast('That file doesn’t look like a training log')}};
+    sortLog();store.set(K.log,LOG);toast(`Imported ${n} session${n===1?'':'s'}${j.habits?' + habits':''}`);renderLog()}catch(e){toast('That file doesn’t look like a training log')}};
   rd.readAsText(file);ev.target.value=''});
 
 /* ---------- boot ---------- */
