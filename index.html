@@ -109,6 +109,18 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 .list{display:flex;flex-direction:column;gap:4px;margin:18px 0}
 .sess{display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:24px;padding:18px 18px 18px 22px;margin:16px 0 4px}
 .sess h2{margin:2px 0 0;font-size:1.25rem}.sess .pill{flex:none}
+.sess{min-height:84px}.sess+.sess{margin-top:10px}
+.donepill{flex:none;align-self:flex-start;font-size:.78rem;font-weight:var(--w-ui);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 11px}
+.pg-done{position:absolute;top:calc(env(safe-area-inset-top) + 21px);right:14px;z-index:2}
+.donepill[hidden],.pill[hidden]{display:none}
+.daylbl{font-size:.8rem;font-weight:var(--w-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 0 -4px}
+.restline{font-size:.9rem;margin:10px 4px 0}
+.trk .seg{margin-bottom:22px}.trk .sets{margin-top:24px}.pg-body .trk,#wk .trk{margin-top:28px}
+.histsec{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.histsec h4{margin:0 0 6px;font-size:1rem;font-weight:var(--w-ui)}
+.hrow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.hrow:last-child{border-bottom:0}.hrow small{display:block;color:var(--mut);font-size:.8rem}.hrow b{font-weight:var(--w-ui);text-align:right}
+details.histlog{margin-top:22px}details.histlog>summary{font-size:1.1rem}
 .stack{display:flex;flex-direction:column;gap:10px;margin-top:22px}
 details.about{margin-top:26px}
 .lrow{display:flex;align-items:center;gap:14px;border:0;background:none;padding:8px 0;text-align:left;width:100%;min-height:76px;border-bottom:1px solid var(--line)}
@@ -729,11 +741,8 @@ function staleBanner(){
 function suggestion(){
   const t=today(),lastS=LOG.slice().reverse().find(e=>e.type==='strength');
   const strToday=LOG.some(e=>e.type==='strength'&&e.date===t),mobToday=LOG.some(e=>e.type==='mobility'&&e.date===t);
-  if(setsDone()&&DRAFT.date===t&&!strToday)return{kind:'s',title:'Continue your workout',sub:`${nDoneEx()} of ${STR.length} exercises done`,btn:'Continue session'};
-  const gap=lastS?daysBetween(lastS.date,t):99;
-  if(!strToday&&gap>=2)return{kind:'s',title:'Strength day',sub:`${STR.length} exercises · about 40 minutes${lastS?' · last one '+(gap===2?'2 days ago':gap+' days ago'):''}`,btn:'Start session'};
-  if(!mobToday)return{kind:'m',title:'Mobility flow',sub:strToday?'10 minutes · a good cool-down after today’s strength':'10 minutes · strength again '+(gap===1?'tomorrow':'soon'),btn:'Start session'};
-  return{kind:'done',title:'All done for today',sub:'',btn:null};
+  const gap=lastS?daysBetween(lastS.date,t):99,strDay=strToday||(setsDone()&&DRAFT.date===t)||gap>=2;
+  return{strDay,gap,done:(!strDay||strToday)&&mobDoneToday()};
 }
 function weekStrip(){
   const now=new Date(),mon=addDays(now,-((now.getDay()+6)%7)),t=today();let h='<div class="week">';
@@ -780,14 +789,13 @@ function habitsProgress(){
 
 /* ---------- Today ---------- */
 function renderToday(){
-  const v=$('v-today'),sg=suggestion(),hx=byId(sg.kind==='s'?'rdl':sg.kind==='m'?'catcow':'twist');
+  const v=$('v-today'),sg=suggestion();
   const hr=new Date().getHours(),greet=(hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+(PROF.name?', '+esc(PROF.name):'');
-  const alt=sg.kind==='s'?'<button class="pill ghost block alt" data-a="flow">Do the 10-minute mobility flow instead</button>':sg.kind==='m'?'<button class="pill ghost block alt" data-a="startwk">Start a strength workout instead</button>':'';
-  const done=sg.kind==='done';
-  v.innerHTML=`<h1>${greet}</h1><div class="sub today-date">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}${syncDot()}</div>
+  const day=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}),sd=syncDot();
+  v.innerHTML=`<h1>${greet}</h1>${sd?`<div class="sub today-date">${sd.replace(/^ · /,'')}</div>`:''}
   ${staleBanner()}${backupBanner()}
-  <div class="hero t${hx.t}${done?' done':''}">${done?'':`<div class="hero-fig">${thumb(hx)}</div>`}<div class="hero-txt">${done?'':'<div class="eyebrow">Suggested today</div>'}<h2>${sg.title}</h2>${sg.sub?`<p>${esc(sg.sub)}</p>`:''}
-   ${sg.btn?`<button class="pill" data-a="${sg.kind==='s'?'startwk':'flow'}">${sg.btn}</button>`:''}</div></div>${alt}
+  ${sg.done?`<div class="hero done t2"><div class="hero-txt"><div class="eyebrow">${day}</div><h2>All done for today</h2></div></div>`
+   :`<div class="daylbl">${day}</div>${sg.strDay?strCard():''}${mobCard()}${sg.strDay?'':`<p class="mut restline">Rest day for strength · next session ${sg.gap===1?'tomorrow':'soon'}</p>`}`}
   ${habitsCard()}
   <div class="rowh"><h3>This week</h3><button class="link" data-a="tab" data-t="log">See progress</button></div>${weekStrip()}
 `;
@@ -812,13 +820,19 @@ function rulesCard(){
    <li>Wrists: keep them straight (knuckles in line with the forearm) and prefer neutral grips. Use the wrist-friendly option on any exercise that bothers it.</li>
   </ul><p class="mut" style="font-size:.85rem">General guidance, not medical advice – follow your physio if they say otherwise.</p></details></div>`;
 }
-function sessCard(t,dur,title,act,label){
-  return `<div class="sess t${t}"><div class="st"><div class="eyebrow">${dur}</div><h2>${title}</h2></div><button class="pill" data-a="${act}">${label}</button></div>`;
+const STR_MIN=40,MOB_MIN=10;
+const strDoneToday=()=>LOG.some(e=>e.type==='strength'&&e.date===today());
+const mobDoneToday=()=>MOBX.every(x=>MOB.done[x.id]);
+function sessCard(t,dur,title,act,label,done){
+  return `<div class="sess t${t}${done?' is-done':''}"><div class="st"><div class="eyebrow">${dur}</div><h2>${title}</h2></div>${done?'<span class="donepill">Done today</span>':`<button class="pill" data-a="${act}">${label}</button>`}</div>`;
 }
+function strCard(){const n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today()&&!strDoneToday();
+  return sessCard(0,started?`${STR_MIN} min · ${n} of ${STR.length} done`:`${STR_MIN} min`,'Strength session','startwk',started?'Continue':'Start',strDoneToday())}
+function mobCard(){return sessCard(5,`${MOB_MIN} min`,'Daily mobility','flow','Start',mobDoneToday())}
 function renderStrength(){
-  const v=$('v-strength'),n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today();
+  const v=$('v-strength');
   v.innerHTML=`<h1>Strength</h1>${staleBanner()}
-  ${sessCard(0,started?`About 40 min · ${n} of ${STR.length} done`:'About 40 min','Strength session','startwk',started?'Continue':'Start session')}
+  ${strCard()}
   <div class="list">${STR.map(ex=>{
     return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}"><div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}).join('')}</div>`;
   hookFigs(v);
@@ -828,27 +842,29 @@ function renderStrength(){
 function renderMobility(){
   const v=$('v-mobility');
   v.innerHTML=`<h1>Mobility</h1>
-  ${sessCard(5,'Guided · 10 min','Daily mobility','flow','Start session')}
+  <div id="mobCard">${mobCard()}</div>
   <div class="list" id="mobList"></div>`;
   updMobCount();hookFigs(v);
 }
 function updMobCount(){
   const L=$('mobList');
   if(L){L.innerHTML=MOBX.map(ex=>{const on=!!MOB.done[ex.id];
-    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div><span class="chk ${on?'on':''}">${on?'✓':''}</span></button>`}).join('');
+    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}).join('');
     pruneFigs();hookFigs(L)}
-  MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b){b.textContent=MOB.done[e.id]?'✓ Done today':'Mark as done';b.classList.toggle('ghost',!MOB.done[e.id])}});
+  const mc=$('mobCard');if(mc)mc.innerHTML=mobCard();
+  MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b)b.hidden=!!MOB.done[e.id];const d=$('pgdone-'+e.id);if(d)d.hidden=!MOB.done[e.id]});
 }
 
 /* ---------- Exercise page ---------- */
 function openEx(id){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
-  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>
+  const doneNow=ex.kind==='s'?exDone(id)&&DRAFT.date===today():!!MOB.done[id];
+  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div><span class="donepill pg-done" id="pgdone-${id}" ${doneNow?'':'hidden'}>Done today</span>
   <div class="scroll"><div class="pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
   ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${infoBlock(ex)}
-  ${ex.kind==='s'?`<div class="trk" id="trk-${id}"></div><div id="pgsave"></div>`
-   :`<div class="stack"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}">Mark as done</button></div>`}
+  ${ex.kind==='s'?`<div class="trk" id="trk-${id}"></div><div id="pgsave"></div><div id="hist-${id}"></div>`
+   :`<div class="stack"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}" ${doneNow?'hidden':''}>Mark as done</button></div>`}
   </div></div>`;
   openLayer('page');if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();s3mount();
 }
@@ -868,7 +884,7 @@ function renderWk(dir){
   else if(i<n){const ex=STR[i],k=figKit(ex);
     body=`<div class="wk-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
     <div class="pg-body"><div class="eyebrow">Exercise ${i+1} of ${n}</div><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
-    <div id="hint-${ex.id}"></div>${infoBlock(ex)}<div class="trk" id="trk-${ex.id}"></div></div>`;
+    <div id="hint-${ex.id}"></div>${infoBlock(ex)}<div class="trk" id="trk-${ex.id}"></div><div id="hist-${ex.id}"></div></div>`;
   }else body=`<div class="pg-body"><div class="eyebrow">Last step</div><h1>Finish workout</h1><div id="finish"></div></div>`;
   $('wk').innerHTML=`<div class="wk-top"><div class="segs" id="wkSegs">${segsHTML()}</div>
    <div class="wk-bar"><button class="iconbtn" data-a="back" aria-label="Close workout">✕</button><span class="mut">${i===-1?'Setup':i<n?`${i+1} of ${n}`:'Summary'}</span><span style="width:48px"></span></div></div>
@@ -901,7 +917,10 @@ function renderTracker(id){
   <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}" aria-label="${ex.unit==='sec'?'Seconds':'Reps'}"><span>${ex.unit==='sec'?'s':''}</span><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
   <div class="sets">${d.sets.map((s,i)=>`<button class="set ${s?'done':''}" data-a="set" data-ex="${id}" data-i="${i}">${s?'✓ Set '+(i+1):'Set '+(i+1)}<small>${s?((ex.weighted&&s.w?s.w+' kg × ':'× ')+s.r+(ex.unit==='sec'?' s':'')):'tap when done'}</small></button>`).join('')}</div>
   ${ex.timed?`<button class="pill block" style="margin-top:12px" data-a="hold" data-ex="${id}">⏱ Hold timer · ${d.r} s left, then right</button>`:''}
-  <div class="last">${L?`Last time (${fmtDate(L.date)}${ex.variants&&L.it.v!=null?', '+esc(ex.variants[L.it.v]):''}): ${esc(setsText(L.it,ex))}`:''}</div>`;
+`;
+  const hs=$('hist-'+id);if(hs){const H=lastN(id,3);
+    hs.innerHTML=`<div class="histsec"><h4>History</h4>${H.length?H.map(h=>`<div class="hrow"><span>${fmtDate(h.date)}${ex.variants&&h.it.v!=null?`<small>${esc(ex.variants[h.it.v])}</small>`:''}</span><b>${esc(setsText(h.it,ex))}</b></div>`).join(''):'<p class="mut">Your last three sessions will show here once you save a workout.</p>'}</div>`}
+  const pd=$('pgdone-'+id);if(pd)pd.hidden=!(exDone(id)&&DRAFT.date===today());
   const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML();
   const pgs=$('pgsave');if(pgs)pgs.innerHTML=setsDone()?`<button class="pill ghost block" style="margin-top:14px" data-a="wkfinish">Review &amp; save today’s sets</button>`:'';
   const nx=$('wkNext');if(nx)nx.classList.toggle('pulse',exDone(id));
@@ -981,9 +1000,9 @@ function renderLog(){
    ${rows.length?`<details><summary>Table view</summary><table><thead><tr><th>Date</th>${ex.variants?'<th>Version</th>':''}<th>Sets</th></tr></thead><tbody>
    ${rows.slice(-12).reverse().map(({e,it})=>`<tr><td>${fmtDate(e.date)}</td>${ex.variants?`<td>${esc(ex.variants[it.v||0])}</td>`:''}<td>${esc(setsText(it,ex))}</td></tr>`).join('')}</tbody></table></details>`:''}
   </div>
-  <div class="rowh"><h3>History</h3><span class="mut">${LOG.length} session${LOG.length===1?'':'s'}</span></div>
+  <details class="histlog" ${PROG.hopen?'open':''} ontoggle="PROG.hopen=this.open"><summary>History <span class="mut" style="font-weight:var(--w-body);margin-left:auto">${LOG.length} session${LOG.length===1?'':'s'}</span></summary>
   ${shown.length?shown.map(entryHTML).join(''):'<p class="mut">Nothing logged yet. Finish a workout and tap “Save workout”.</p>'}
-  ${hist.length>shown.length?`<button class="pill ghost block" style="margin-top:12px" data-a="histall">Show all ${hist.length}</button>`:''}
+  ${hist.length>shown.length?`<button class="pill ghost block" style="margin:12px 0" data-a="histall">Show all ${hist.length}</button>`:''}</details>
 `;
 }
 function listCard(kind){
@@ -1205,7 +1224,7 @@ document.addEventListener('click',ev=>{
   case 'ovstop':endHO(false);break;
   case 'prog':PROG.id=id;renderLog();break;
   case 'metric':PROG.metric=b.dataset.m;renderLog();break;
-  case 'histall':PROG.all=true;renderLog();break;
+  case 'histall':PROG.all=true;PROG.hopen=true;renderLog();break;
   case 'del':{const id=b.dataset.id,e=LOG.find(x=>String(x.id)===id);if(!e)break;
     ask('Delete this entry?',`${e.type==='mobility'?'Mobility':'Strength'} · ${fmtDate(e.date)}. This can’t be undone.`,'Delete',()=>{LOG=LOG.filter(x=>String(x.id)!==id);store.set(K.log,LOG);renderLog()},true);break}
   case 'shok':SH.yes=true;closeTop();break;
