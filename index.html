@@ -132,7 +132,8 @@ button.donepill{border:0;cursor:pointer}
 .hrow:last-child{border-bottom:0}.hrow small{display:block;color:var(--mut);font-size:.8rem}.hrow b{font-weight:var(--w-ui);text-align:right}
 details.histlog{margin-top:22px}details.histlog>summary{font-size:1.1rem}
 .stack{display:flex;flex-direction:column;gap:10px;margin-top:22px}
-details.about{margin-top:26px}
+details.about{margin-top:26px}details.about+div>details.hist,details.about+details{margin-top:0;border-top:0}
+.hist .hrow:last-of-type{margin-bottom:10px}
 .lrow{display:flex;align-items:center;gap:14px;border:0;background:none;padding:8px 0;text-align:left;width:100%;min-height:76px;border-bottom:1px solid var(--line)}
 .lrow:last-child{border-bottom:0}
 .lthumb{width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:flex;align-items:flex-end}
@@ -292,7 +293,7 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 #ov .lbl{font-size:1.05rem;color:var(--mut);min-height:1.6em;margin-top:4px}
 #ov .stack{margin-top:18px}#ov .link{align-self:center}
 #ov .big{font-size:4.5rem;font-weight:var(--w-num);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;margin:6px 0 10px}
-#ov .pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#ov .pbar{display:none;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 #ov .pbar i{display:block;height:100%;background:var(--acc);width:0}
 #ov .nx{color:var(--mut);font-size:.9rem;margin-top:8px;min-height:1.4em}
 #ov .cue{font-size:.95rem;margin-top:8px;min-height:1.4em}
@@ -627,7 +628,7 @@ function nextSeg(){
   const st=s.n>1;$('ovStep').hidden=!st;
   if(st){const dn=s.ex.kind==='s'?DRAFT.ex[s.ex.id].sets:null;
     $('ovSegs').innerHTML=Array.from({length:s.n},(_,k)=>`<i class="${(dn?dn[k]:k<s.u)?'past':k===s.u&&!rest?'cur':''}"></i>`).join('');
-    $('ovStepL').textContent=`${s.unit} ${rest?s.u:s.u+1} of ${s.n}`.replace(/^Set 0 of/,'Set 1 of')}
+    $('ovStepL').textContent=`${rest?s.u:s.u+1} of ${s.n}`}
   $('ovLbl').hidden=!s.label;
   $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovStage').dataset.ex=s.ex.id;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
   const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work'||x.kind==='set');
@@ -667,9 +668,14 @@ function undoToday(ex){const id=ex.id,t=today();
     if(i>=0){const e=LOG[i];e.items=e.items.filter(x=>x.id!==id);if(!e.items.length)LOG.splice(i,1);store.set(K.log,LOG);if(typeof markDirty==='function')markDirty()}
     renderTracker(id)}
   const pd=$('pgdone-'+id);if(pd)pd.hidden=true;toast('Removed from today')}
+function logSolo(ex){const id=ex.id,d=DRAFT.ex[id],sets=d.sets.filter(Boolean),t=today();if(!sets.length||DRAFT.date!==t)return;
+  let e=LOG.find(x=>x.type==='strength'&&x.date===t);
+  if(!e){e={id:Date.now(),date:t,type:'strength',items:[],note:'',solo:true};LOG.push(e);sortLog()}
+  e.items=e.items.filter(x=>x.id!==id).concat([{id,v:ex.variants?d.v:null,sets}]).sort((a,b)=>STR.findIndex(x=>x.id===a.id)-STR.findIndex(x=>x.id===b.id));
+  d.logged=true;saveDraft();store.set(K.log,LOG)}
 function recSet(s){const ex=s.ex,d=DRAFT.ex[ex.id];
   if(DRAFT.date!==today()&&!setsDone())DRAFT.date=today();
-  d.sets[s.rec]={w:ex.weighted?+d.w||0:0,r:+d.r||0};saveDraft();if(navigator.vibrate)navigator.vibrate(30)}
+  d.sets[s.rec]={w:ex.weighted?+d.w||0:0,r:+d.r||0};d.logged=false;saveDraft();if(navigator.vibrate)navigator.vibrate(30)}
 function segsMob(ex,first){
   const m=ex.mob,out=[];
   for(let r=1;r<=m.rounds;r++){
@@ -700,7 +706,7 @@ function freshDraft(){
   return d;
 }
 let DRAFT=store.get(K.draft,null);
-if(!DRAFT||(DRAFT.date!==today()&&!Object.values(DRAFT.ex).some(x=>x.sets.some(Boolean))))DRAFT=freshDraft();
+if(!DRAFT||(DRAFT.date!==today()&&!Object.values(DRAFT.ex).some(x=>!x.logged&&x.sets.some(Boolean))))DRAFT=freshDraft();
 STR.forEach(ex=>{if(!DRAFT.ex[ex.id])DRAFT.ex[ex.id]=freshDraft().ex[ex.id]});
 if(!DRAFT.feel)DRAFT.feel={};
 const saveDraft=()=>store.set(K.draft,DRAFT);
@@ -782,6 +788,14 @@ function fitBox(P){/* square crop around the figure, floor kept at the bottom, f
   let x0=1e9,x1=-1e9,y0=1e9;for(const k in P){if(k==='m'||k[0]==='f')continue;x0=Math.min(x0,P[k][0]);x1=Math.max(x1,P[k][0]);y0=Math.min(y0,P[k][1])}
   x0-=14;x1+=14;y0-=14;const y1=114,sz=Math.max(x1-x0,y1-y0),cx=(x0+x1)/2;return `${(cx-sz/2).toFixed(1)} ${(y1-sz).toFixed(1)} ${sz.toFixed(1)} ${sz.toFixed(1)}`}
 function pruneFigs(){for(const[k,F]of FIGS){if(k!=='ov'&&!F.svg.isConnected){FIGS.delete(k);if(io)io.unobserve(F.svg)}}}
+const HOPEN={};
+function histBlock(ex){const id=ex.id,t=today(),day=x=>x===t?'Today':fmtDate(x);let rows=[];
+  if(ex.kind==='s'){const d=DRAFT.ex[id],td=d.sets.filter(Boolean);
+    if(td.length&&DRAFT.date===t&&!d.logged)rows.push([day(t),'',setsText({sets:td},ex)]);
+    lastN(id,3).forEach(h=>rows.push([day(h.date),ex.variants&&h.it.v!=null?ex.variants[h.it.v]:'',setsText(h.it,ex)]));rows=rows.slice(0,3)}
+  else for(let i=LOG.length-1;i>=0&&rows.length<3;i--){const e=LOG[i];if(e.type==='mobility'&&(e.done||[]).includes(id))rows.push([day(e.date),'',ex.ts])}
+  return `<details class="about hist" ${HOPEN[id]?'open':''} ontoggle="HOPEN['${id}']=this.open"><summary>History</summary>
+  ${rows.length?rows.map(r=>`<div class="hrow"><span>${esc(r[0])}${r[1]?`<small>${esc(r[1])}</small>`:''}</span><b>${esc(r[2])}</b></div>`).join(''):'<p class="mut">Your last three sessions will show here.</p>'}</details>`}
 function infoBlock(ex){
   return `<details class="about"><summary>About this move</summary>
   <ol class="cues">${ex.cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>
@@ -793,7 +807,7 @@ function infoBlock(ex){
 
 /* ---------- shared bits ---------- */
 function staleBanner(){
-  const n=setsDone();if(!n||DRAFT.date===today())return '';
+  const n=STR.reduce((a,x)=>a+(DRAFT.ex[x.id].logged?0:DRAFT.ex[x.id].sets.filter(Boolean).length),0);if(!n||DRAFT.date===today())return '';
   return `<div class="banner"><div><b>Unfinished workout</b><br><span class="mut">${fmtDate(DRAFT.date)} · ${n} set${n===1?'':'s'} ticked, not saved yet</span></div>
   <div class="bb"><button class="pill sm" data-a="wkfinish">Review &amp; save</button><button class="pill sm ghost" data-a="discard">Discard</button></div></div>`;
 }
@@ -880,7 +894,7 @@ function rulesCard(){
   </ul><p class="mut" style="font-size:.85rem">General guidance, not medical advice – follow your physio if they say otherwise.</p></details></div>`;
 }
 const STR_MIN=40,MOB_MIN=10;
-const strDoneToday=()=>LOG.some(e=>e.type==='strength'&&e.date===today());
+const strDoneToday=()=>LOG.some(e=>e.type==='strength'&&e.date===today()&&!e.solo);
 const mobDoneToday=()=>MOBX.every(x=>MOB.done[x.id]);
 /* programs: a named, ordered set of moves. Moves keep their own notes and history. */
 const PROGS={
@@ -894,9 +908,8 @@ function sessCard(P){const done=P.done(),started=P.kind==='s'&&progBtn(P)==='Con
   <div class="mvs">${P.moves().map(ex=>`<img src="${thumbSrc(ex)}" alt="" loading="lazy">`).join('')}</div></div>`}
 function strCard(){return sessCard(PROGS.strength)}
 function mobCard(){return sessCard(PROGS.mobility)}
-function moveRow(ex,n){const L=ex.kind==='s'&&lastFor(ex.id),ls=L&&L.it.sets[L.it.sets.length-1];
-  const sub=ex.ts+(ex.kind==='s'?(ls?` · last ${ex.weighted&&ls.w?ls.w+' kg × ':'× '}${ls.r}${ex.unit==='sec'?' s':''}`:''):'');
-  return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}">${n?`<span class="num1">${n}</span>`:''}<div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div><div class="ls">${esc(sub)}</div></div></button>`}
+function moveRow(ex,n){
+  return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}">${n?`<span class="num1">${n}</span>`:''}<div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}
 function drawProg(pid){const P=PROGS[pid],M=P.moves();
   $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>${P.done()?'<span class="donepill pg-done">Done today</span>':''}
   <div class="scroll"><div class="phead t${P.t}"><div class="eyebrow">Program</div><h1>${P.name}</h1><div class="mut">${P.desc}</div>
@@ -930,7 +943,7 @@ function updMobCount(){
   if(L){L.innerHTML=MOBX.map(ex=>moveRow(ex)).join('');
     pruneFigs();hookFigs(L)}
   const mc=$('mobCard');if(mc)mc.innerHTML=mobCard();
-  MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b)b.hidden=!!MOB.done[e.id];const d=$('pgdone-'+e.id);if(d)d.hidden=!MOB.done[e.id]});
+  MOBX.forEach(e=>{const h=$('hist-'+e.id);if(h)h.innerHTML=histBlock(e);const b=$('mc-'+e.id);if(b)b.hidden=!!MOB.done[e.id];const d=$('pgdone-'+e.id);if(d)d.hidden=!MOB.done[e.id]});
 }
 
 /* ---------- Exercise page ---------- */
@@ -942,9 +955,9 @@ function drawEx(id){
   <div class="scroll"><div class="pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
   ${progsOf(ex).length?`<div class="usedin">In ${progsOf(ex).map(P=>`<button data-a="prog" data-p="${P.id}">${P.name}</button>`).join('')}</div>`:''}
-  ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${infoBlock(ex)}
-  ${ex.kind==='s'?`<div class="trk" id="trk-${id}"></div><div id="pgsave"></div><div id="hist-${id}"></div>`
-   :`<div class="stack"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}" ${doneNow?'hidden':''}>Mark as done</button></div>`}
+  ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div><div class="trk" id="trk-${id}"></div>`
+   :`<div class="stack" style="margin-top:24px"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}" ${doneNow?'hidden':''}>Mark as done</button></div>`}
+  ${infoBlock(ex)}<div id="hist-${id}">${ex.kind==='m'?histBlock(ex):''}</div>
   </div></div>`;
   if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();s3mount();
 }
@@ -965,7 +978,7 @@ function renderWk(dir){
   else if(i<n){const ex=STR[i],k=figKit(ex);
     body=`<div class="wk-img pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
     <div class="pg-body">${step(`${i+1} of ${n}`)}<h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
-    <div id="hint-${ex.id}"></div>${infoBlock(ex)}<div class="trk" id="trk-${ex.id}"></div><div id="hist-${ex.id}"></div></div>`;
+    <div id="hint-${ex.id}"></div><div class="trk" id="trk-${ex.id}"></div>${infoBlock(ex)}<div id="hist-${ex.id}"></div></div>`;
   }else body=`<div class="pg-body wk-plain">${step('Summary')}<h1>Finish workout</h1><div id="finish"></div></div>`;
   $('wk').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Close workout">${ICON_CLOSE}</button></div>
    <div class="scroll ${dir>0?'in-r':dir<0?'in-l':''}" id="wkBody">${body}</div>
@@ -997,12 +1010,10 @@ function renderTracker(id){
   <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><div class="num${ex.unit==='sec'?' u':''}"><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}"${ex.unit==='sec'?` style="width:${String(d.r).length+.3}ch"`:''} aria-label="${ex.unit==='sec'?'Seconds':'Reps'}">${ex.unit==='sec'?'<span>s</span>':''}</div><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
   ${(()=>{const k=d.sets.filter(Boolean).length;return k<d.sets.length?`<button class="pill block sstart" data-a="sstart" data-ex="${id}">${k?`Continue · set ${k+1} of ${d.sets.length}`:'Start'}</button>`:''})()}
 `;
-  const hs=$('hist-'+id);if(hs){const H=lastN(id,3);
-    const td=d.sets.filter(Boolean),tdr=td.length?`<div class="hrow today"><span>Today<small><button class="link" data-a="clrsets" data-ex="${id}">Clear</button></small></span><b>${esc(setsText({sets:td},ex))}</b></div>`:'';
-    hs.innerHTML=`<div class="histsec"><h4>History</h4>${tdr}${H.length?H.map(h=>`<div class="hrow"><span>${fmtDate(h.date)}${ex.variants&&h.it.v!=null?`<small>${esc(ex.variants[h.it.v])}</small>`:''}</span><b>${esc(setsText(h.it,ex))}</b></div>`).join(''):(td.length?'':'<p class="mut">Your last three sessions will show here once you save a workout.</p>')}</div>`}
+  const hs=$('hist-'+id);if(hs)hs.innerHTML=histBlock(ex);
   const pd=$('pgdone-'+id);if(pd)pd.hidden=!((exDone(id)&&DRAFT.date===today())||doneInLog(id));
   const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML();
-  const pgs=$('pgsave');if(pgs)pgs.innerHTML=setsDone()?`<button class="pill ghost block" style="margin-top:14px" data-a="wkfinish">Review &amp; save today’s sets</button>`:'';
+
   const nx=$('wkNext');if(nx)nx.classList.toggle('pulse',exDone(id));
 }
 const ICON_CLOSE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -1288,7 +1299,7 @@ document.addEventListener('click',ev=>{
       const j=d.sets.findIndex(x=>!x);if(j!==i){d.sets[i]={w:ex.weighted?+d.w||0:0,r:+d.r||0};saveDraft();startRest('Rest',restFor(ex))}
       else tickSet(ex,d,{w:ex.weighted?+d.w||0:0,r:+d.r||0})}
     renderTracker(id);break}
-  case 'sstart':runSegs(segsStr(ex),()=>toast(exDone(id)?(LAYERS.includes('wk')?'Exercise done · tap Next':'Exercise done ✓'):'Sets saved'),()=>{renderTracker(id);s3mount()});break;
+  case 'sstart':runSegs(segsStr(ex),()=>toast(exDone(id)?(LAYERS.includes('wk')?'Exercise done · tap Next':'Exercise done ✓'):'Sets saved'),()=>{if(!LAYERS.includes('wk'))logSolo(ex);renderTracker(id);s3mount()});break;
   case 'clrsets':case 'undoex':ask(`Remove today’s ${short(ex)}?`,'It comes off today’s history. You can do it again any time.','Remove',()=>undoToday(ex),true);break;
   case 'hold':{const sec=+d.r||30;
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
@@ -1301,7 +1312,9 @@ document.addEventListener('click',ev=>{
   case 'feel':{const k=b.dataset.k;if(DRAFT.feel[k]===b.dataset.v)delete DRAFT.feel[k];else DRAFT.feel[k]=b.dataset.v;saveDraft();renderFinish();break}
   case 'save':{const items=STR.map(x=>({id:x.id,v:x.variants?DRAFT.ex[x.id].v:null,sets:DRAFT.ex[x.id].sets.filter(Boolean)})).filter(it=>it.sets.length);
     if(!items.length){toast('Tick at least one set first');break}
-    LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,feel:Object.fromEntries(PROF.areas.filter(a=>DRAFT.feel[a.id]).map(a=>[a.id,DRAFT.feel[a.id]])),note:(DRAFT.note||'').trim()});
+    const feel=Object.fromEntries(PROF.areas.filter(a=>DRAFT.feel[a.id]).map(a=>[a.id,DRAFT.feel[a.id]])),note=(DRAFT.note||'').trim(),ex0=LOG.find(e=>e.type==='strength'&&e.date===DRAFT.date&&e.solo);
+    if(ex0){const ids=items.map(x=>x.id);ex0.items=ex0.items.filter(x=>!ids.includes(x.id)).concat(items).sort((a,b)=>STR.findIndex(x=>x.id===a.id)-STR.findIndex(x=>x.id===b.id));Object.assign(ex0,{feel,note});delete ex0.solo}
+    else LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,feel,note});
     sortLog();store.set(K.log,LOG);DRAFT=freshDraft();saveDraft();hideRest();TAB='log';closeAll();if(!LAYERS.length)show('log');toast('Workout saved ✓');break}
   case 'discard':ask('Discard this workout?','All ticked sets will be cleared.','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
   case 'flow':{let segs=[];MOBX.forEach((x,i)=>segs=segs.concat(segsMob(x,i===0)));
