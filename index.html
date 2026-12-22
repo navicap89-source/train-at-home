@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self'; connect-src 'self' blob: data: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com; frame-src https://train-at-home-c4400.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#ffffff" id="themeMeta">
 <script>(function(){var t='light';try{t=(JSON.parse(localStorage.getItem('hr.settings.v1'))||{}).theme||'light'}catch(e){}window.applyTheme=function(t){document.documentElement.dataset.theme=t;var d=t==='dark'||(t==='device'&&matchMedia('(prefers-color-scheme: dark)').matches);document.getElementById('themeMeta').content=d?'#121212':'#ffffff';document.documentElement.style.colorScheme=d?'dark':'light'};applyTheme(t);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){applyTheme(document.documentElement.dataset.theme)})})()</script>
 <meta name="mobile-web-app-capable" content="yes">
@@ -752,6 +754,29 @@ const EXTRA={rdl:{t:0,ts:'3 × 8–12',rest:90},bridge:{t:1,ts:'3 × 10–15',re
   plank:{t:3,ts:'3 × 20–40 s per side',rest:45},birddog:{t:4,ts:'3 × 8 per side',rest:45},split:{t:5,ts:'3 × 8–12 per side',rest:90},
   hipflex:{t:0,ts:'2 × 45 s per side'},hips9090:{t:2,ts:'2 × 50 s'},catcow:{t:5,ts:'2 × 50 s'},twist:{t:3,ts:'2 × 40 s per side'}};
 EX.forEach(e=>Object.assign(e,EXTRA[e.id]||{}));
+/* ---------- data checks: anything from a backup file or the cloud is rebuilt field by field,
+   so a tampered file can't slip markup or code into the page ---------- */
+const SAFE_ID=/^[A-Za-z0-9_-]{1,40}$/,ISO_D=/^\d{4}-\d{2}-\d{2}$/;
+const num=(v,lo,hi)=>{const n=Number(v);return isFinite(n)?Math.min(hi,Math.max(lo,n)):lo};
+const txt=(v,max)=>typeof v==='string'?v.slice(0,max):'';
+function cleanEntry(e,strict){const okM=x=>strict?MOBX.some(m=>m.id===x):SAFE_ID.test(x),okS=x=>strict?STR.some(m=>m.id===x):SAFE_ID.test(x);
+  if(!e||typeof e!=='object'||!ISO_D.test(e.date)||!['strength','mobility'].includes(e.type))return null;
+  const id=Number(e.id);if(!isFinite(id))return null;
+  const o={id,date:e.date,type:e.type};
+  if(e.type==='mobility'){o.done=(Array.isArray(e.done)?e.done:[]).filter(okM);return o}
+  o.items=(Array.isArray(e.items)?e.items:[]).filter(it=>it&&okS(it.id)).slice(0,20).map(it=>({id:it.id,v:it.v==null?null:num(it.v,0,5)|0,
+    sets:(Array.isArray(it.sets)?it.sets:[]).filter(x=>x&&typeof x==='object').slice(0,20).map(x=>({w:num(x.w,0,500),r:num(x.r,0,1000)}))}));
+  o.note=txt(e.note,500);
+  const fv=e.feel&&typeof e.feel==='object'?e.feel:{back:e.back,wrist:e.wrist};
+  if(fv){o.feel={};for(const[k,v]of Object.entries(fv))if(SAFE_ID.test(k)&&['good','niggle','sore'].includes(v))o.feel[k]=v}
+  if(e.solo)o.solo=true;return o}
+const cleanLog=(a,strict)=>(Array.isArray(a)?a:[]).slice(0,20000).map(e=>cleanEntry(e,strict)).filter(Boolean);
+const cleanList=a=>(Array.isArray(a)?a:[]).filter(x=>x&&SAFE_ID.test(x.id)).slice(0,40).map(x=>({id:x.id,name:txt(x.name,40)}));
+function cleanProf(p){if(!p||typeof p!=='object')return null;
+  return{name:txt(p.name,30),habits:cleanList(p.habits),areas:cleanList(p.areas),onboarded:!!p.onboarded,updated:num(p.updated,0,1e15)}}
+function cleanHab(h){const o={};if(h&&typeof h==='object')for(const[d,v]of Object.entries(h)){if(!ISO_D.test(d)||!v||typeof v!=='object')continue;
+  const r={};for(const[k,x]of Object.entries(v))if(SAFE_ID.test(k)&&x)r[k]=true;if(Object.keys(r).length)o[d]=r}return o}
+LOG=cleanLog(LOG);
 const restFor=ex=>+SET.rest||60;
 const short=ex=>ex.name.replace('Dumbbell ','').replace(' / clamshell','');
 const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -872,6 +897,7 @@ if(!PROF){ // first launch with this version
    :{name:'',habits:[],areas:[],onboarded:false,updated:0};
   store.set(K_P,PROF);
 }
+PROF=cleanProf(PROF)||PROF;HAB=cleanHab(HAB);
 const saveProf=()=>{PROF.updated=Date.now();store.set(K_P,PROF)};
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const feelOf=e=>e.feel||Object.fromEntries([['back',e.back],['wrist',e.wrist]].filter(x=>x[1]));
@@ -1279,8 +1305,8 @@ async function syncNow(){
     let m;
     await F.fs.runTransaction(F.db,async tx=>{
       const snap=await tx.get(ref),rem=snap.exists()?snap.data():{};
-      m=mergeAll(base,{log:rem.log||[],habits:rem.habits||{}});
-      const rp=rem.profile;m.profile=rp&&(rp.updated||0)>(PROF.updated||0)?rp:PROF;
+      m=mergeAll(base,{log:cleanLog(rem.log),habits:cleanHab(rem.habits)});m.log=cleanLog(m.log);m.habits=cleanHab(m.habits);
+      const rp=cleanProf(rem.profile);m.profile=rp&&(rp.updated||0)>(PROF.updated||0)?rp:PROF;
       const same=JSON.stringify(m.log)===JSON.stringify(rem.log||[])&&JSON.stringify(flatHab(m.habits))===JSON.stringify(flatHab(rem.habits||{}))&&JSON.stringify(m.profile)===JSON.stringify(rp||null);
       if(!same)tx.set(ref,{log:m.log,habits:m.habits,profile:m.profile,app:'train-at-home',updated:F.fs.serverTimestamp()});
     });
@@ -1447,9 +1473,9 @@ function pick(ev){const h=ev.target.closest&&ev.target.closest('[data-pi]');if(!
 document.addEventListener('pointerover',pick);document.addEventListener('pointerdown',pick);
 $('imp').addEventListener('change',ev=>{const file=ev.target.files[0];if(!file)return;const rd=new FileReader();
   rd.onload=()=>{try{const j=JSON.parse(rd.result),arr=Array.isArray(j)?j:j.log;if(!Array.isArray(arr))throw 0;
-    if(j&&j.profile&&(j.profile.updated||0)>(PROF.updated||0)){PROF=j.profile;store.set(K_P,PROF)}
-    if(j&&j.habits&&typeof j.habits==='object'){for(const[d,h]of Object.entries(j.habits))HAB[d]=Object.assign(HAB[d]||{},h);store.set(K_H,HAB)}
-    const have=new Set(LOG.map(e=>String(e.id)));let n=0;arr.forEach(e=>{if(e&&e.date&&e.type&&!have.has(String(e.id))){LOG.push(e);n++}});
+    const jp=j&&cleanProf(j.profile);if(jp&&jp.updated>(PROF.updated||0)){PROF=jp;store.set(K_P,PROF)}
+    if(j&&j.habits&&typeof j.habits==='object'){for(const[d,h]of Object.entries(cleanHab(j.habits)))HAB[d]=Object.assign(HAB[d]||{},h);store.set(K_H,HAB)}
+    const have=new Set(LOG.map(e=>String(e.id)));let n=0;cleanLog(arr,true).forEach(e=>{if(!have.has(String(e.id))){LOG.push(e);n++}});
     sortLog();store.set(K.log,LOG);toast(`Imported ${n} session${n===1?'':'s'}${j.habits?' + habits':''}`);renderLog()}catch(e){toast('That file doesn’t look like a training log')}};
   rd.readAsText(file);ev.target.value=''});
 
