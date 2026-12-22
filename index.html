@@ -1069,7 +1069,7 @@ function renderSettings(){
   $('v-settings').innerHTML=`<h1>Settings</h1><div class="rowh" style="margin-top:22px"><h3>Your profile</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
   ${PROF_EDIT?`${profileCard()}${listCard('habits')}${listCard('areas')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
    <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div><div class="prow"><div class="k">Body areas to keep an eye on</div>${tags(PROF.areas)}</div></div>`}
-  ${syncCard()}${charCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
+  ${charCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
@@ -1182,11 +1182,11 @@ async function syncNow(){
 function timeAgo(ms){const m=Math.round((Date.now()-ms)/6e4);return m<1?'just now':m<60?m+' min ago':new Date(ms).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'})}
 function syncCard(){
   const u=SY.user,st=SY.state==='syncing'?'Syncing…':SY.state==='offline'?'Offline – will sync when you’re back online':SY.state==='error'?'⚠ '+SY.err:'✓ Synced'+(SET.lastSync?' · '+timeAgo(SET.lastSync):'');
-  return `<div class="card" id="syncCard" style="margin-top:22px"><h3>Sync across devices</h3>
-  ${u?`<div class="sub">Signed in as <b>${esc(u.email||u.displayName||'you')}</b>. Workouts, stretches and habits are saved online and appear on your phone and computer.</div>
-   <div class="syncst ${SY.state}">${esc(st)}</div>
-   <div class="two"><button class="pill ghost" data-a="syncnow">Sync now</button><button class="pill ghost" data-a="signout">Sign out</button></div>
-   <button class="link" data-a="export" style="margin-top:4px">Download a copy</button>`
+  return `<div class="card" id="syncCard" style="margin-top:22px"><h3>Your account</h3>
+  ${u?`<div class="sub">Signed in as <b>${esc(u.email||u.displayName||'you')}</b></div>
+   ${SY.state==='offline'||SY.state==='error'?`<div class="syncst ${SY.state}">${esc(st)}</div>`:''}
+   <button class="pill ghost block" style="margin-top:12px" data-a="signout">Sign out</button>
+   <button class="link" data-a="export" style="margin-top:4px">Download your data</button>`
   :SET.syncUid&&!SY.fb?`<div class="sub">Connecting…</div>`
   :`<div class="sub">Sign in with Google to keep everything safe online and see it on your computer too. Your data stays private to your account.</div>
    ${SY.state==='error'?`<div class="syncst error">⚠ ${esc(SY.err)}</div>`:''}
