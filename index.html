@@ -115,6 +115,11 @@ details.about{margin-top:26px}
 .lrow:last-child{border-bottom:0}
 .lthumb{width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:flex;align-items:flex-end}
 .lthumb svg{width:100%;height:auto;display:block}
+.lthumb .th3{width:100%;height:100%;object-fit:contain;display:block}
+.hero-fig .th3{display:block;height:200px;width:100%;object-fit:contain;margin-top:8px}
+#onb .ohero .th3{display:block;height:200px;width:100%;object-fit:contain}
+.has3d>svg{visibility:hidden}
+.s3{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
 .lt{flex:1;min-width:0}
 .lt .ln{font-weight:var(--w-ui);line-height:1.25}
 .lt .ls{font-size:.86rem;color:var(--mut)}
@@ -506,6 +511,7 @@ function regFig(key,svg,ex,chips){
 function loop(now){
   for(const F of FIGS.values()){
     if(!F.vis||!F.svg.isConnected&&F.svg.id!=='ovSvg')continue;
+    if(F.svg.parentNode&&F.svg.parentNode.classList.contains('has3d'))continue;
     if(F.freeze!=null&&F.drawn===F.freeze)continue;
     const st=poseAt(F,now);
     F.svg.innerHTML=drawFig(st.pose,F.ex);
@@ -516,6 +522,32 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+/* ---------- 3D characters (one shared view, moved to whichever screen is on top) ---------- */
+const CHAR3={man:'hero-man.glb',woman:'hero-woman.glb'};
+const S3={mod:null,stage:null,canvas:null,rigs:{},loading:null,failed:!window.WebGLRenderingContext,host:null,ex:null};
+function s3init(){
+  if(!S3.loading)S3.loading=import('./lab/3d/lab.js').then(m=>{S3.mod=m;S3.canvas=document.createElement('canvas');S3.canvas.className='s3';S3.stage=new m.Stage(S3.canvas)}).catch(e=>{S3.failed=true;console.warn('3D unavailable',e)});
+  return S3.loading;
+}
+function s3rig(ch){if(!S3.rigs[ch])S3.rigs[ch]=S3.mod.loadGLB('lab/3d/models/'+CHAR3[ch]).then(({model,gltf})=>new S3.mod.Rig(model,gltf)).catch(e=>{delete S3.rigs[ch];throw e});return S3.rigs[ch]}
+let S3tok=0;
+async function s3mount(){
+  const tok=++S3tok,top=LAYERS[LAYERS.length-1];
+  const host=$('ov').classList.contains('on')?$('ovStage'):top==='wk'?$('wk').querySelector('.wk-img'):top==='page'?$('page').querySelector('.pg-img'):null;
+  if(!host||!host.dataset.ex){if(S3.canvas)S3.canvas.remove();S3.host=null;return}
+  if(S3.failed)return;
+  await s3init();if(S3.failed||tok!==S3tok)return;
+  let rig;try{rig=await s3rig(SET.char==='woman'?'woman':'man')}catch(e){return}
+  if(tok!==S3tok||!host.isConnected||!rig.ok)return;
+  const st=S3.stage,ex=host.dataset.ex,E=S3.mod.EXERCISES[ex];if(!E)return;
+  if(st.rig!==rig){st.setCharacter(rig);S3.ex=null}
+  if(S3.ex!==ex){st.setExercise(ex);S3.ex=ex}
+  st.playing=!(HO.paused&&host.id==='ovStage');
+  const bg=getComputedStyle(host).backgroundColor;if(bg&&!/rgba\(0, 0, 0, 0\)|transparent/.test(bg))st.setBackground(bg);
+  if(S3.canvas.parentNode!==host){host.appendChild(S3.canvas);host.classList.add('has3d');st.resize();st.setView(E.view||'angle',true)}
+  S3.host=host;
+}
 
 /* ---------- audio, vibration, wake lock ---------- */
 let AC=null;
@@ -550,13 +582,13 @@ function nextSeg(){
   const s=HO.segs[HO.i];HO.end=Date.now()+s.sec*1000;HO.last=null;
   if(s.kind==='work')beep(988,.25);
   $('ov').classList.toggle('prep',s.kind!=='work');
-  $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
+  $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovStage').dataset.ex=s.ex.id;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
   const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work');
   $('ovNx').textContent=n?('Next: '+(n.ex!==s.ex?n.ex.name+' – ':'')+n.label):'Last one';
   const F=FIGS.get('ov');
   if(!F||F.ex!==s.ex)regFig('ov',$('ovSvg'),s.ex,null);
   const G=FIGS.get('ov');if(s.ex.timed){G.freeze=s.kind==='work'?1:0;G.drawn=null}
-  tickHO();
+  s3mount();tickHO();
 }
 function tickHO(){
   if(HO.paused||HO.i<0||HO.i>=HO.segs.length)return;
@@ -640,7 +672,7 @@ function closeAll(){if(LAYERS.length)history.go(-LAYERS.length)}
 addEventListener('popstate',()=>{const d=(history.state&&history.state.d)||0;
   while(LAYERS.length>d){const n=LAYERS.pop();$(n).classList.remove('on');CLOSERS[n]&&CLOSERS[n]()}
   if(!LAYERS.length)document.body.classList.remove('locked')});
-function afterClose(){pruneFigs();if(!LAYERS.includes('wk')&&!LAYERS.includes('page'))show(TAB,true)}
+function afterClose(){pruneFigs();s3mount();if(!LAYERS.includes('wk')&&!LAYERS.includes('page'))show(TAB,true)}
 
 /* timer overlay joins the layer stack so the phone's back button stops it */
 function runSegs(segs,onDone){
@@ -652,7 +684,7 @@ function runSegs(segs,onDone){
 function endHO(completed){HO.result=completed;clearInterval(HO.timer);HO.timer=null;if(LAYERS[LAYERS.length-1]==='ov')closeTop();else finishHO()}
 function finishHO(){
   clearInterval(HO.timer);HO.timer=null;$('ov').classList.remove('on');
-  FIGS.delete('ov');if(!R.timer)wake(false);
+  FIGS.delete('ov');if(!R.timer)wake(false);s3mount();
   const cb=HO.done,ok=HO.result;HO.done=null;HO.result=false;
   if(ok){alarm();if(cb)setTimeout(cb,50)}
 }
@@ -665,6 +697,7 @@ function figKit(ex,still){
     svg:`<svg viewBox="0 0 200 115" id="${key}" data-fex="${ex.id}"${still?' data-still="1"':''} role="img" aria-label="${esc(ex.name)} – ${esc(ex.labels.join(' to '))}"></svg>`,
     chips:`<div class="pchips">${ex.labels.map((l,i)=>`<button class="chip pchip" data-a="pose" data-k="${key}" data-i="${i}">${esc(l)}</button>`).join('')}<button class="chip" data-a="play" data-k="${key}" id="pp-${key}">Pause</button></div>`};
 }
+function thumb(ex){return `<img class="th3" src="lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.webp" alt="" loading="lazy" decoding="async">`}
 function hookFigs(root){
   root.querySelectorAll('svg[data-fex]').forEach(svg=>{
     if(FIGS.has(svg.id))return;
@@ -747,13 +780,13 @@ function habitsProgress(){
 
 /* ---------- Today ---------- */
 function renderToday(){
-  const v=$('v-today'),sg=suggestion(),hx=byId(sg.kind==='s'?'rdl':sg.kind==='m'?'catcow':'twist'),k=figKit(hx,sg.kind==='done');
+  const v=$('v-today'),sg=suggestion(),hx=byId(sg.kind==='s'?'rdl':sg.kind==='m'?'catcow':'twist');
   const hr=new Date().getHours(),greet=(hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+(PROF.name?', '+esc(PROF.name):'');
   const alt=sg.kind==='s'?'<button class="pill ghost block alt" data-a="flow">Do the 10-minute mobility flow instead</button>':sg.kind==='m'?'<button class="pill ghost block alt" data-a="startwk">Start a strength workout instead</button>':'';
   const done=sg.kind==='done';
   v.innerHTML=`<h1>${greet}</h1><div class="sub today-date">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}${syncDot()}</div>
   ${staleBanner()}${backupBanner()}
-  <div class="hero t${hx.t}${done?' done':''}">${done?'':`<div class="hero-fig">${k.svg}</div>`}<div class="hero-txt">${done?'':'<div class="eyebrow">Suggested today</div>'}<h2>${sg.title}</h2>${sg.sub?`<p>${esc(sg.sub)}</p>`:''}
+  <div class="hero t${hx.t}${done?' done':''}">${done?'':`<div class="hero-fig">${thumb(hx)}</div>`}<div class="hero-txt">${done?'':'<div class="eyebrow">Suggested today</div>'}<h2>${sg.title}</h2>${sg.sub?`<p>${esc(sg.sub)}</p>`:''}
    ${sg.btn?`<button class="pill" data-a="${sg.kind==='s'?'startwk':'flow'}">${sg.btn}</button>`:''}</div></div>${alt}
   ${habitsCard()}
   <div class="rowh"><h3>This week</h3><button class="link" data-a="tab" data-t="log">See progress</button></div>${weekStrip()}
@@ -762,6 +795,10 @@ function renderToday(){
 }
 
 /* ---------- Strength overview ---------- */
+function charCard(){
+  return `<div class="card" style="margin-top:18px"><h3>Character</h3><div class="sub">Who demonstrates the exercises.</div>
+  <div class="settings">${[['man','Man'],['woman','Woman']].map(([c,l])=>`<button class="chip ${(SET.char==='woman'?'woman':'man')===c?'on':''}" data-a="char3" data-c="${c}">${l}</button>`).join('')}</div></div>`;
+}
 function settingsCard(){
   return `<div class="card" style="margin-top:18px"><h3>Rest between sets</h3><div class="sub">Auto gives 90 s for the weighted moves and 45–60 s for the core work.</div>
   <div class="settings">${['auto',60,90,120].map(s=>`<button class="chip ${String(SET.rest)===String(s)?'on':''}" data-a="restset" data-s="${s}">${s==='auto'?'Auto':s+' s'}</button>`).join('')}
@@ -782,8 +819,8 @@ function renderStrength(){
   const v=$('v-strength'),n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today();
   v.innerHTML=`<h1>Strength</h1>${staleBanner()}
   ${sessCard(0,started?`About 40 min · ${n} of ${STR.length} done`:'About 40 min','Strength session','startwk',started?'Continue':'Start session')}
-  <div class="list">${STR.map(ex=>{const t=figKit(ex,true);
-    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}"><div class="lthumb t${ex.t}">${t.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}).join('')}</div>`;
+  <div class="list">${STR.map(ex=>{
+    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}"><div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}).join('')}</div>`;
   hookFigs(v);
 }
 
@@ -797,8 +834,8 @@ function renderMobility(){
 }
 function updMobCount(){
   const L=$('mobList');
-  if(L){L.innerHTML=MOBX.map(ex=>{const k=figKit(ex,true),on=!!MOB.done[ex.id];
-    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${k.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div><span class="chk ${on?'on':''}">${on?'✓':''}</span></button>`}).join('');
+  if(L){L.innerHTML=MOBX.map(ex=>{const on=!!MOB.done[ex.id];
+    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div><span class="chk ${on?'on':''}">${on?'✓':''}</span></button>`}).join('');
     pruneFigs();hookFigs(L)}
   MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b){b.textContent=MOB.done[e.id]?'✓ Done today':'Mark as done';b.classList.toggle('ghost',!MOB.done[e.id])}});
 }
@@ -807,13 +844,13 @@ function updMobCount(){
 function openEx(id){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
   $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>
-  <div class="scroll"><div class="pg-img t${ex.t}">${k.svg}</div>
+  <div class="scroll"><div class="pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
   ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${infoBlock(ex)}
   ${ex.kind==='s'?`<div class="trk" id="trk-${id}"></div><div id="pgsave"></div>`
    :`<div class="stack"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}">Mark as done</button></div>`}
   </div></div>`;
-  openLayer('page');if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();
+  openLayer('page');if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();s3mount();
 }
 
 /* ---------- Workout mode: one exercise per screen ---------- */
@@ -829,7 +866,7 @@ function renderWk(dir){
   const n=STR.length,i=WK.i,lo=WK.setup?-1:0;let body;
   if(i===-1){body=`<div class="pg-body"><div class="eyebrow">Before you start</div><h1>Workout setup</h1>${settingsCard()}${rulesCard()}</div>`}
   else if(i<n){const ex=STR[i],k=figKit(ex);
-    body=`<div class="wk-img t${ex.t}">${k.svg}</div>
+    body=`<div class="wk-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
     <div class="pg-body"><div class="eyebrow">Exercise ${i+1} of ${n}</div><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
     <div id="hint-${ex.id}"></div>${infoBlock(ex)}<div class="trk" id="trk-${ex.id}"></div></div>`;
   }else body=`<div class="pg-body"><div class="eyebrow">Last step</div><h1>Finish workout</h1><div id="finish"></div></div>`;
@@ -839,7 +876,7 @@ function renderWk(dir){
    <div class="foot"><button class="pill ghost" data-a="wkprev" ${i===lo?'disabled':''} aria-label="Previous">‹</button>
    ${i===-1?`<button class="pill" data-a="wkstart">Start ›</button>`:i<n?`<button class="pill" data-a="wknext" id="wkNext">${i===n-1?'Finish ›':'Next exercise ›'}</button>`:`<button class="pill" data-a="save">Save workout</button>`}</div>`;
   if(i>=0&&i<n){renderTracker(STR[i].id);renderHint(STR[i].id)}else if(i>=n)renderFinish();
-  pruneFigs();hookFigs($('wk'));
+  pruneFigs();hookFigs($('wk'));s3mount();
 }
 function wkGo(d){const j=WK.i+d;if(j<(WK.setup?-1:0)||j>STR.length)return;WK.i=j;renderWk(d)}
 let TX=null;
@@ -972,7 +1009,7 @@ function itemRemove(kind,id){
   else{let ch=false;LOG.forEach(e=>{if(e.feel&&e.feel[id]!==undefined){delete e.feel[id];ch=true}if((id==='back'||id==='wrist')&&e[id]!==undefined){delete e[id];ch=true}});if(ch)store.set(K.log,LOG)}
 }
 function renderSettings(){
-  $('v-settings').innerHTML=`<h1>Settings</h1>${profileCard()}${listCard('habits')}${listCard('areas')}${syncCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
+  $('v-settings').innerHTML=`<h1>Settings</h1>${profileCard()}${listCard('habits')}${listCard('areas')}${syncCard()}${charCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
@@ -1149,6 +1186,7 @@ document.addEventListener('click',ev=>{
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
   case 'restset':SET.rest=b.dataset.s==='auto'?'auto':+b.dataset.s;store.set(K.set,SET);document.querySelectorAll('[data-a="restset"]').forEach(x=>x.classList.toggle('on',x.dataset.s===String(SET.rest)));break;
+  case 'char3':SET.char=b.dataset.c;store.set(K.set,SET);document.querySelectorAll('[data-a="char3"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.char));if(S3.mod)s3rig(SET.char).catch(()=>{});break;
   case 'sound':SET.sound=!SET.sound;store.set(K.set,SET);b.classList.toggle('on',SET.sound);b.textContent='Sound '+(SET.sound?'on':'off');unlockAudio();beep(880,.1);break;
   case 'rest+':R.end+=15000;R.total+=15;if(!R.timer){clearTimeout(R.hideT);$('rest').classList.remove('go');R.end=Date.now()+15000;R.total=15;R.timer=setInterval(tickRest,250)}tickRest();break;
   case 'restskip':hideRest();break;
@@ -1162,7 +1200,7 @@ document.addEventListener('click',ev=>{
     runSegs(segs,()=>{MOBX.forEach(x=>MOB.done[x.id]=true);saveMob();syncMobLog();updMobCount();if(!LAYERS.length)show(TAB,true);toast('Flow complete · logged ✓')});break}
   case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();syncMobLog();updMobCount()});break;
   case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();syncMobLog();updMobCount();break;
-  case 'ovpause':HO.paused=!HO.paused;if(HO.paused){HO.remain=HO.end-Date.now();b.textContent='Resume'}else{HO.end=Date.now()+HO.remain;b.textContent='Pause'}break;
+  case 'ovpause':HO.paused=!HO.paused;if(S3.stage)S3.stage.playing=!HO.paused;if(HO.paused){HO.remain=HO.end-Date.now();b.textContent='Resume'}else{HO.end=Date.now()+HO.remain;b.textContent='Pause'}break;
   case 'ovskip':nextSeg();break;
   case 'ovstop':endHO(false);break;
   case 'prog':PROG.id=id;renderLog();break;
@@ -1228,7 +1266,7 @@ function renderOnb(){
   let body,foot;
   if(st===0){
     const busy=SY.state==='signing'||SY.state==='syncing'||(SET.syncUid&&!SY.user&&SY.state!=='error');
-    body=`<div class="ohero">${figKit(byId('bridge'),false).svg}</div><div class="eyebrow">Welcome</div><h1>Train at Home</h1>
+    body=`<div class="ohero">${thumb(byId('bridge'))}</div><div class="eyebrow">Welcome</div><h1>Train at Home</h1>
      <p class="sub">Short, back-friendly strength and mobility sessions with dumbbells, plus a simple log of your workouts, habits and how your body feels.</p>
      <p class="sub">Sign in with Google to keep your data safe and use it on your phone and computer. Only you can see your data.</p>
      ${SY.state==='error'?`<div class="syncst error">⚠ ${esc(SY.err)}</div>`:''}`;

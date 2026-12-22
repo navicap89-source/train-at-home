@@ -53,7 +53,7 @@ details p,details li{color:var(--mut);font-size:.92rem}
     <div class="hint" id="hint">Drag to turn · pinch to zoom</div><div class="load" id="load">Loading 3D…</div></div>
   <p class="cue" id="cue"></p>
 
-  <div class="seg" id="exSeg"></div>
+  <div class="chips" id="exSeg"></div>
   <div class="row"><button class="chip" id="play">Pause</button><button class="chip" data-speed=".5">Slow</button><button class="chip on" data-speed="1">Normal</button></div>
   <div class="lbl">View</div>
   <div class="row" id="views"><button class="chip on" data-v="angle">3/4</button><button class="chip" data-v="side">Side</button><button class="chip" data-v="front">Front</button><button class="chip" data-v="top">Top</button></div>
@@ -85,7 +85,7 @@ import { Stage, Rig, EXERCISES, buildMannequin, loadGLB } from './lab.js';
 const $ = id => document.getElementById(id);
 const KEY = 'lab3d.v1', st = JSON.parse(localStorage.getItem(KEY) || '{}');
 const save = () => localStorage.setItem(KEY, JSON.stringify(st));
-st.ex = EXERCISES[st.ex] ? st.ex : 'bridge'; if (!st.d2 || st.char === 'mannequin') { st.char = 'fitness'; st.d2 = 1; } st.char = st.char || 'fitness'; // Coach by default, then the last one picked
+st.ex = EXERCISES[st.ex] ? st.ex : 'bridge'; if (!st.d3) { st.char = 'man'; st.d3 = 1; } st.char = st.char || 'man'; // Man by default, then the last one picked
 
 /* --- IndexedDB for imported models --- */
 const idb = new Promise((res, rej) => { const r = indexedDB.open('lab3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('models', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -126,7 +126,7 @@ async function useChar(id) {
 const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function renderEx() {
-  $('exSeg').innerHTML = Object.entries(EXERCISES).map(([k, e]) => `<button class="${k === st.ex ? 'on' : ''}" data-ex="${k}">${e.name}</button>`).join('');
+  $('exSeg').innerHTML = Object.entries(EXERCISES).map(([k, e]) => `<button class="chip ${k === st.ex ? 'on' : ''}" data-ex="${k}">${e.name}</button>`).join('');
   $('cue').textContent = EXERCISES[st.ex].cue;
 }
 

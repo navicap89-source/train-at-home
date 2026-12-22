@@ -48,6 +48,91 @@ const birdReach = pose(birdTable, { // right arm forward, left leg back
   kL: V(-.45, .54, -.1), aL: V(-.9, .55, -.1), tL: V(-.95, .41, -.1),
 });
 
+/* ---- standing and kneeling moves face +X (character's left is -Z) ---- */
+const hang = (sx, y = 1.45, fw = 0) => ({ // arms hanging from shoulders at height y, hands slightly forward by fw
+  sL: V(sx, y, -.18), eL: V(sx + fw * .5, y - .28, -.2), wL: V(sx + fw, y - .55, -.2), fL: V(sx + fw, y - .65, -.2),
+  sR: V(sx, y, .18), eR: V(sx + fw * .5, y - .28, .2), wR: V(sx + fw, y - .55, .2), fR: V(sx + fw, y - .65, .2),
+  pL: V(0, 0, 1), pR: V(0, 0, -1),
+});
+// Romanian deadlift: hinge at the hips, back flat, dumbbells slide down the thighs
+const rdlTop = {
+  P: V(0, .98, 0), C: V(0, 1.48, 0), H: V(.02, 1.68, 0), ...hang(0, 1.45, .04),
+  hL: V(0, .98, -.1), kL: V(.03, .53, -.1), aL: V(0, .08, -.1), tL: V(.15, .02, -.1),
+  hR: V(0, .98, .1), kR: V(.03, .53, .1), aR: V(0, .08, .1), tR: V(.15, .02, .1),
+};
+const rdlBottom = {
+  P: V(-.14, .9, 0), C: V(.3, 1.14, 0), H: V(.48, 1.22, 0), ...hang(.29, 1.12, .02),
+  hL: V(-.14, .9, -.1), kL: V(.06, .5, -.1), aL: V(0, .08, -.1), tL: V(.15, .02, -.1),
+  hR: V(-.14, .9, .1), kR: V(.06, .5, .1), aR: V(0, .08, .1), tR: V(.15, .02, .1),
+};
+// Split squat: left foot forward, right heel up behind, drop the back knee toward the floor
+const splitTop = {
+  P: V(0, .9, 0), C: V(0, 1.4, 0), H: V(.02, 1.6, 0), ...hang(0, 1.37, 0),
+  hL: V(0, .9, -.1), kL: V(.2, .48, -.12), aL: V(.32, .08, -.12), tL: V(.47, .02, -.12),
+  hR: V(0, .9, .1), kR: V(-.16, .48, .12), aR: V(-.46, .14, .12), tR: V(-.36, .02, .12),
+};
+const splitBottom = {
+  P: V(.02, .56, 0), C: V(.02, 1.06, 0), H: V(.04, 1.26, 0), ...hang(.02, 1.03, 0),
+  hL: V(.02, .56, -.1), kL: V(.44, .5, -.12), aL: V(.36, .08, -.12), tL: V(.51, .02, -.12),
+  hR: V(.02, .56, .1), kR: V(-.08, .12, .12), aR: V(-.52, .17, .12), tR: V(-.4, .02, .12),
+};
+// Half-kneeling hip flexor stretch: right knee down, tuck the pelvis and shift forward
+const hipKneel = {
+  P: V(0, .53, 0), C: V(0, 1.03, 0), H: V(.02, 1.23, 0), ...hang(0, 1.0, .03),
+  hL: V(0, .53, -.1), kL: V(.44, .52, -.12), aL: V(.46, .08, -.12), tL: V(.61, .02, -.12),
+  hR: V(0, .53, .1), kR: V(0, .08, .12), aR: V(-.46, .07, .12), tR: V(-.6, .03, .12),
+};
+const hipStretch = {
+  P: V(.12, .5, 0), C: V(.1, 1.0, 0), H: V(.12, 1.2, 0), ...hang(.1, .97, .03),
+  hL: V(.12, .5, -.1), kL: V(.54, .48, -.12), aL: V(.46, .08, -.12), tL: V(.61, .02, -.12),
+  hR: V(.12, .5, .1), kR: V(0, .08, .12), aR: V(-.46, .07, .12), tR: V(-.6, .03, .12),
+};
+// Cat-cow: on hands and knees, the middle of the back (M) drops then rounds up
+const table = { ...birdTable, M: V(.25, .56, 0) };
+const cow = pose(table, { M: V(.25, .47, 0), H: V(.7, .7, 0) });
+const cat = pose(table, { M: V(.25, .67, 0), C: V(.5, .53, 0), H: V(.6, .4, 0) });
+// 90/90 hip switches: sitting, hands behind, both knees swing from one side to the other
+const sit = {
+  P: V(0, .12, 0), C: V(-.12, .61, 0), H: V(-.1, .81, 0),
+  sL: V(-.12, .58, -.18), eL: V(-.25, .33, -.23), wL: V(-.36, .05, -.26), fL: V(-.46, .03, -.26),
+  sR: V(-.12, .58, .18), eR: V(-.25, .33, .23), wR: V(-.36, .05, .26), fR: V(-.46, .03, .26), pL: V(0, -1, 0), pR: V(0, -1, 0),
+  hL: V(0, .12, -.1), kL: V(.16, .48, -.3), aL: V(.32, .06, -.36), tL: V(.46, .02, -.38),
+  hR: V(0, .12, .1), kR: V(.16, .48, .3), aR: V(.32, .06, .36), tR: V(.46, .02, .38),
+};
+const sit9090 = pose(sit, { // knees down to the left: left leg in front, right leg out to the side
+  kL: V(.37, .09, -.28), aL: V(.42, .07, .16), tL: V(.5, .03, .26),
+  kR: V(.02, .09, .55), aR: V(-.42, .07, .58), tR: V(-.55, .03, .6),
+});
+// Lying on the right side, facing the camera (+Z): the top (left) leg lifts
+const sideDown = {
+  P: V(0, .22, 0), C: V(-.5, .24, 0), H: V(-.72, .2, 0),
+  sR: V(-.48, .08, 0), eR: V(-.76, .07, 0), wR: V(-1.02, .07, 0), fR: V(-1.12, .07, 0),
+  sL: V(-.48, .42, 0), eL: V(-.42, .24, .2), wL: V(-.38, .04, .3), fL: V(-.36, .02, .4), pL: V(0, -1, 0), pR: V(0, 1, 0),
+  hR: V(0, .12, 0), kR: V(.44, .1, 0), aR: V(.9, .08, 0), tR: V(.93, .04, .14),
+  hL: V(0, .32, 0), kL: V(.44, .3, 0), aL: V(.9, .28, 0), tL: V(.93, .24, .14),
+};
+const sideUp = pose(sideDown, { kL: V(.41, .5, 0), aL: V(.83, .69, 0), tL: V(.87, .66, .14) });
+// Side plank on the right forearm, facing the camera (+Z)
+const plankUp = {
+  P: V(0, .36, 0), C: V(-.5, .5, 0), H: V(-.7, .56, 0),
+  sR: V(-.5, .32, 0), eR: V(-.5, .04, 0), wR: V(-.5, .04, .27), fR: V(-.5, .03, .37),
+  sL: V(-.5, .68, 0), eL: V(-.27, .6, .06), wL: V(-.02, .5, .06), fL: V(.08, .47, .06), pL: V(1, 0, 0), pR: V(0, -1, 0),
+  hR: V(0, .26, 0), kR: V(.45, .16, 0), aR: V(.9, .07, 0), tR: V(.93, .03, .14),
+  hL: V(0, .46, 0), kL: V(.45, .31, 0), aL: V(.92, .17, 0), tL: V(.95, .13, .14),
+};
+const plankDown = pose(plankUp, { P: V(0, .13, 0), hR: V(0, .04, 0), hL: V(0, .24, 0), kR: V(.45, .06, 0), kL: V(.45, .24, 0),
+  wL: V(-.02, .36, .06), eL: V(-.27, .52, .06), fL: V(.08, .33, .06) });
+// Lying spinal twist: on the back, arms out, both knees drop to one side
+const supine = pose(bridgeDown, {
+  eL: V(-.48, .08, -.46), wL: V(-.48, .06, -.72), fL: V(-.48, .05, -.82),
+  eR: V(-.48, .08, .46), wR: V(-.48, .06, .72), fR: V(-.48, .05, .82), pL: V(0, 1, 0), pR: V(0, 1, 0),
+});
+const twisted = pose(supine, {
+  P: V(0, .14, 0), hL: V(0, .22, -.06), hR: V(0, .06, .08),
+  kR: V(.3, .06, .4), aR: V(.55, .06, .06), tR: V(.7, .03, .06),
+  kL: V(.28, .18, .3), aL: V(.55, .17, 0), tL: V(.7, .14, 0),
+});
+
 const stand = {
   P: V(0, 1, 0), C: V(0, 1.5, 0), H: V(0, 1.7, 0),
   sL: V(.18, 1.45, 0), eL: V(.2, 1.17, 0), wL: V(.21, .9, 0), fL: V(.21, .8, 0), sR: V(-.18, 1.45, 0), eR: V(-.2, 1.17, 0), wR: V(-.21, .9, 0), fR: V(-.21, .8, 0),
@@ -56,14 +141,54 @@ const stand = {
 };
 export const DEBUG_POSES = { stand };
 export const EXERCISES = {
+  rdl: {
+    name: 'Romanian deadlift', cue: 'Push the hips back, soft knees, back flat – dumbbells close to the legs.',
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.9, db: true,
+    keys: [[0, rdlTop], [.6, rdlTop], [2.6, rdlBottom], [3.2, rdlBottom], [4.6, rdlTop]],
+  },
+  side: {
+    name: 'Side-lying leg raise', cue: 'Lift the top leg slowly, toes forward – don\u2019t roll back.',
+    frontDir: V(0, .15, 1), mat: true, view: 'side', thumbT: 2.0,
+    keys: [[0, sideDown], [.5, sideDown], [1.7, sideUp], [2.3, sideUp], [3.6, sideDown]],
+  },
+  plank: {
+    name: 'Side plank', cue: 'Elbow under the shoulder, hips up, one straight line.',
+    frontDir: V(0, .15, 1), mat: true, view: 'angle', thumbT: 3.0,
+    keys: [[0, plankDown], [.6, plankDown], [1.8, plankUp], [5.0, plankUp], [6.2, plankDown]],
+  },
+  split: {
+    name: 'Split squat', cue: 'Drop straight down, front knee over the foot, chest tall.',
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.5, db: true,
+    keys: [[0, splitTop], [.5, splitTop], [2.2, splitBottom], [2.7, splitBottom], [4.2, splitTop]],
+  },
+  hipflex: {
+    name: 'Hip flexor stretch', cue: 'Tuck the tailbone, squeeze the back glute, shift forward a little.',
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 4.0, steady: true,
+    keys: [[0, hipKneel], [.8, hipKneel], [2.6, hipStretch], [6.0, hipStretch], [7.6, hipKneel]],
+  },
+  hips9090: {
+    name: '90/90 hip switches', cue: 'Slow switches, chest tall, hands behind you.',
+    frontDir: V(1, .35, 0), mat: true, view: 'front', thumbT: 2.7,
+    keys: [[0, sit], [.3, sit], [2.0, sit9090], [3.4, sit9090], [5.1, sit], [5.4, sit], [7.1, mirror(sit9090)], [8.5, mirror(sit9090)], [10.2, sit]],
+  },
+  catcow: {
+    name: 'Cat-cow', cue: 'Inhale: belly drops, look forward. Exhale: round the back up.',
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 6.0, steady: true,
+    keys: [[0, table], [.3, table], [2.3, cow], [3.1, cow], [5.6, cat], [6.4, cat], [8.4, table]],
+  },
+  twist: {
+    name: 'Lying spinal twist', cue: 'Shoulders heavy on the floor, knees drop to one side, breathe slowly.',
+    frontDir: V(1, .15, 0), mat: true, view: 'top', thumbT: 4.0,
+    keys: [[0, supine], [.4, supine], [2.4, twisted], [5.4, twisted], [7.4, supine], [7.8, supine], [9.8, mirror(twisted)], [12.8, mirror(twisted)], [14.8, supine]],
+  },
   bridge: {
     name: 'Glute bridge', cue: 'Squeeze your glutes to lift, ribs down, pause at the top.',
-    frontDir: V(1, .15, 0), mat: true,
+    frontDir: V(1, .15, 0), mat: true, view: 'angle', thumbT: 2.4,
     keys: [[0, bridgeDown], [.5, bridgeDown], [1.8, bridgeUp], [3.0, bridgeUp], [4.3, bridgeDown]],
   },
   birddog: {
     name: 'Bird dog', cue: 'Reach long through the opposite hand and heel – keep the hips level.',
-    frontDir: V(1, .15, 0), mat: true, steady: true,
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.6, steady: true,
     keys: [[0, birdTable], [.4, birdTable], [1.9, birdReach], [3.4, birdReach], [4.7, birdTable], [5.1, birdTable],
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
@@ -100,7 +225,7 @@ export function fitPose(p0, D) {
   for (const s of ['L', 'R']) if (low('k' + s) && dirTo(p['k' + s], p['h' + s]).y > .7) dys.push(p['k' + s].y + dirTo(p['k' + s], p['h' + s]).y * D.thigh - p['h' + s].y);
   if (dys.length) {
     const dy = dys.reduce((a, b) => a + b) / dys.length;
-    shift(['P', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
+    shift(['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
     for (const s of ['L', 'R']) if (!low('k' + s)) shift(['k' + s, 'a' + s, 't' + s], dy);
   }
   for (const s of ['L', 'R']) {
@@ -111,15 +236,20 @@ export function fitPose(p0, D) {
   }
   // arms: a hand pressing into the floor sets the shoulder height
   const arm = D.upArm + D.foreArm, ady = [];
-  for (const s of ['L', 'R']) if (low('w' + s) && dirTo(p['w' + s], p['s' + s]).y > .7) ady.push(p['w' + s].y + dirTo(p['w' + s], p['s' + s]).y * arm * .985 - p['s' + s].y);
+  const onElbow = s => low('e' + s) && dirTo(p['e' + s], p['s' + s]).y > .7; // forearm on the floor (side plank)
+  for (const s of ['L', 'R']) {
+    if (onElbow(s)) ady.push(p['e' + s].y + dirTo(p['e' + s], p['s' + s]).y * D.upArm - p['s' + s].y);
+    else if (low('w' + s) && dirTo(p['w' + s], p['s' + s]).y > .7) ady.push(p['w' + s].y + dirTo(p['w' + s], p['s' + s]).y * arm * .985 - p['s' + s].y);
+  }
   if (ady.length) {
     const dy = ady.reduce((a, b) => a + b) / ady.length;
-    shift(['C', 'H', 'sL', 'sR'], dy);
+    shift(['C', 'H', 'sL', 'sR'], dy); if (p.M) p.M.y += dy / 2;
     for (const s of ['L', 'R']) if (!low('w' + s)) shift(['e' + s, 'w' + s, 'f' + s], dy);
   }
   for (const s of ['L', 'R']) {
     const sh = p['s' + s], e = p['e' + s], w = p['w' + s], fw = p['f' + s].clone().sub(w);
-    if (low('w' + s)) p['e' + s] = ik2(sh, w, D.upArm, D.foreArm, e);
+    if (onElbow(s)) { const nw = e.clone().add(dirTo(e, w).multiplyScalar(D.foreArm)); p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
+    else if (low('w' + s)) p['e' + s] = ik2(sh, w, D.upArm, D.foreArm, e);
     else { const ne = sh.clone().add(dirTo(sh, e).multiplyScalar(D.upArm)), nw = ne.clone().add(dirTo(e, w).multiplyScalar(D.foreArm)); p['e' + s] = ne; p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
   }
   return p;
@@ -339,7 +469,7 @@ export class Rig {
     J.push({ obj: this.pelvis, frame: true });
     chain.forEach((o, i) => {
       let tip = null; for (let k = i + 1; k <= chain.length; k++) { const n = chain[k] || F.neck; if (wpos(n).distanceTo(wpos(o)) > 1e-6) { tip = n; break; } }
-      push(o, 'P', 'C', tip); J[J.length - 1].square = 's';
+      push(o, 'P', 'C', tip); Object.assign(J[J.length - 1], { square: 's', spineI: i, spineN: chain.length });
     });
     if (F.neck !== F.head) { push(F.neck, 'C', 'H', tipOf(F.neck, F.head)); J[J.length - 1].square = 's'; }
     if (F.head) { push(F.head, 'C', 'H', tipOf(F.head, null)); J[J.length - 1].square = 's'; }
@@ -377,6 +507,22 @@ export class Rig {
       j.palmN0 = new THREE.Vector3().crossVectors(j.restDir, across.normalize()).normalize().multiplyScalar(s === 'L' ? 1 : -1);
       j.palmKey = 'p' + s;
     }
+    // dumbbells, held across each palm (shown for exercises that use them)
+    this.dumbbells = [];
+    for (const s of ['L', 'R']) {
+      const hand = F['hand' + s], hj = J.find(x => x.obj === hand); if (!hand || !hj || !hj.tip) continue;
+      const w0 = wpos(hand), tip = wpos(hj.tip), pick = re => { let best = null, bd = -1; hand.traverse(o => { if (o !== hand && !o.isMesh && re.test(o.name.toLowerCase())) { const d = wpos(o).distanceTo(w0); if (d > bd) { bd = d; best = o; } } }); return best; };
+      const a = pick(/index/), b = pick(/pinky|little/) || pick(/ring/);
+      const along = tip.clone().sub(w0).normalize(), across = a && b ? wpos(a).sub(wpos(b)) : new THREE.Vector3(0, 0, 1);
+      across.sub(along.clone().multiplyScalar(across.dot(along))).normalize();
+      const k = this.height / 1.75, g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: .5, metalness: .3 });
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(.016 * k, .016 * k, .16 * k, 12), mat); g.add(bar);
+      for (const e of [-1, 1]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.05 * k, .05 * k, .045 * k, 18), mat); pl.position.y = e * .09 * k; g.add(pl); }
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.prop = true; } });
+      g.position.copy(w0.clone().add(tip.clone().sub(w0).multiplyScalar(.5)));
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), across);
+      this.holder.add(g); g.updateMatrixWorld(true); hand.attach(g); g.visible = false; this.dumbbells.push(g);
+    }
     // detached feet follow the tip of their lower leg
     for (const j of J) if (j.detachedFrom) { const lj = J.find(x => x.obj === j.detachedFrom); j.legTip = lj && lj.tipLocal; }
     const PL = F.upLegL, PR = F.upLegR;
@@ -387,7 +533,7 @@ export class Rig {
     const nearestBone = o => { for (let p = o.parent; p; p = p.parent) if (p.isBone || solved.has(p)) return p; return null; };
     this.floorPts = [];
     model.traverse(o => {
-      if (!o.isMesh || !o.geometry.attributes.position) return;
+      if (!o.isMesh || o.userData.prop || !o.geometry.attributes.position) return;
       const n = o.geometry.attributes.position.count, step = Math.max(1, Math.ceil(n / 6000)), idx = [];
       if (o.isSkinnedMesh && o.geometry.attributes.skinIndex) {
         const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, bones = o.skeleton.bones;
@@ -418,7 +564,9 @@ export class Rig {
       if (j.frame) {
         d = frameQ(p.hL.clone().sub(p.hR), p.C.clone().sub(p.P)).multiply(this.restFrame.clone().invert());
       } else if (j.restDir) {
-        const cur = j.restDir.clone().applyQuaternion(pd), tgt = p[j.to].clone().sub(p[j.from]);
+        let from = j.from, to = j.to;
+        if (j.spineN && p.M) [from, to] = j.spineI < j.spineN / 2 ? ['P', 'M'] : ['M', 'C']; // curved back (cat-cow)
+        const cur = j.restDir.clone().applyQuaternion(pd), tgt = p[to].clone().sub(p[from]);
         d = tgt.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(cur, tgt.normalize()).multiply(pd) : pd.clone();
         if (j.square) { // twist about the bone so the chest and head face the same way as the shoulders, feet as the hips
           const f = tgt, n = this.left0[j.square].clone().applyQuaternion(d), t = p[j.square + 'L'].clone().sub(p[j.square + 'R']);
@@ -463,7 +611,7 @@ export class Stage {
     this.scene.add(sun, sun.target);
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--stage').trim() || '#efe9df';
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(bg) }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -.002; this.scene.add(ground); // hides anything that pokes below the floor
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -.002; this.scene.add(ground); this.ground = ground; // hides anything that pokes below the floor
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .16 })); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
     this.mat = new THREE.Mesh(new THREE.BoxGeometry(1, .008, 1), new THREE.MeshStandardMaterial({ color: 0x9db8a4, roughness: .95 })); this.mat.receiveShadow = true; this.scene.add(this.mat);
     this.time = 0; this.speed = 1; this.playing = true; this.view = 'angle'; this.dirty = true; this.fps = 0;
@@ -471,6 +619,7 @@ export class Stage {
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     const loop = now => { requestAnimationFrame(loop); this.tick(now); }; requestAnimationFrame(loop);
   }
+  setBackground(c) { this.ground.material.color.set(c); this.dirty = true; }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
@@ -484,6 +633,7 @@ export class Stage {
   prepare() {
     const rig = this.rig, ex = this.ex; if (!rig || !ex) return;
     this.dur = ex.keys[ex.keys.length - 1][0];
+    if (rig.dumbbells) rig.dumbbells.forEach(d => d.visible = !!ex.db);
     const s = rig.height / 1.75, box = new THREE.Box3(); this.samples = [];
     if (rig.ok) {
       const N = 48;
@@ -525,7 +675,7 @@ export class Stage {
   }
   tick(now) {
     const dt = Math.min(.1, (now - this.last) / 1000); this.last = now;
-    if (document.hidden) return;
+    if (document.hidden || !this.canvas.isConnected) return;
     if (this.camAnim) {
       const a = this.camAnim, f = ease(Math.min(1, (now - a.s) / 600));
       this.camera.position.lerpVectors(a.p0, a.p1, f); this.controls.target.lerpVectors(a.t0, a.t1, f);
