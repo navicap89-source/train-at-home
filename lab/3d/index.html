@@ -77,7 +77,7 @@ details p,details li{color:var(--mut);font-size:.92rem}
     </ul></details></div>
 
   <div class="card"><details><summary>Credits</summary>
-    <p>Man, Woman, Coach, Astronaut and Zombie: from Poly Pizza, public domain.<br>3D engine: three.js (MIT).</p></details></div>
+    <p>Man and Woman: Universal Base Characters by Quaternius, public domain (CC0).<br>Coach: from Poly Pizza, public domain.<br>3D engine: three.js (MIT).</p></details></div>
 </main>
 
 <script type="module">
@@ -96,8 +96,7 @@ const delModel = id => tx('readwrite', s => s.delete(id));
 
 const stage = new Stage($('cv'));
 stage.onfps = f => $('fps').textContent = f + ' fps';
-const BUILTIN = [{ id: 'hoodie', name: 'Man', file: 'hoodie.glb' }, { id: 'woman', name: 'Woman', file: 'woman.glb' }, { id: 'fitness', name: 'Coach', file: 'fitness.glb' },
-  { id: 'astronaut', name: 'Astronaut', file: 'astronaut.glb' }, { id: 'zombie', name: 'Zombie', file: 'zombie.glb' }];
+const BUILTIN = [{ id: 'man', name: 'Man', file: 'hero-man.glb' }, { id: 'woman2', name: 'Woman', file: 'hero-woman.glb' }, { id: 'fitness', name: 'Coach', file: 'fitness.glb' }];
 let imported = [], loading = 0;
 
 async function renderChars() {
