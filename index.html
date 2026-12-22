@@ -123,7 +123,11 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 button.donepill{border:0;cursor:pointer}
 #ovStep{margin:0 0 12px}#ovStep .segs i.cur{background:var(--acc)}
 #ovStep .segs{align-items:center;gap:5px}#ovStep .segs b{flex:none;width:6px;height:6px;border-radius:50%;background:var(--line)}
-#ovStep .segs b.past{background:var(--ink)}#ovStep .segs b.cur{background:var(--acc)}.sess .pill{flex:none}
+#ovStep .segs b.past{background:var(--ink)}#ovStep .segs b.cur{background:var(--acc)}
+.ring{position:absolute;left:16px;bottom:16px;width:86px;height:86px;z-index:2;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent)}
+.pg-img .ring svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke:var(--line);stroke-width:6}.ring .arc{stroke:var(--acc);stroke-dasharray:282.7;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+#ov.tprep .ring .arc{stroke:var(--mut)}#ovNum{font-size:1.75rem;font-weight:var(--w-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;position:relative}.sess .pill{flex:none}
 .sess{display:block;min-height:84px;cursor:pointer}.sess+.sess{margin-top:10px}
 .sess .top{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .mvs{display:flex;margin-top:14px}.mvs img{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.55);margin-right:-6px;border:2px solid var(--bg);object-fit:contain}
@@ -382,7 +386,7 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
 <div id="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="grab"></div><h3 id="shT"></h3><p id="shP"></p><input id="shIn" class="field" maxlength="40" hidden><button class="pill" id="shOk" data-a="shok"></button><button class="pill ghost" data-a="shno">Cancel</button></div></div>
 
 <div id="ov" aria-live="polite"><div class="pg-top"><button class="iconbtn" data-a="ovstop" aria-label="Stop"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
- <div class="scroll"><div class="pg-img" id="ovStage"><div class="stbox"><img class="ph3" id="ovPh" alt=""></div></div>
+ <div class="scroll"><div class="pg-img" id="ovStage"><div class="stbox"><img class="ph3" id="ovPh" alt=""></div><div class="ring" id="ovRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/><circle class="arc" id="ovArc" cx="50" cy="50" r="45"/></svg><span id="ovNum"></span></div></div>
  <div class="pg-body">
   <div class="wkstep" id="ovStep"><div class="segs" id="ovSegs"></div><span id="ovStepL"></span></div>
   <h1 id="ovEx"></h1>
@@ -633,6 +637,12 @@ function hideRest(){clearInterval(R.timer);R.timer=null;$('rest').classList.remo
 
 /* ---------- guided hold / countdown overlay ---------- */
 const HO={segs:[],i:-1,end:0,paused:false,remain:0,done:null,refresh:null,timer:null,last:null,result:false};
+/* progress for the move being run: a dash for each set or side, a dot for each get ready, switch or rest */
+function ovSteps(s){const S=HO.segs;let a=HO.i,b=HO.i;while(a>0&&S[a-1].ex===s.ex)a--;while(b<S.length-1&&S[b+1].ex===s.ex)b++;
+  const pre=a===0?(S.pre||0):0;let h='',tot=pre,cur=pre;
+  for(let k=0;k<pre;k++)h+='<i class="past"></i><b class="past"></b>';
+  for(let k=a;k<=b;k++){const dash=S[k].kind==='work'||S[k].kind==='set',c=k<HO.i?'past':k===HO.i?'cur':'';h+=dash?`<i class="${c}"></i>`:`<b class="${c}"></b>`;if(dash){tot++;if(k<HO.i)cur++}}
+  $('ovStep').hidden=tot<2&&b===a;$('ovSegs').innerHTML=h;$('ovStepL').textContent=`${Math.min(cur+1,tot)} of ${tot}`}
 function nextSeg(){
   HO.i++;if(HO.i>=HO.segs.length){endHO(true);return}
   const s=HO.segs[HO.i],man=s.kind==='set',rest=s.kind==='rest';HO.end=man?Infinity:Date.now()+s.sec*1000;HO.last=null;
@@ -641,14 +651,11 @@ function nextSeg(){
   $('ovDone').hidden=!(man||rest);$('ovPause').hidden=man||rest;$('ovSkip').hidden=rest;
   if(man){const d=DRAFT.ex[s.ex.id];$('ovBig').textContent=(s.ex.weighted&&+d.w?d.w+' kg × ':'× ')+d.r;$('ovDone').textContent='Done';$('ovBar').style.width='0'}
   if(rest){const n=HO.segs[HO.i+1];$('ovDone').textContent=n?`Start set ${n.u+1} of ${n.n}`:'Continue'}
-  const st=s.n>1;$('ovStep').hidden=!st;
-  if(st){const dn=s.ex.kind==='s'?DRAFT.ex[s.ex.id].sets:null;
-    const gap=!!s.gap;$('ovSegs').innerHTML=Array.from({length:s.n},(_,k)=>`<i class="${(dn?dn[k]:k<s.u)?'past':k===s.u&&!gap?'cur':''}"></i>`+(k<s.n-1?`<b class="${gap&&k===s.u-1?'cur':k<s.u-(gap?1:0)?'past':''}"></b>`:'')).join('');
-    $('ovStepL').textContent=`${rest?s.u:s.u+1} of ${s.n}`}
+  ovSteps(s);$('ovBig').hidden=!man;$('ovRing').hidden=man;$('ov').classList.toggle('tprep',s.kind==='prep'||rest);
   $('ovLbl').hidden=!s.label;
   $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovStage').dataset.ex=s.ex.id;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
   const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work'||x.kind==='set');
-  $('ovNx').textContent=s.ex.kind==='s'?'':n?('Next: '+(n.ex!==s.ex?n.ex.name+' – ':'')+(n.label||'set')):'Last one';
+  $('ovNx').textContent='';
   const ph=$('ovPh'),src=thumbSrc(s.ex);if(ph.getAttribute('src')!==src)ph.src=src;
   s3mount();tickHO();
 }
@@ -656,8 +663,8 @@ function tickHO(){
   if(HO.paused||HO.i<0||HO.i>=HO.segs.length)return;
   if(HO.segs[HO.i].kind==='set')return;
   const s=HO.segs[HO.i],rem=Math.max(0,HO.end-Date.now()),sec=Math.ceil(rem/1000);
-  $('ovBig').textContent=s.sec>=60?mmss(sec):sec;
-  $('ovBar').style.width=(100*(1-rem/(s.sec*1000)))+'%';
+  $('ovNum').textContent=s.sec>=60?mmss(sec):sec;
+  $('ovArc').style.strokeDashoffset=(282.7*(1-rem/(s.sec*1000))).toFixed(1);
   if(sec!==HO.last&&sec>0&&sec<=3)beep(s.kind==='work'?660:520,.08);
   HO.last=sec;if(rem<=0){if(s.rec!=null)recSet(s);nextSeg()}
 }
@@ -672,7 +679,7 @@ function segsStr(ex){
         {ex,kind:'prep',sec:PREP,label:'Switch – right side',cue:c,...u},{ex,kind:'work',sec,label:'Right side',cue:c,rec:i,...u})}
     else out.push({ex,kind:'set',label:ex.perSide?'Each side':'',cue:c,rec:i,...u});
   });
-  return out;
+  out.pre=(d.sets.length-todo.length)*(ex.timed?2:1);return out;
 }
 const doneInLog=id=>LOG.some(e=>e.type==='strength'&&e.date===today()&&e.items.some(x=>x.id===id&&x.sets.length));
 function undoToday(ex){const id=ex.id,t=today();
@@ -765,7 +772,7 @@ function closeAll(){if(LAYERS.length)history.go(-LAYERS.length)}
 addEventListener('popstate',()=>{const d=(history.state&&history.state.d)||0;
   while(LAYERS.length>d){const n=LAYERS.pop();$(n).classList.remove('on');CLOSERS[n]&&CLOSERS[n]()}
   if(!LAYERS.length)document.body.classList.remove('locked')});
-function afterClose(){pruneFigs();s3mount();if(!LAYERS.includes('wk')&&!LAYERS.includes('page'))show(TAB,true)}
+function afterClose(){if(LAYERS[LAYERS.length-1]==='page'&&PGST.length&&!$('ov').classList.contains('on'))PGST[PGST.length-1]();pruneFigs();s3mount();if(!LAYERS.includes('wk')&&!LAYERS.includes('page'))show(TAB,true)}
 
 /* timer overlay joins the layer stack so the phone's back button stops it */
 function runSegs(segs,onDone,refresh){
@@ -930,8 +937,8 @@ const PROGS={
   mobility:{id:'mobility',kind:'m',t:5,name:'Daily mobility',min:MOB_MIN,desc:'Hips and spine – a gentle daily reset.',each:'2 rounds each',moves:()=>MOBX,act:'flow',done:()=>mobDoneToday()}};
 const progsOf=ex=>Object.values(PROGS).filter(P=>P.moves().includes(ex));
 const thumbSrc=ex=>`lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.webp`;
-function progLabel(P){if(progBtn(P)!=='Continue')return 'Start';const i=STR.findIndex(x=>!exDone(x.id));return `Continue · ${i<0?STR.length:i+1} of ${STR.length}`}
-function progBtn(P){if(P.kind!=='s')return 'Start';const k=nDoneEx();return setsDone()>0&&DRAFT.date===today()&&!strDoneToday()?'Continue':'Start'}
+function progLabel(P){if(progBtn(P)!=='Continue')return 'Start';const M=P.moves(),i=M.findIndex(x=>!wDone(x));return `Continue · ${i<0?M.length:i+1} of ${M.length}`}
+function progBtn(P){if(P.kind!=='s'){const k=MOBX.filter(x=>MOB.done[x.id]).length;return k&&k<MOBX.length?'Continue':'Start'}const k=nDoneEx();return setsDone()>0&&DRAFT.date===today()&&!strDoneToday()?'Continue':'Start'}
 const ph3=ex=>`<div class="stbox"><img class="ph3" src="${thumbSrc(ex)}" alt=""></div>`;
 function sessCard(P){const done=P.done(),started=P.kind==='s'&&progBtn(P)==='Continue';
   return `<div class="sess t${P.t}" data-a="prog" data-p="${P.id}" role="button" aria-label="${esc(P.name)}"><div class="top"><div class="st"><h2>${P.name}</h2><div class="smeta"><span>${P.min} min${started?` · ${nDoneEx()} of ${STR.length} done`:''}</span>${done?'<span class="donepill sm">Done today</span>':''}</div></div><button class="pill" data-a="${P.act}">${progBtn(P)}</button></div>
@@ -945,7 +952,7 @@ function drawProg(pid){const P=PROGS[pid],M=P.moves();
   <div class="scroll"><div class="phead t${P.t}"><div class="eyebrow">Program</div><h1>${P.name}</h1><div class="mut">${P.desc}</div>
   <div class="pmeta"><span>${P.min} min</span><span>${M.length} moves</span><span>${P.each}</span></div></div>
   <div class="pg-body" style="padding-top:8px"><div class="list" style="margin-top:4px">${M.map((ex,i)=>moveRow(ex,i+1)).join('')}</div>
-  ${P.kind==='s'?rulesCard():''}</div></div><div class="foot"><button class="pill" data-a="${P.act}">${progLabel(P)}</button></div>`;
+  ${P.kind==='s'?rulesCard():''}</div></div><div class="foot">${P.kind==='s'&&progBtn(P)==='Continue'?'<button class="pill ghost" data-a="wkend">End</button>':''}<button class="pill" data-a="${P.act}">${progLabel(P)}</button></div>`;
   s3mount()}
 const PGST=[];
 function pgOpen(fn){PGST.push(fn);openLayer('page');fn()}
@@ -973,6 +980,7 @@ function updMobCount(){
   if(L){L.innerHTML=MOBX.map(ex=>moveRow(ex)).join('');
     pruneFigs();hookFigs(L)}
   const mc=$('mobCard');if(mc)mc.innerHTML=mobCard();
+  if(WK.p==='mobility'){const f=$('wkFoot');if(f)f.innerHTML=wkFootHTML();const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML()}
   MOBX.forEach(e=>{const h=$('hist-'+e.id);if(h)h.innerHTML=histBlock(e);const b=$('mc-'+e.id);if(b)b.hidden=!!MOB.done[e.id];const d=$('pgdone-'+e.id);if(d)d.hidden=!MOB.done[e.id]});
 }
 
@@ -996,17 +1004,19 @@ function drawEx(id){
 
 /* ---------- Workout mode: one exercise per screen ---------- */
 const WK={i:0};
-function startWk(i){
+const WM=()=>PROGS[WK.p||'strength'].moves(),wDone=ex=>ex.kind==='s'?exDone(ex.id):!!MOB.done[ex.id],WN=()=>WM().length+(WK.p==='mobility'?0:1);
+function startWk(i,p){WK.p=p||'strength';
+  if(WK.p==='mobility'){i=MOBX.findIndex(x=>!MOB.done[x.id]);if(i<0)i=0;WK.i=i;if(!LAYERS.includes('wk'))openLayer('wk');renderWk(0);return}
   if(DRAFT.date!==today()&&setsDone()&&i!==STR.length){if(confirm(`You have an unsaved workout from ${fmtDate(DRAFT.date)}.\n\nOK = review and save it\nCancel = discard it and start fresh`))i=STR.length;else{DRAFT=freshDraft();saveDraft()}}
   if(i==null||isNaN(i)){i=STR.findIndex(x=>!exDone(x.id));if(i<0)i=STR.length}
   WK.setup=false;WK.i=i;
   if(!LAYERS.includes('wk'))openLayer('wk');renderWk(0);
 }
-function segsHTML(){const n=STR.length;return Array.from({length:n+1},(_,k)=>`<i data-a="wkgo" data-i="${k}" class="${k<WK.i?'past':k===WK.i?'cur':''} ${k<n&&exDone(STR[k].id)?'done':''}"></i>`).join('')}
+function segsHTML(){const M=WM(),n=M.length;return Array.from({length:WN()},(_,k)=>`<i data-a="wkgo" data-i="${k}" class="${k<WK.i?'past':k===WK.i?'cur':''} ${k<n&&wDone(M[k])?'done':''}"></i>`).join('')}
 function renderWk(dir){
-  const n=STR.length,i=WK.i,lo=WK.setup?-1:0;let body;
+  const M=WM(),n=M.length,i=WK.i;let body;
   const step=lbl=>`<div class="wkstep"><div class="segs" id="wkSegs">${segsHTML()}</div><span>${lbl}</span></div>`;
-  if(i<n){const ex=STR[i],k=figKit(ex);
+  if(i<n){const ex=M[i];
     body=`<div class="wk-img pg-img t${ex.t}" data-ex="${ex.id}">${ph3(ex)}</div>
     <div class="pg-body">${step(`${i+1} of ${n}`)}<h1>${esc(ex.name)}</h1>
     <div id="hint-${ex.id}"></div><div class="trk" id="trk-${ex.id}"></div>${infoBlock(ex)}<div id="hist-${ex.id}"></div></div>`;
@@ -1014,14 +1024,16 @@ function renderWk(dir){
   $('wk').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Close workout">${ICON_CLOSE}</button></div>
    <div class="scroll ${dir>0?'in-r':dir<0?'in-l':''}" id="wkBody">${body}</div>
    <div class="foot" id="wkFoot">${wkFootHTML()}</div>`;
-  if(i>=0&&i<n){renderTracker(STR[i].id);renderHint(STR[i].id)}else if(i>=n)renderFinish();
+  if(i<n){if(M[i].kind==='s'){renderTracker(M[i].id);renderHint(M[i].id)}else renderMobTrk(M[i].id)}else renderFinish();
   pruneFigs();hookFigs($('wk'));s3mount();
 }
-function wkGo(d){const j=WK.i+d;if(j<0||j>STR.length)return;WK.i=j;renderWk(d)}
-function wkFootHTML(){const n=STR.length,i=WK.i;if(i>=n)return '<button class="pill" data-a="save">Save workout</button>';
-  const ex=STR[i],d=DRAFT.ex[ex.id],k=d.sets.filter(Boolean).length;
-  return exDone(ex.id)?`<button class="pill" data-a="wknext">${i===n-1?'Finish':'Next'}</button>`:`<button class="pill ghost" data-a="wknext">Skip</button>`+(
-`<button class="pill" data-a="sstart" data-ex="${ex.id}">${k?`Continue · ${k+1} of ${d.sets.length}`:'Start'}</button>`)}
+function wkGo(d){const j=WK.i+d;if(j<0)return;if(j>=WN()){if(WK.p==='mobility'){closeTop();toast('Daily mobility done ✓')}return}WK.i=j;renderWk(d)}
+function wkFootHTML(){const M=WM(),n=M.length,i=WK.i;if(i>=n)return '<button class="pill" data-a="save">Save workout</button>';
+  const ex=M[i];if(wDone(ex))return `<button class="pill" data-a="wknext">${i===n-1?'Finish':'Next'}</button>`;
+  const skip='<button class="pill ghost" data-a="wknext">Skip</button>';
+  if(ex.kind==='m')return skip+`<button class="pill" data-a="mtimer" data-ex="${ex.id}">Start</button>`;
+  const d=DRAFT.ex[ex.id],k=d.sets.filter(Boolean).length;
+  return skip+`<button class="pill" data-a="sstart" data-ex="${ex.id}">${k?`Continue · ${k+1} of ${d.sets.length}`:'Start'}</button>`}
 
 /* ---------- tracker ---------- */
 function hintHTML(id){
@@ -1043,7 +1055,7 @@ function renderTracker(id){
   ${numRow('Sets','n',id,d.sets.length)}
   <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><div class="num${ex.unit==='sec'?' u':''}"><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}"${ex.unit==='sec'?` style="width:${String(d.r).length+.3}ch"`:''} aria-label="${ex.unit==='sec'?'Seconds':'Reps'}">${ex.unit==='sec'?'<span>s</span>':''}</div><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
 `;
-  const pf=$('pgfoot-'+id);if(pf)pf.innerHTML=moveBtn(ex);const wf=$('wkFoot');if(wf&&STR[WK.i]===ex)wf.innerHTML=wkFootHTML();
+  const pf=$('pgfoot-'+id);if(pf)pf.innerHTML=moveBtn(ex);const wf=$('wkFoot');if(wf&&WM()[WK.i]===ex)wf.innerHTML=wkFootHTML();
   const hs=$('hist-'+id);if(hs)hs.innerHTML=histBlock(ex);
   const pd=$('pgdone-'+id);if(pd)pd.hidden=!((exDone(id)&&DRAFT.date===today())||doneInLog(id));
   const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML();
@@ -1318,8 +1330,9 @@ document.addEventListener('click',ev=>{
   case 'open':openEx(id);break;
   case 'prog':{const P=b.dataset.p;if(PGST.length&&LAYERS[LAYERS.length-1]==='page'&&$('page').querySelector('.phead'))break;openProg(P);break}
   case 'back':closeTop();break;
-  case 'startwk':startWk(b.dataset.i!=null?+b.dataset.i:null);break;
-  case 'wkfinish':startWk(STR.length);break;
+  case 'startwk':startWk(b.dataset.i!=null?+b.dataset.i:null,'strength');break;
+  case 'wkend':startWk(STR.length,'strength');break;
+  case 'wkfinish':startWk(STR.length,'strength');break;
   case 'wknext':wkGo(1);break;
   case 'wkgo':{const j=+b.dataset.i,dd=j-WK.i;if(dd){WK.i=j;renderWk(dd)}break}
   case 'wkstart':WK.i=WK.target;renderWk(1);break;
@@ -1362,8 +1375,7 @@ document.addEventListener('click',ev=>{
     else LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,feel,note});
     sortLog();store.set(K.log,LOG);DRAFT=freshDraft();saveDraft();hideRest();TAB='log';closeAll();if(!LAYERS.length)show('log');toast('Workout saved ✓');break}
   case 'discard':ask('Discard this workout?','All ticked sets will be cleared.','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
-  case 'flow':{let segs=[];MOBX.forEach((x,i)=>segs=segs.concat(segsMob(x,i===0)));
-    runSegs(segs,()=>{MOBX.forEach(x=>MOB.done[x.id]=true);saveMob();syncMobLog();updMobCount();if(!LAYERS.length)show(TAB,true);toast('Flow complete · logged ✓')});break}
+  case 'flow':startWk(null,'mobility');break;
   case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();syncMobLog();updMobCount()});break;
   case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();syncMobLog();updMobCount();break;
   case 'ovpause':HO.paused=!HO.paused;s3mount();if(HO.paused){HO.remain=HO.end-Date.now();b.textContent='Resume'}else{HO.end=Date.now()+HO.remain;b.textContent='Pause'}break;
