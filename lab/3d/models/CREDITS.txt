@@ -1,2 +1,2 @@
-hero-man.glb, hero-woman.glb - Universal Base Characters (Standard) by Quaternius, CC0 1.0 public domain. Converted to GLB, textures resized.
+hero-man.glb, hero-woman.glb - Universal Base Characters (Standard) and Hairstyles by Quaternius, CC0 1.0 public domain. Converted to GLB, hair attached to the head bone and tinted, textures resized.
 fitness.glb - from Poly Pizza (poly.pizza), public domain.
