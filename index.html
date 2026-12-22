@@ -218,7 +218,9 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 @keyframes inr{from{transform:translateX(28px);opacity:.2}}@keyframes inl{from{transform:translateX(-28px);opacity:.2}}
 .foot{display:flex;gap:10px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--line);background:var(--bg);min-height:var(--navh)}
 .foot .pill{flex:1}
-.foot .pill.ghost{flex:0 0 auto}
+.foot .pill.ghost{flex:0 0 auto;padding:0 22px}
+.segs i{position:relative;cursor:pointer}.segs i::after{content:'';position:absolute;left:0;right:0;top:-12px;bottom:-12px}
+.rules ul{padding-left:20px}
 /* notes */
 details{margin-top:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:var(--w-ui);cursor:pointer;list-style:none}
@@ -363,7 +365,7 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
 
 <div id="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="grab"></div><h3 id="shT"></h3><p id="shP"></p><input id="shIn" class="field" maxlength="40" hidden><button class="pill" id="shOk" data-a="shok"></button><button class="pill ghost" data-a="shno">Cancel</button></div></div>
 
-<div id="ov" aria-live="polite"><div class="pg-top"><button class="iconbtn" data-a="ovstop" aria-label="Stop and go back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+<div id="ov" aria-live="polite"><div class="pg-top"><button class="iconbtn" data-a="ovstop" aria-label="Stop"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
  <div class="scroll"><div class="pg-img" id="ovStage"><svg viewBox="0 0 200 115" id="ovSvg"></svg></div>
  <div class="pg-body">
   <div class="wkstep" id="ovStep"><div class="segs" id="ovSegs"></div><span id="ovStepL"></span></div>
@@ -373,13 +375,8 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
   <div class="pbar"><i id="ovBar"></i></div>
   <div class="cue" id="ovCue"></div>
   <div class="nx" id="ovNx"></div>
-  <div class="stack">
-    <button class="pill block" data-a="ovdone" id="ovDone" hidden>Done</button>
-    <button class="pill block" data-a="ovpause" id="ovPause">Pause</button>
-    <button class="pill ghost block" data-a="ovstop" id="ovStopB">Stop</button>
-    <button class="link" data-a="ovskip" id="ovSkip">Skip this step</button>
-  </div>
  </div></div>
+ <div class="foot"><button class="pill ghost" data-a="ovskip" id="ovSkip">Skip</button><button class="pill" data-a="ovdone" id="ovDone" hidden>Done</button><button class="pill" data-a="ovpause" id="ovPause">Pause</button></div>
 </div>
 <div id="onb" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast"></div>
@@ -621,8 +618,7 @@ function nextSeg(){
   const s=HO.segs[HO.i],man=s.kind==='set',rest=s.kind==='rest';HO.end=man?Infinity:Date.now()+s.sec*1000;HO.last=null;
   if(s.kind==='work')beep(988,.25);
   $('ov').classList.toggle('prep',s.kind==='prep'||rest);$('ov').classList.toggle('m-set',man);
-  $('ovDone').hidden=!(man||rest);$('ovPause').hidden=man||rest;$('ovStopB').hidden=man||rest||s.ex.kind==='s';$('ovSkip').hidden=rest;
-  $('ovSkip').textContent=man?'Skip this set':'Skip this step';
+  $('ovDone').hidden=!(man||rest);$('ovPause').hidden=man||rest;$('ovSkip').hidden=rest;
   if(man){const d=DRAFT.ex[s.ex.id];$('ovBig').textContent=(s.ex.weighted&&+d.w?d.w+' kg × ':'× ')+d.r;$('ovDone').textContent='Done';$('ovBar').style.width='0'}
   if(rest){const n=HO.segs[HO.i+1];$('ovDone').textContent=n?`Start set ${n.u+1} of ${n.n}`:'Continue'}
   const st=s.n>1;$('ovStep').hidden=!st;
@@ -886,12 +882,12 @@ function settingsCard(){
   <button class="chip ${SET.sound?'on':''}" data-a="sound">Sound ${SET.sound?'on':'off'}</button></div></div>`;
 }
 function rulesCard(){
-  return `<div class="card rules"><details><summary>Before you start</summary><ul>
+  return `<details class="about rules"><summary>Before you start</summary><ul>
    <li>Warm up for a few minutes first – cat-cow and 90/90 switches work well.</li>
    <li>Move slowly and with control. Breathe out on the effort; never hold your breath.</li>
    <li>Mild discomfort (up to about 3/10) that settles by the next day is OK. Sharp pain, pain that travels, numbness or tingling: stop and get it checked.</li>
    <li>Keep wrists straight and joints comfortable – use the easier version of any move that bothers you.</li>
-  </ul><p class="mut" style="font-size:.85rem">General guidance, not medical advice – follow your physio if they say otherwise.</p></details></div>`;
+  </ul><p class="mut" style="font-size:.85rem">General guidance, not medical advice – follow your physio if they say otherwise.</p></details>`;
 }
 const STR_MIN=40,MOB_MIN=10;
 const strDoneToday=()=>LOG.some(e=>e.type==='strength'&&e.date===today()&&!e.solo);
@@ -902,6 +898,7 @@ const PROGS={
   mobility:{id:'mobility',kind:'m',t:5,name:'Daily mobility',min:MOB_MIN,desc:'Hips and spine – a gentle daily reset.',each:'2 rounds each',moves:()=>MOBX,act:'flow',done:()=>mobDoneToday()}};
 const progsOf=ex=>Object.values(PROGS).filter(P=>P.moves().includes(ex));
 const thumbSrc=ex=>`lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.webp`;
+function progLabel(P){if(progBtn(P)!=='Continue')return 'Start';const i=STR.findIndex(x=>!exDone(x.id));return `Continue · ${i<0?STR.length:i+1} of ${STR.length}`}
 function progBtn(P){if(P.kind!=='s')return 'Start';const k=nDoneEx();return setsDone()>0&&DRAFT.date===today()&&!strDoneToday()?'Continue':'Start'}
 function sessCard(P){const done=P.done(),started=P.kind==='s'&&progBtn(P)==='Continue';
   return `<div class="sess t${P.t}" data-a="prog" data-p="${P.id}" role="button" aria-label="${esc(P.name)}"><div class="top"><div class="st"><h2>${P.name}</h2><div class="smeta"><span>${P.min} min${started?` · ${nDoneEx()} of ${STR.length} done`:''}</span>${done?'<span class="donepill sm">Done today</span>':''}</div></div><button class="pill" data-a="${P.act}">${progBtn(P)}</button></div>
@@ -915,7 +912,7 @@ function drawProg(pid){const P=PROGS[pid],M=P.moves();
   <div class="scroll"><div class="phead t${P.t}"><div class="eyebrow">Program</div><h1>${P.name}</h1><div class="mut">${P.desc}</div>
   <div class="pmeta"><span>${P.min} min</span><span>${M.length} moves</span><span>${P.each}</span></div></div>
   <div class="pg-body" style="padding-top:8px"><div class="list" style="margin-top:4px">${M.map((ex,i)=>moveRow(ex,i+1)).join('')}</div>
-  ${P.kind==='s'?rulesCard():''}<div class="stack" style="margin-top:22px"><button class="pill block" data-a="${P.act}">${progBtn(P)}</button></div></div></div>`;
+  ${P.kind==='s'?rulesCard():''}</div></div><div class="foot"><button class="pill" data-a="${P.act}">${progLabel(P)}</button></div>`;
   s3mount()}
 const PGST=[];
 function pgOpen(fn){PGST.push(fn);fn();openLayer('page')}
@@ -948,6 +945,9 @@ function updMobCount(){
 
 /* ---------- Exercise page ---------- */
 const openEx=id=>pgOpen(()=>drawEx(id));
+function moveBtn(ex){if(ex.kind==='m')return `<button class="pill" data-a="mtimer" data-ex="${ex.id}">Start</button>`;
+  const d=DRAFT.ex[ex.id],k=d.sets.filter(Boolean).length,n=d.sets.length;
+  return `<button class="pill" data-a="sstart" data-ex="${ex.id}">${k&&k<n?`Continue · ${k+1} of ${n}`:'Start'}</button>`}
 function drawEx(id){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
   const doneNow=ex.kind==='s'?(exDone(id)&&DRAFT.date===today())||doneInLog(id):!!MOB.done[id];
@@ -955,10 +955,9 @@ function drawEx(id){
   <div class="scroll"><div class="pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
   ${progsOf(ex).length?`<div class="usedin">In ${progsOf(ex).map(P=>`<button data-a="prog" data-p="${P.id}">${P.name}</button>`).join('')}</div>`:''}
-  ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div><div class="trk" id="trk-${id}"></div>`
-   :`<div class="stack" style="margin-top:24px"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}" ${doneNow?'hidden':''}>Mark as done</button></div>`}
+  ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div><div class="trk" id="trk-${id}"></div>`:''}
   ${infoBlock(ex)}<div id="hist-${id}">${ex.kind==='m'?histBlock(ex):''}</div>
-  </div></div>`;
+  </div></div><div class="foot" id="pgfoot-${id}">${moveBtn(ex)}</div>`;
   if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();s3mount();
 }
 
@@ -967,31 +966,29 @@ const WK={i:0};
 function startWk(i){
   if(DRAFT.date!==today()&&setsDone()&&i!==STR.length){if(confirm(`You have an unsaved workout from ${fmtDate(DRAFT.date)}.\n\nOK = review and save it\nCancel = discard it and start fresh`))i=STR.length;else{DRAFT=freshDraft();saveDraft()}}
   if(i==null||isNaN(i)){i=STR.findIndex(x=>!exDone(x.id));if(i<0)i=STR.length}
-  WK.setup=setsDone()===0&&i<STR.length;WK.target=i;WK.i=WK.setup?-1:i;
+  WK.setup=false;WK.i=i;
   if(!LAYERS.includes('wk'))openLayer('wk');renderWk(0);
 }
-function segsHTML(){const n=STR.length;return Array.from({length:n+1},(_,k)=>`<i class="${k<WK.i?'past':k===WK.i?'cur':''} ${k<n&&exDone(STR[k].id)?'done':''}"></i>`).join('')}
+function segsHTML(){const n=STR.length;return Array.from({length:n+1},(_,k)=>`<i data-a="wkgo" data-i="${k}" class="${k<WK.i?'past':k===WK.i?'cur':''} ${k<n&&exDone(STR[k].id)?'done':''}"></i>`).join('')}
 function renderWk(dir){
   const n=STR.length,i=WK.i,lo=WK.setup?-1:0;let body;
   const step=lbl=>`<div class="wkstep"><div class="segs" id="wkSegs">${segsHTML()}</div><span>${lbl}</span></div>`;
-  if(i===-1){body=`<div class="pg-body wk-plain"><h1>Workout setup</h1>${settingsCard()}${rulesCard()}</div>`}
-  else if(i<n){const ex=STR[i],k=figKit(ex);
+  if(i<n){const ex=STR[i],k=figKit(ex);
     body=`<div class="wk-img pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
     <div class="pg-body">${step(`${i+1} of ${n}`)}<h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
     <div id="hint-${ex.id}"></div><div class="trk" id="trk-${ex.id}"></div>${infoBlock(ex)}<div id="hist-${ex.id}"></div></div>`;
   }else body=`<div class="pg-body wk-plain">${step('Summary')}<h1>Finish workout</h1><div id="finish"></div></div>`;
   $('wk').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Close workout">${ICON_CLOSE}</button></div>
    <div class="scroll ${dir>0?'in-r':dir<0?'in-l':''}" id="wkBody">${body}</div>
-   <div class="foot">${i>lo?'<button class="pill ghost" data-a="wkprev" aria-label="Previous">‹</button>':''}
-   ${i===-1?`<button class="pill" data-a="wkstart">Start</button>`:i<n?`<button class="pill" data-a="wknext" id="wkNext">${i===n-1?'Finish':'Next'}</button>`:`<button class="pill" data-a="save">Save workout</button>`}</div>`;
+   <div class="foot" id="wkFoot">${wkFootHTML()}</div>`;
   if(i>=0&&i<n){renderTracker(STR[i].id);renderHint(STR[i].id)}else if(i>=n)renderFinish();
   pruneFigs();hookFigs($('wk'));s3mount();
 }
-function wkGo(d){const j=WK.i+d;if(j<(WK.setup?-1:0)||j>STR.length)return;WK.i=j;renderWk(d)}
-let TX=null;
-document.addEventListener('touchstart',e=>{if(!e.target.closest('#wkBody')||e.target.closest('input,textarea,.pchips'))return;TX=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
-document.addEventListener('touchend',e=>{if(!TX)return;const dx=e.changedTouches[0].clientX-TX[0],dy=e.changedTouches[0].clientY-TX[1];TX=null;
-  if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))wkGo(dx<0?1:-1)},{passive:true});
+function wkGo(d){const j=WK.i+d;if(j<0||j>STR.length)return;WK.i=j;renderWk(d)}
+function wkFootHTML(){const n=STR.length,i=WK.i;if(i>=n)return '<button class="pill" data-a="save">Save workout</button>';
+  const ex=STR[i],d=DRAFT.ex[ex.id],k=d.sets.filter(Boolean).length;
+  return exDone(ex.id)?`<button class="pill" data-a="wknext">${i===n-1?'Finish':'Next'}</button>`:`<button class="pill ghost" data-a="wknext">Skip</button>`+(
+`<button class="pill" data-a="sstart" data-ex="${ex.id}">${k?`Continue · ${k+1} of ${d.sets.length}`:'Start'}</button>`)}
 
 /* ---------- tracker ---------- */
 function hintHTML(id){
@@ -1008,8 +1005,8 @@ function renderTracker(id){
   el.innerHTML=`${ex.variants?`<div class="seg">${ex.variants.map((nm,i)=>`<button class="${d.v===i?'on':''}" data-a="var" data-ex="${id}" data-i="${i}">${esc(nm)}</button>`).join('')}</div>`:''}
   ${ex.weighted?`<div class="row"><label>Weight${ex.optW?' <span class="mut">(optional)</span>':''}</label><div class="step"><button data-a="w-" data-ex="${id}" aria-label="Less weight">−</button><div class="num u"><input inputmode="decimal" data-f="w" data-ex="${id}" value="${d.w}" style="width:${String(d.w).length+.3}ch" aria-label="Weight in kg"><span>kg</span></div><button data-a="w+" data-ex="${id}" aria-label="More weight">+</button></div></div>`:''}
   <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><div class="num${ex.unit==='sec'?' u':''}"><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}"${ex.unit==='sec'?` style="width:${String(d.r).length+.3}ch"`:''} aria-label="${ex.unit==='sec'?'Seconds':'Reps'}">${ex.unit==='sec'?'<span>s</span>':''}</div><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
-  ${(()=>{const k=d.sets.filter(Boolean).length;return k<d.sets.length?`<button class="pill block sstart" data-a="sstart" data-ex="${id}">${k?`Continue · set ${k+1} of ${d.sets.length}`:'Start'}</button>`:''})()}
 `;
+  const pf=$('pgfoot-'+id);if(pf)pf.innerHTML=moveBtn(ex);const wf=$('wkFoot');if(wf&&STR[WK.i]===ex)wf.innerHTML=wkFootHTML();
   const hs=$('hist-'+id);if(hs)hs.innerHTML=histBlock(ex);
   const pd=$('pgdone-'+id);if(pd)pd.hidden=!((exDone(id)&&DRAFT.date===today())||doneInLog(id));
   const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML();
@@ -1286,6 +1283,7 @@ document.addEventListener('click',ev=>{
   case 'startwk':startWk(b.dataset.i!=null?+b.dataset.i:null);break;
   case 'wkfinish':startWk(STR.length);break;
   case 'wknext':wkGo(1);break;
+  case 'wkgo':{const j=+b.dataset.i,dd=j-WK.i;if(dd){WK.i=j;renderWk(dd)}break}
   case 'wkstart':WK.i=WK.target;renderWk(1);break;
   case 'wkprev':wkGo(-1);break;
   case 'pose':{const F=FIGS.get(b.dataset.k);if(F){F.freeze=+b.dataset.i;F.drawn=null}break}
@@ -1299,7 +1297,7 @@ document.addEventListener('click',ev=>{
       const j=d.sets.findIndex(x=>!x);if(j!==i){d.sets[i]={w:ex.weighted?+d.w||0:0,r:+d.r||0};saveDraft();startRest('Rest',restFor(ex))}
       else tickSet(ex,d,{w:ex.weighted?+d.w||0:0,r:+d.r||0})}
     renderTracker(id);break}
-  case 'sstart':runSegs(segsStr(ex),()=>toast(exDone(id)?(LAYERS.includes('wk')?'Exercise done · tap Next':'Exercise done ✓'):'Sets saved'),()=>{if(!LAYERS.includes('wk'))logSolo(ex);renderTracker(id);s3mount()});break;
+  case 'sstart':if(d.sets.every(Boolean)){d.sets=d.sets.map(()=>null);saveDraft()}runSegs(segsStr(ex),()=>toast(exDone(id)?'Exercise done ✓':'Sets saved'),()=>{if(!LAYERS.includes('wk'))logSolo(ex);renderTracker(id);s3mount()});break;
   case 'clrsets':case 'undoex':ask(`Remove today’s ${short(ex)}?`,'It comes off today’s history. You can do it again any time.','Remove',()=>undoToday(ex),true);break;
   case 'hold':{const sec=+d.r||30;
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
