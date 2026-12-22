@@ -124,15 +124,15 @@ button.donepill{border:0;cursor:pointer}
 #ovStep{margin:0 0 12px}#ovStep .segs i.cur{background:var(--acc)}
 #ovStep .segs{align-items:center;gap:5px}#ovStep .segs b{flex:none;width:6px;height:6px;border-radius:50%;background:var(--line)}
 #ovStep .segs b.past{background:var(--ink)}#ovStep .segs b.cur{background:var(--acc)}
-.ring{position:absolute;left:16px;bottom:16px;width:86px;height:86px;z-index:2;display:grid;place-items:center;border-radius:50%}
+.ring{position:absolute;left:16px;bottom:16px;width:86px;height:86px;z-index:2;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent)}
 .pg-img .ring svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke:var(--line);stroke-width:6}.ring .arc{stroke:var(--acc);stroke-dasharray:282.7;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
-#ovNum{font-size:1.75rem;font-weight:var(--w-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;position:relative}.sess .pill{flex:none}
+#ovNum{font-size:1.5rem;font-weight:var(--w-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;position:relative}.sess .pill{flex:none}
 .sess{display:block;min-height:84px;cursor:pointer}.sess+.sess{margin-top:10px}
 .sess .top{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .mvs{display:flex;gap:4px;margin-top:14px}.mvs img,.mvs .more{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.55);object-fit:contain;flex:none}
 .mvs .more{display:grid;place-items:center;color:var(--mut);font-size:1rem;font-weight:var(--w-body)}
-.sup{font-weight:var(--w-body)}.donepill.rowpill{display:inline-block;margin-top:4px;background:color-mix(in srgb,var(--ink) 8%,var(--bg))}
+.sup{font-weight:300;opacity:.85}.donepill.rowpill{display:inline-block;margin-top:4px;background:color-mix(in srgb,var(--ink) 8%,var(--bg))}
 .num1{width:26px;flex:none;color:var(--mut);font-weight:var(--w-ui);text-align:center}
 .phead{padding:calc(env(safe-area-inset-top) + 76px) 20px 22px}.phead>*{max-width:680px;margin-left:auto;margin-right:auto}.phead h1{margin:6px auto 4px}
 .pmeta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pmeta span{background:rgba(255,255,255,.6);border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:var(--w-ui)}
@@ -272,7 +272,7 @@ ol.cues{margin:0 0 10px;padding-left:22px}ol.cues li{margin:5px 0}
 [hidden]{display:none!important}
 .trk .sstart{margin-top:24px}
 .hrow.today b{color:var(--acc)}.hrow .link{font-size:.8rem;padding:0;min-height:0}
-#ov.m-set .pbar{visibility:hidden}#ov.m-set .big{font-size:3.4rem}
+#ov.m-set .pbar{visibility:hidden}#ov.m-set .big{font-size:1.15rem;font-weight:var(--w-body);letter-spacing:0;margin:4px 0 8px}
 .rules{padding-top:4px;padding-bottom:4px}.rules details{margin:0}
 .ptags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptags span{background:var(--bg);border-radius:999px;padding:5px 11px;font-size:.85rem}
 .prow{padding:10px 0;border-bottom:1px solid var(--line)}.prow:last-child{border-bottom:0;padding-bottom:2px}.prow:first-child{padding-top:2px}
@@ -652,7 +652,7 @@ function nextSeg(){
   if(s.kind==='work')beep(988,.25);
   $('ov').classList.toggle('prep',s.kind==='prep'||rest);$('ov').classList.toggle('m-set',man);
   $('ovDone').hidden=!(man||rest);$('ovPause').hidden=man||rest;$('ovSkip').hidden=rest;
-  if(man){const d=DRAFT.ex[s.ex.id];$('ovBig').textContent=(s.ex.weighted&&+d.w?d.w+' kg × ':'× ')+d.r;$('ovDone').textContent='Done';$('ovBar').style.width='0'}
+  if(man){const d=DRAFT.ex[s.ex.id];$('ovBig').textContent=(s.ex.weighted&&+d.w?d.w+' kg × ':'')+d.r+(s.ex.unit==='sec'?' s':' reps')+(s.ex.perSide?' per side':'');$('ovDone').textContent='Done';$('ovBar').style.width='0'}
   if(rest){const n=HO.segs[HO.i+1];$('ovDone').innerHTML=n?`Start next set${sup(`${n.u+1} of ${n.n}`)}`:'Continue'}
   ovSteps(s);$('ovBig').hidden=!man;$('ovRing').hidden=man;$('ov').classList.toggle('tprep',s.kind==='prep'||rest);
   $('ovLbl').hidden=!s.label;
@@ -822,6 +822,7 @@ function histBlock(ex){const id=ex.id,t=today(),day=x=>x===t?'Today':fmtDate(x);
   else for(let i=LOG.length-1;i>=0&&rows.length<3;i--){const e=LOG[i];if(e.type==='mobility'&&(e.done||[]).includes(id))rows.push([day(e.date),'','Completed',e.id])}
   return `<details class="about hist" ${HOPEN[id]?'open':''} ontoggle="HOPEN['${id}']=this.open"><summary>History</summary>
   ${rows.length?rows.map(r=>`<div class="hrow"><div><div class="hd">${esc(r[0])}</div><small>${esc(r[2])}${r[1]?' · '+esc(r[1]):''}</small></div><button class="bin" data-a="hdel" data-ex="${id}" data-eid="${r[3]}" aria-label="Remove ${esc(r[0])}">${ICON_BIN}</button></div>`).join(''):'<p class="mut">Your last three sessions will show here.</p>'}</details>`}
+function toTop(){const L=LAYERS.filter(x=>x!=='sheet'),top=L[L.length-1],sc=top&&$(top).querySelector('.scroll');if(sc)sc.scrollTo({top:0,behavior:'smooth'});else scrollTo({top:0,behavior:'smooth'})}
 function delHist(ex,eid){const id=ex.id,t=today(),d=ex.kind==='s'&&DRAFT.ex[id];
   if(eid==='draft'){d.sets=d.sets.map(()=>null);saveDraft()}
   else{const i=LOG.findIndex(e=>String(e.id)===String(eid));if(i<0)return;const e=LOG[i];
@@ -956,7 +957,7 @@ function moveRow(ex,n){
   return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}">${n?`<span class="num1">${n}</span>`:''}<div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div>${doneToday(ex)?'<span class="donepill sm rowpill">Done today</span>':''}</div></button>`}
 const doneToday=ex=>ex.kind==='m'?!!MOB.done[ex.id]:(exDone(ex.id)&&DRAFT.date===today())||doneInLog(ex.id);
 function drawProg(pid){const P=PROGS[pid],M=P.moves();
-  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>${P.done()?'<span class="donepill pg-done">Done today</span>':''}
+  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>${P.done()?`<button class="donepill pg-done" data-a="undoprog" data-p="${P.id}">Done today</button>`:''}
   <div class="scroll"><div class="phead t${P.t}"><div class="eyebrow">Program</div><h1>${P.name}</h1><div class="mut">${P.desc}</div>
   <div class="pmeta"><span>${P.min} min</span><span>${M.length} moves</span><span>${P.each}</span></div></div>
   <div class="pg-body" style="padding-top:8px"><div class="list" style="margin-top:4px">${M.map((ex,i)=>moveRow(ex,i+1)).join('')}</div>
@@ -993,18 +994,18 @@ function updMobCount(){
 }
 
 /* ---------- Exercise page ---------- */
-const openEx=id=>pgOpen(()=>drawEx(id));
+const openEx=(id,inProg)=>pgOpen(()=>drawEx(id,inProg));
 function moveBtn(ex){if(ex.kind==='m')return `<button class="pill" data-a="mtimer" data-ex="${ex.id}">Start</button>`;
   const d=DRAFT.ex[ex.id],k=d.sets.filter(Boolean).length,n=d.sets.length;
   return `<button class="pill" data-a="sstart" data-ex="${ex.id}">${k&&k<n?`Continue${sup(`${k+1} of ${n}`)}`:'Start'}</button>`}
 const sup=t=>`<span class="sup"> · ${t}</span>`;
-function drawEx(id){
+function drawEx(id,inProg){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
   const doneNow=ex.kind==='s'?(exDone(id)&&DRAFT.date===today())||doneInLog(id):!!MOB.done[id];
   $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div><button class="donepill pg-done" id="pgdone-${id}" data-a="undoex" data-ex="${id}" ${doneNow?'':'hidden'}>Done today</button>
   <div class="scroll"><div class="pg-img t${ex.t}" data-ex="${ex.id}">${ph3(ex)}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1>
-  ${progsOf(ex).length?`<div class="usedin">In ${progsOf(ex).map(P=>`<button data-a="prog" data-p="${P.id}">${P.name}</button>`).join('')}</div>`:''}
+  ${progsOf(ex).length&&!inProg?`<div class="usedin">In ${progsOf(ex).map(P=>`<button data-a="prog" data-p="${P.id}">${P.name}</button>`).join('')}</div>`:''}
   ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}<div class="trk" id="trk-${id}"></div>
   ${infoBlock(ex)}<div id="hist-${id}">${ex.kind==='m'?histBlock(ex):''}</div>
   </div></div><div class="foot" id="pgfoot-${id}">${moveBtn(ex)}</div>`;
@@ -1338,7 +1339,7 @@ document.addEventListener('click',ev=>{
   case 'habday':HDAY=+b.dataset.d;$('habCard').outerHTML=habitsCard();break;
   case 'habit':{const ds=habDate(),h=HAB[ds]=HAB[ds]||{};h[b.dataset.h]=!h[b.dataset.h];if(!h[b.dataset.h])delete h[b.dataset.h];if(!Object.keys(h).length)delete HAB[ds];
     store.set(K_H,HAB);$('habCard').outerHTML=habitsCard();if(h[b.dataset.h]&&navigator.vibrate)navigator.vibrate(20);break}
-  case 'open':openEx(id);break;
+  case 'open':openEx(id,!!b.closest('.phead~.pg-body'));break;
   case 'prog':{const P=b.dataset.p;if(PGST.length&&LAYERS[LAYERS.length-1]==='page'&&$('page').querySelector('.phead'))break;openProg(P);break}
   case 'back':closeTop();break;
   case 'startwk':startWk(b.dataset.i!=null?+b.dataset.i:null,'strength');break;
@@ -1366,9 +1367,13 @@ document.addEventListener('click',ev=>{
       else tickSet(ex,d,{w:ex.weighted?+d.w||0:0,r:+d.r||0})}
     renderTracker(id);break}
   case 'sstart':if(d.sets.every(Boolean)){d.sets=d.sets.map(()=>null);saveDraft()}runSegs(segsStr(ex),()=>{if(LAYERS.includes('wk')&&exDone(id))wkGo(1);else toast(exDone(id)?'Exercise done ✓':'Sets saved')},()=>{if(!LAYERS.includes('wk'))logSolo(ex);renderTracker(id);s3mount()});break;
+  case 'undoprog':{const P=PROGS[b.dataset.p];ask(`Remove today’s ${P.name}?`,'','Remove',()=>{const t=today();
+    if(P.kind==='s'){LOG=LOG.filter(e=>!(e.type==='strength'&&e.date===t));store.set(K.log,LOG);if(DRAFT.date===t){DRAFT=freshDraft();saveDraft()}}
+    else{P.moves().forEach(x=>MOB.done[x.id]=false);delete MOB.ended;saveMob();syncMobLog();updMobCount()}
+    if(PGST.length)PGST[PGST.length-1]();toTop();toast('Removed from today')},true);break}
   case 'hdel':{const eid=b.dataset.eid,row=b.closest('.hrow'),dd=row&&row.querySelector('.hd').textContent;
-    ask('Remove from history?',`${ex.name} · ${dd}. This also updates your progress.`,'Remove',()=>delHist(ex,eid),true);break}
-  case 'clrsets':case 'undoex':ask(`Remove today’s ${short(ex)}?`,'It comes off today’s history. You can do it again any time.','Remove',()=>undoToday(ex),true);break;
+    ask('Remove from history?','','Remove',()=>{delHist(ex,eid);toTop()},true);break}
+  case 'clrsets':case 'undoex':ask(`Remove today’s ${short(ex)}?`,'','Remove',()=>{undoToday(ex);toTop()},true);break;
   case 'hold':{const sec=+d.r||30;
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
@@ -1385,10 +1390,10 @@ document.addEventListener('click',ev=>{
     if(ex0){const ids=items.map(x=>x.id);ex0.items=ex0.items.filter(x=>!ids.includes(x.id)).concat(items).sort((a,b)=>STR.findIndex(x=>x.id===a.id)-STR.findIndex(x=>x.id===b.id));Object.assign(ex0,{feel,note});delete ex0.solo}
     else LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,feel,note});
     sortLog();store.set(K.log,LOG);DRAFT=freshDraft();saveDraft();hideRest();TAB='log';closeAll();if(!LAYERS.length)show('log');toast('Workout saved ✓');break}
-  case 'discard':ask('Discard this workout?','All ticked sets will be cleared.','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
+  case 'discard':ask('Discard this workout?','','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
   case 'flow':if(MOB.ended){delete MOB.ended;saveMob()}startWk(null,'mobility');break;
   case 'msave':{if(MOB.ended)delete MOB.ended;saveMob();closeAll();if(!LAYERS.length)show(TAB,true);toast(mobDoneToday()?'Daily mobility saved ✓':'Saved ✓');break}
-  case 'mdiscard':ask('Discard this workout?','Today’s stretches come off your history.','Discard',()=>{MOBX.forEach(x=>MOB.done[x.id]=false);saveMob();syncMobLog();updMobCount();closeAll()},true);break;
+  case 'mdiscard':ask('Discard this workout?','','Discard',()=>{MOBX.forEach(x=>MOB.done[x.id]=false);saveMob();syncMobLog();updMobCount();closeAll()},true);break;
   case 'mend':ask('End Daily mobility?','The stretches you’ve done stay in today’s history.','End',()=>{MOB.ended=true;saveMob();if(PGST.length)PGST[PGST.length-1]();updMobCount()});break;
   case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();syncMobLog();updMobCount();if(LAYERS.includes('wk')&&WK.p==='mobility')wkGo(1)});break;
   case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();syncMobLog();updMobCount();break;
