@@ -200,8 +200,9 @@ details.about{margin-top:26px}
 .segs i.past,.segs i.cur{background:var(--ink)}
 .segs i.done{background:var(--acc)}
 .wk-bar{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
-.wk-img{position:relative;display:flex;justify-content:center;align-items:flex-end}
-.wk-img svg{width:100%;max-width:560px;height:min(40vh,360px);display:block}
+.wk-plain{padding-top:calc(env(safe-area-inset-top) + 72px)}
+.wkstep{display:flex;align-items:center;gap:12px;margin-bottom:14px}.wkstep .segs{flex:1}
+.wkstep span{flex:none;font-size:.85rem;color:var(--mut);font-weight:var(--w-ui)}
 .in-r{animation:inr .26s ease}.in-l{animation:inl .26s ease}
 @keyframes inr{from{transform:translateX(28px);opacity:.2}}@keyframes inl{from{transform:translateX(-28px);opacity:.2}}
 .foot{display:flex;gap:10px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--line);background:var(--bg);min-height:var(--navh)}
@@ -228,7 +229,9 @@ ol.cues{margin:0 0 10px;padding-left:22px}ol.cues li{margin:5px 0}
 .step{display:flex;align-items:center;gap:6px}
 .step button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:1.5rem;line-height:1}
 .step input{width:72px;height:52px;text-align:center;border:0;border-radius:14px;background:var(--surface);font-size:1.35rem;font-weight:var(--w-strong)}
-.step span{width:26px;color:var(--mut);font-size:.9rem}
+.step .num{position:relative;width:88px;flex:none}.step .num input{width:100%}
+.step .num.u input{padding-right:22px}
+.step .num span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:.85rem;pointer-events:none}
 .sets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .set{min-height:70px;border-radius:18px;border:2px dashed var(--line);background:transparent;font-weight:var(--w-ui);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
 .set small{font-weight:var(--w-body);font-size:.8rem;color:var(--mut)}
@@ -352,7 +355,7 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
   <div class="stack">
     <button class="pill block" data-a="ovpause" id="ovPause">Pause</button>
     <button class="pill ghost block" data-a="ovstop">Stop</button>
-    <button class="link" data-a="ovskip">Skip this step ›</button>
+    <button class="link" data-a="ovskip">Skip this step</button>
   </div>
  </div></div>
 </div>
@@ -366,7 +369,7 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Could not save – storage blocked')}}};
 const K={log:'hr.log.v1',draft:'hr.draft.v1',mob:'hr.mob.v1',set:'hr.settings.v1'};
 let LOG=store.get(K.log,[]);
-let SET=Object.assign({rest:'auto',sound:true},store.get(K.set,{}));
+let SET=Object.assign({rest:60,sound:true},store.get(K.set,{}));if(SET.rest==='auto')SET.rest=60;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -661,7 +664,7 @@ const EXTRA={rdl:{t:0,ts:'3 × 8–12',rest:90},bridge:{t:1,ts:'3 × 10–15',re
   plank:{t:3,ts:'3 × 20–40 s per side',rest:45},birddog:{t:4,ts:'3 × 8 per side',rest:45},split:{t:5,ts:'3 × 8–12 per side',rest:90},
   hipflex:{t:0,ts:'2 × 45 s per side'},hips9090:{t:2,ts:'2 × 50 s'},catcow:{t:5,ts:'2 × 50 s'},twist:{t:3,ts:'2 × 40 s per side'}};
 EX.forEach(e=>Object.assign(e,EXTRA[e.id]||{}));
-const restFor=ex=>SET.rest==='auto'?((ex&&ex.rest)||60):+SET.rest;
+const restFor=ex=>+SET.rest||60;
 const short=ex=>ex.name.replace('Dumbbell ','').replace(' / clamshell','');
 const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
@@ -808,16 +811,16 @@ function charCard(){
   <div class="settings">${[['man','Man'],['woman','Woman']].map(([c,l])=>`<button class="chip ${(SET.char==='woman'?'woman':'man')===c?'on':''}" data-a="char3" data-c="${c}">${l}</button>`).join('')}</div></div>`;
 }
 function settingsCard(){
-  return `<div class="card" style="margin-top:18px"><h3>Rest between sets</h3><div class="sub">Auto gives 90 s for the weighted moves and 45–60 s for the core work.</div>
-  <div class="settings">${['auto',60,90,120].map(s=>`<button class="chip ${String(SET.rest)===String(s)?'on':''}" data-a="restset" data-s="${s}">${s==='auto'?'Auto':s+' s'}</button>`).join('')}
+  return `<div class="card" style="margin-top:18px"><h3>Rest between sets</h3>
+  <div class="settings">${[30,60,90,120].map(s=>`<button class="chip ${String(SET.rest)===String(s)?'on':''}" data-a="restset" data-s="${s}">${s} s</button>`).join('')}
   <button class="chip ${SET.sound?'on':''}" data-a="sound">Sound ${SET.sound?'on':'off'}</button></div></div>`;
 }
 function rulesCard(){
-  return `<div class="card rules"><details><summary>Before you start – back &amp; wrist rules</summary><ul>
-   <li>Warm up first: a few minutes of cat-cow and 90/90 switches.</li>
-   <li>Pain rule: mild discomfort (up to ~3/10) that settles by the next day is OK. Sharp pain, pain travelling down a leg, numbness or tingling → stop and get it checked.</li>
-   <li>Move slowly, breathe out on the effort, never hold your breath.</li>
-   <li>Wrists: keep them straight (knuckles in line with the forearm) and prefer neutral grips. Use the wrist-friendly option on any exercise that bothers it.</li>
+  return `<div class="card rules"><details><summary>Before you start</summary><ul>
+   <li>Warm up for a few minutes first – cat-cow and 90/90 switches work well.</li>
+   <li>Move slowly and with control. Breathe out on the effort; never hold your breath.</li>
+   <li>Mild discomfort (up to about 3/10) that settles by the next day is OK. Sharp pain, pain that travels, numbness or tingling: stop and get it checked.</li>
+   <li>Keep wrists straight and joints comfortable – use the easier version of any move that bothers you.</li>
   </ul><p class="mut" style="font-size:.85rem">General guidance, not medical advice – follow your physio if they say otherwise.</p></details></div>`;
 }
 const STR_MIN=40,MOB_MIN=10;
@@ -880,17 +883,17 @@ function startWk(i){
 function segsHTML(){const n=STR.length;return Array.from({length:n+1},(_,k)=>`<i class="${k<WK.i?'past':k===WK.i?'cur':''} ${k<n&&exDone(STR[k].id)?'done':''}"></i>`).join('')}
 function renderWk(dir){
   const n=STR.length,i=WK.i,lo=WK.setup?-1:0;let body;
-  if(i===-1){body=`<div class="pg-body"><div class="eyebrow">Before you start</div><h1>Workout setup</h1>${settingsCard()}${rulesCard()}</div>`}
+  const step=lbl=>`<div class="wkstep"><div class="segs" id="wkSegs">${segsHTML()}</div><span>${lbl}</span></div>`;
+  if(i===-1){body=`<div class="pg-body wk-plain"><h1>Workout setup</h1>${settingsCard()}${rulesCard()}</div>`}
   else if(i<n){const ex=STR[i],k=figKit(ex);
-    body=`<div class="wk-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
-    <div class="pg-body"><div class="eyebrow">Exercise ${i+1} of ${n}</div><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
+    body=`<div class="wk-img pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
+    <div class="pg-body">${step(`${i+1} of ${n}`)}<h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
     <div id="hint-${ex.id}"></div>${infoBlock(ex)}<div class="trk" id="trk-${ex.id}"></div><div id="hist-${ex.id}"></div></div>`;
-  }else body=`<div class="pg-body"><div class="eyebrow">Last step</div><h1>Finish workout</h1><div id="finish"></div></div>`;
-  $('wk').innerHTML=`<div class="wk-top"><div class="segs" id="wkSegs">${segsHTML()}</div>
-   <div class="wk-bar"><button class="iconbtn" data-a="back" aria-label="Close workout">✕</button><span class="mut">${i===-1?'Setup':i<n?`${i+1} of ${n}`:'Summary'}</span><span style="width:48px"></span></div></div>
+  }else body=`<div class="pg-body wk-plain">${step('Summary')}<h1>Finish workout</h1><div id="finish"></div></div>`;
+  $('wk').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Close workout">${ICON_CLOSE}</button></div>
    <div class="scroll ${dir>0?'in-r':dir<0?'in-l':''}" id="wkBody">${body}</div>
-   <div class="foot"><button class="pill ghost" data-a="wkprev" ${i===lo?'disabled':''} aria-label="Previous">‹</button>
-   ${i===-1?`<button class="pill" data-a="wkstart">Start ›</button>`:i<n?`<button class="pill" data-a="wknext" id="wkNext">${i===n-1?'Finish ›':'Next exercise ›'}</button>`:`<button class="pill" data-a="save">Save workout</button>`}</div>`;
+   <div class="foot">${i>lo?'<button class="pill ghost" data-a="wkprev" aria-label="Previous">‹</button>':''}
+   ${i===-1?`<button class="pill" data-a="wkstart">Start</button>`:i<n?`<button class="pill" data-a="wknext" id="wkNext">${i===n-1?'Finish':'Next'}</button>`:`<button class="pill" data-a="save">Save workout</button>`}</div>`;
   if(i>=0&&i<n){renderTracker(STR[i].id);renderHint(STR[i].id)}else if(i>=n)renderFinish();
   pruneFigs();hookFigs($('wk'));s3mount();
 }
@@ -913,8 +916,8 @@ function renderTracker(id){
   const ex=byId(id),d=DRAFT.ex[id],el=$('trk-'+id),L=lastFor(id);if(!el)return;
   const ps=ex.perSide?' per side':'';
   el.innerHTML=`${ex.variants?`<div class="seg">${ex.variants.map((nm,i)=>`<button class="${d.v===i?'on':''}" data-a="var" data-ex="${id}" data-i="${i}">${esc(nm)}</button>`).join('')}</div>`:''}
-  ${ex.weighted?`<div class="row"><label>Weight${ex.optW?' <span class="mut">(optional)</span>':''}</label><div class="step"><button data-a="w-" data-ex="${id}" aria-label="Less weight">−</button><input inputmode="decimal" data-f="w" data-ex="${id}" value="${d.w}" aria-label="Weight in kg"><span>kg</span><button data-a="w+" data-ex="${id}" aria-label="More weight">+</button></div></div>`:''}
-  <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}" aria-label="${ex.unit==='sec'?'Seconds':'Reps'}"><span>${ex.unit==='sec'?'s':''}</span><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
+  ${ex.weighted?`<div class="row"><label>Weight${ex.optW?' <span class="mut">(optional)</span>':''}</label><div class="step"><button data-a="w-" data-ex="${id}" aria-label="Less weight">−</button><div class="num u"><input inputmode="decimal" data-f="w" data-ex="${id}" value="${d.w}" aria-label="Weight in kg"><span>kg</span></div><button data-a="w+" data-ex="${id}" aria-label="More weight">+</button></div></div>`:''}
+  <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><div class="num${ex.unit==='sec'?' u':''}"><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}" aria-label="${ex.unit==='sec'?'Seconds':'Reps'}">${ex.unit==='sec'?'<span>s</span>':''}</div><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
   <div class="sets">${d.sets.map((s,i)=>`<button class="set ${s?'done':''}" data-a="set" data-ex="${id}" data-i="${i}">${s?'✓ Set '+(i+1):'Set '+(i+1)}<small>${s?((ex.weighted&&s.w?s.w+' kg × ':'× ')+s.r+(ex.unit==='sec'?' s':'')):'tap when done'}</small></button>`).join('')}</div>
   ${ex.timed?`<button class="pill block" style="margin-top:12px" data-a="hold" data-ex="${id}">⏱ Hold timer · ${d.r} s left, then right</button>`:''}
 `;
@@ -925,6 +928,7 @@ function renderTracker(id){
   const pgs=$('pgsave');if(pgs)pgs.innerHTML=setsDone()?`<button class="pill ghost block" style="margin-top:14px" data-a="wkfinish">Review &amp; save today’s sets</button>`:'';
   const nx=$('wkNext');if(nx)nx.classList.toggle('pulse',exDone(id));
 }
+const ICON_CLOSE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ICON_BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const feelOpts=[['good','Good','fg'],['niggle','Niggle','fn'],['sore','Sore','fs']];
 function renderFinish(){
@@ -1204,7 +1208,7 @@ document.addEventListener('click',ev=>{
   case 'hold':{const sec=+d.r||30;
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
-  case 'restset':SET.rest=b.dataset.s==='auto'?'auto':+b.dataset.s;store.set(K.set,SET);document.querySelectorAll('[data-a="restset"]').forEach(x=>x.classList.toggle('on',x.dataset.s===String(SET.rest)));break;
+  case 'restset':SET.rest=+b.dataset.s;store.set(K.set,SET);document.querySelectorAll('[data-a="restset"]').forEach(x=>x.classList.toggle('on',x.dataset.s===String(SET.rest)));break;
   case 'char3':SET.char=b.dataset.c;store.set(K.set,SET);document.querySelectorAll('[data-a="char3"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.char));if(S3.mod)s3rig(SET.char).catch(()=>{});break;
   case 'sound':SET.sound=!SET.sound;store.set(K.set,SET);b.classList.toggle('on',SET.sound);b.textContent='Sound '+(SET.sound?'on':'off');unlockAudio();beep(880,.1);break;
   case 'rest+':R.end+=15000;R.total+=15;if(!R.timer){clearTimeout(R.hideT);$('rest').classList.remove('go');R.end=Date.now()+15000;R.total=15;R.timer=setInterval(tickRest,250)}tickRest();break;
