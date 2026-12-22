@@ -77,7 +77,7 @@ details p,details li{color:var(--mut);font-size:.92rem}
     </ul></details></div>
 
   <div class="card"><details><summary>Credits</summary>
-    <p>Hoodie, Woman, Astronaut, Zombie and Coach: from Poly Pizza, public domain.<br>Mannequin: made for this app.<br>3D engine: three.js (MIT).</p></details></div>
+    <p>Man, Woman, Coach, Astronaut and Zombie: from Poly Pizza, public domain.<br>3D engine: three.js (MIT).</p></details></div>
 </main>
 
 <script type="module">
@@ -85,7 +85,7 @@ import { Stage, Rig, EXERCISES, buildMannequin, loadGLB } from './lab.js';
 const $ = id => document.getElementById(id);
 const KEY = 'lab3d.v1', st = JSON.parse(localStorage.getItem(KEY) || '{}');
 const save = () => localStorage.setItem(KEY, JSON.stringify(st));
-st.ex = EXERCISES[st.ex] ? st.ex : 'bridge'; if (!st.d2) { st.char = 'fitness'; st.d2 = 1; } st.char = st.char || 'fitness'; // Coach by default, then the last one picked
+st.ex = EXERCISES[st.ex] ? st.ex : 'bridge'; if (!st.d2 || st.char === 'mannequin') { st.char = 'fitness'; st.d2 = 1; } st.char = st.char || 'fitness'; // Coach by default, then the last one picked
 
 /* --- IndexedDB for imported models --- */
 const idb = new Promise((res, rej) => { const r = indexedDB.open('lab3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('models', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -96,8 +96,8 @@ const delModel = id => tx('readwrite', s => s.delete(id));
 
 const stage = new Stage($('cv'));
 stage.onfps = f => $('fps').textContent = f + ' fps';
-const BUILTIN = [{ id: 'mannequin', name: 'Mannequin' }, { id: 'hoodie', name: 'Hoodie', file: 'hoodie.glb' }, { id: 'woman', name: 'Woman', file: 'woman.glb' },
-  { id: 'astronaut', name: 'Astronaut', file: 'astronaut.glb' }, { id: 'zombie', name: 'Zombie', file: 'zombie.glb' }, { id: 'fitness', name: 'Coach', file: 'fitness.glb' }];
+const BUILTIN = [{ id: 'hoodie', name: 'Man', file: 'hoodie.glb' }, { id: 'woman', name: 'Woman', file: 'woman.glb' }, { id: 'fitness', name: 'Coach', file: 'fitness.glb' },
+  { id: 'astronaut', name: 'Astronaut', file: 'astronaut.glb' }, { id: 'zombie', name: 'Zombie', file: 'zombie.glb' }];
 let imported = [], loading = 0;
 
 async function renderChars() {
@@ -111,7 +111,7 @@ async function useChar(id) {
     let model, gltf, name;
     if (id === 'mannequin') { model = buildMannequin(); name = 'Mannequin'; }
     else if (BUILTIN.some(c => c.id === id && c.file)) { const c = BUILTIN.find(c => c.id === id); ({ model, gltf } = await loadGLB('models/' + c.file)); name = c.name; }
-    else { const all = await listModels(); const m = all.find(x => x.id === id); if (!m) return useChar('mannequin'); ({ model, gltf } = await loadGLB(m.buf)); name = m.name; }
+    else { const all = await listModels(); const m = all.find(x => x.id === id); if (!m) return useChar('fitness'); ({ model, gltf } = await loadGLB(m.buf)); name = m.name; }
     if (n !== loading) return;
     const rig = new Rig(model, gltf);
     stage.setCharacter(rig); st.char = id; save(); renderChars();
@@ -121,7 +121,7 @@ async function useChar(id) {
       : `<b>${esc(name)}</b> · <span class="warn">can’t animate this one</span> – missing: ${i.missing.map(k => k.replace(/L$/, ' (left)').replace(/R$/, ' (right)')).join(', ')}. Showing it standing still.`;
   } catch (e) {
     console.error(e); $('status').innerHTML = `<span class="warn">Couldn’t open that model:</span> ${esc(e.message || String(e))}`;
-    if (id !== 'mannequin') { st.char = 'mannequin'; return useChar('mannequin'); }
+    if (id !== 'fitness') { st.char = 'fitness'; return useChar('fitness'); }
   } finally { if (n === loading) $('load').classList.add('off'); }
 }
 const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -139,7 +139,7 @@ document.addEventListener('click', async e => {
   else if (b.id === 'play') { stage.playing = !stage.playing; b.textContent = stage.playing ? 'Pause' : 'Play'; }
   else if (b.dataset.speed) { stage.speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b)); }
   else if (b.dataset.v) { stage.setView(b.dataset.v); document.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); }
-  else if (b.id === 'remove') { if (confirm('Remove this model from the phone?')) { await delModel(st.char); st.char = 'mannequin'; useChar('mannequin'); } }
+  else if (b.id === 'remove') { if (confirm('Remove this model from the phone?')) { await delModel(st.char); st.char = 'fitness'; useChar('fitness'); } }
 });
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;

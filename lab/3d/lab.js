@@ -23,14 +23,14 @@ function pose(base, over) { const o = {}; for (const k in base) o[k] = base[k].c
 // Glute bridge: lying on the back, head toward -X, face up. Character's left is -Z.
 const bridgeDown = {
   P: V(0, .10, 0), C: V(-.5, .10, 0), H: V(-.72, .12, 0),
-  sL: V(-.48, .10, -.18), eL: V(-.2, .05, -.22), wL: V(.06, .04, -.22),
-  sR: V(-.48, .10, .18), eR: V(-.2, .05, .22), wR: V(.06, .04, .22),
+  sL: V(-.48, .10, -.18), eL: V(-.2, .05, -.22), wL: V(.06, .04, -.22), fL: V(.16, .03, -.22),
+  sR: V(-.48, .10, .18), eR: V(-.2, .05, .22), wR: V(.06, .04, .22), fR: V(.16, .03, .22),
   hL: V(0, .10, -.1), kL: V(.21, .49, -.11), aL: V(.42, .08, -.12), tL: V(.58, .03, -.12),
   hR: V(0, .10, .1), kR: V(.21, .49, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
   pL: V(0, -1, 0), pR: V(0, -1, 0), // palms flat on the mat
 };
 const bridgeUp = pose(bridgeDown, {
-  P: V(0, .33, 0), C: V(-.44, .10, 0), H: V(-.66, .11, 0),
+  P: V(0, .33, 0), C: V(-.44, .12, 0), H: V(-.66, .16, 0), // head stays resting on the mat
   hL: V(0, .33, -.1), kL: V(.40, .53, -.11), aL: V(.42, .08, -.12), tL: V(.58, .03, -.12),
   hR: V(0, .33, .1), kR: V(.40, .53, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
 });
@@ -38,19 +38,19 @@ const bridgeUp = pose(bridgeDown, {
 // Bird dog: on hands and knees, head toward +X, face down. Character's left is -Z.
 const birdTable = {
   P: V(0, .53, 0), C: V(.5, .55, 0), H: V(.68, .61, 0), pL: V(0, 0, 1), pR: V(0, 0, -1), // palms face the midline: no forearm roll needed
-  sL: V(.5, .55, -.18), eL: V(.5, .27, -.17), wL: V(.5, 0, -.16),
-  sR: V(.5, .55, .18), eR: V(.5, .27, .17), wR: V(.5, 0, .16),
+  sL: V(.5, .55, -.18), eL: V(.5, .29, -.17), wL: V(.5, .03, -.16), fL: V(.6, .01, -.16),
+  sR: V(.5, .55, .18), eR: V(.5, .29, .17), wR: V(.5, .03, .16), fR: V(.6, .01, .16),
   hL: V(0, .53, -.1), kL: V(0, .08, -.1), aL: V(-.45, .06, -.1), tL: V(-.6, .04, -.1),
   hR: V(0, .53, .1), kR: V(0, .08, .1), aR: V(-.45, .06, .1), tR: V(-.6, .04, .1),
 };
 const birdReach = pose(birdTable, { // right arm forward, left leg back
-  eR: V(.8, .57, .18), wR: V(1.08, .58, .18), pR: V(0, 0, -1), // thumb up
+  eR: V(.8, .57, .18), wR: V(1.08, .58, .18), fR: V(1.18, .58, .18), pR: V(0, 0, -1), // thumb up
   kL: V(-.45, .54, -.1), aL: V(-.9, .55, -.1), tL: V(-.95, .41, -.1),
 });
 
 const stand = {
   P: V(0, 1, 0), C: V(0, 1.5, 0), H: V(0, 1.7, 0),
-  sL: V(.18, 1.45, 0), eL: V(.2, 1.17, 0), wL: V(.21, .9, 0), sR: V(-.18, 1.45, 0), eR: V(-.2, 1.17, 0), wR: V(-.21, .9, 0),
+  sL: V(.18, 1.45, 0), eL: V(.2, 1.17, 0), wL: V(.21, .9, 0), fL: V(.21, .8, 0), sR: V(-.18, 1.45, 0), eR: V(-.2, 1.17, 0), wR: V(-.21, .9, 0), fR: V(-.21, .8, 0),
   hL: V(.1, 1, 0), kL: V(.1, .55, 0), aL: V(.1, .08, 0), tL: V(.1, 0, .15), hR: V(-.1, 1, 0), kR: V(-.1, .55, 0), aR: V(-.1, .08, 0), tR: V(-.1, 0, .15),
   pL: V(-1, 0, 0), pR: V(1, 0, 0),
 };
@@ -63,7 +63,7 @@ export const EXERCISES = {
   },
   birddog: {
     name: 'Bird dog', cue: 'Reach long through the opposite hand and heel – keep the hips level.',
-    frontDir: V(1, .15, 0), mat: true,
+    frontDir: V(1, .15, 0), mat: true, steady: true,
     keys: [[0, birdTable], [.4, birdTable], [1.9, birdReach], [3.4, birdReach], [4.7, birdTable], [5.1, birdTable],
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
@@ -75,6 +75,54 @@ function poseAt(ex, time) {
   const [t0, a] = K[i], [t1, b] = K[i + 1], f = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))));
   const o = {}; for (const k in a) o[k] = a[k].clone().lerp(b[k], f);
   return o;
+}
+
+/* ------------------------------------------------------------------ *
+ * Fitting: the poses are drawn for a reference body (legs .92 m from hip
+ * to ankle). Each character gets them scaled to its size, then adjusted
+ * to its own limb lengths so whatever touches the floor stays on it.
+ * ------------------------------------------------------------------ */
+const REF_LEG = .92, LOW = .12;
+const dirTo = (a, b) => b.clone().sub(a).normalize();
+function ik2(root, end, l1, l2, poleAt) { // knee/elbow position for a two-bone limb
+  const d = end.clone().sub(root), dist = Math.min(d.length(), (l1 + l2) * .999), u = d.normalize();
+  const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const pole = poleAt.clone().sub(root); pole.sub(u.clone().multiplyScalar(pole.dot(u)));
+  if (pole.lengthSq() < 1e-10) pole.set(0, 1, 0).sub(u.clone().multiplyScalar(u.y));
+  return root.clone().add(u.clone().multiplyScalar(a)).add(pole.normalize().multiplyScalar(h));
+}
+export function fitPose(p0, D) {
+  const sc = (D.thigh + D.shin) / REF_LEG, p = {};
+  for (const k in p0) p[k] = /^p[LR]$/.test(k) ? p0[k].clone() : p0[k].clone().multiplyScalar(sc);
+  const low = k => p0[k].y < LOW, shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
+  // legs: a kneeling knee sets the hip height; a planted foot bends the knee to reach it
+  const dys = [];
+  for (const s of ['L', 'R']) if (low('k' + s) && dirTo(p['k' + s], p['h' + s]).y > .7) dys.push(p['k' + s].y + dirTo(p['k' + s], p['h' + s]).y * D.thigh - p['h' + s].y);
+  if (dys.length) {
+    const dy = dys.reduce((a, b) => a + b) / dys.length;
+    shift(['P', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
+    for (const s of ['L', 'R']) if (!low('k' + s)) shift(['k' + s, 'a' + s, 't' + s], dy);
+  }
+  for (const s of ['L', 'R']) {
+    const h = p['h' + s], k = p['k' + s], a = p['a' + s], t = p['t' + s], ta = t.clone().sub(a);
+    if (low('k' + s) && dys.length) { const na = k.clone().add(dirTo(k, a).multiplyScalar(D.shin)); p['a' + s] = na; p['t' + s] = na.clone().add(ta); }
+    else if (low('a' + s)) p['k' + s] = ik2(h, a, D.thigh, D.shin, k);
+    else { const nk = h.clone().add(dirTo(h, k).multiplyScalar(D.thigh)), na = nk.clone().add(dirTo(k, a).multiplyScalar(D.shin)); p['k' + s] = nk; p['a' + s] = na; p['t' + s] = na.clone().add(ta); }
+  }
+  // arms: a hand pressing into the floor sets the shoulder height
+  const arm = D.upArm + D.foreArm, ady = [];
+  for (const s of ['L', 'R']) if (low('w' + s) && dirTo(p['w' + s], p['s' + s]).y > .7) ady.push(p['w' + s].y + dirTo(p['w' + s], p['s' + s]).y * arm * .985 - p['s' + s].y);
+  if (ady.length) {
+    const dy = ady.reduce((a, b) => a + b) / ady.length;
+    shift(['C', 'H', 'sL', 'sR'], dy);
+    for (const s of ['L', 'R']) if (!low('w' + s)) shift(['e' + s, 'w' + s, 'f' + s], dy);
+  }
+  for (const s of ['L', 'R']) {
+    const sh = p['s' + s], e = p['e' + s], w = p['w' + s], fw = p['f' + s].clone().sub(w);
+    if (low('w' + s)) p['e' + s] = ik2(sh, w, D.upArm, D.foreArm, e);
+    else { const ne = sh.clone().add(dirTo(sh, e).multiplyScalar(D.upArm)), nw = ne.clone().add(dirTo(e, w).multiplyScalar(D.foreArm)); p['e' + s] = ne; p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
+  }
+  return p;
 }
 
 /* ------------------------------------------------------------------ *
@@ -119,7 +167,7 @@ export function buildMannequin() {
 /* ------------------------------------------------------------------ *
  * Finding the humanoid bones in any model
  * ------------------------------------------------------------------ */
-const SLOT_NAMES = ['upLegL', 'upLegR', 'lowLegL', 'lowLegR', 'footL', 'footR', 'upArmL', 'upArmR', 'lowArmL', 'lowArmR', 'neck', 'head'];
+const SLOT_NAMES = ['upLegL', 'upLegR', 'lowLegL', 'lowLegR', 'footL', 'footR', 'upArmL', 'upArmR', 'lowArmL', 'lowArmR', 'handL', 'handR', 'neck', 'head'];
 const REQUIRED = ['upLegL', 'upLegR', 'lowLegL', 'lowLegR', 'upArmL', 'upArmR', 'lowArmL', 'lowArmR'];
 function sideOf(raw) {
   const n = raw.replace(/_\d+$/, ''), lo = n.toLowerCase();
@@ -147,6 +195,7 @@ function slotOf(base) {
   if (/(foot|ankle)$/.test(base) || base === 'foot') return 'foot';
   if (/(forearm|lowerarm|lowarm|elbow)/.test(base)) return 'lowArm';
   if (/(upperarm|uparm|^arm$)/.test(base)) return 'upArm';
+  if (/^(hand|wrist)$/.test(base)) return 'hand';
   if (/neck/.test(base)) return 'neck';
   if (/^head$/.test(base)) return 'head';
   return null;
@@ -290,17 +339,19 @@ export class Rig {
     J.push({ obj: this.pelvis, frame: true });
     chain.forEach((o, i) => {
       let tip = null; for (let k = i + 1; k <= chain.length; k++) { const n = chain[k] || F.neck; if (wpos(n).distanceTo(wpos(o)) > 1e-6) { tip = n; break; } }
-      push(o, 'P', 'C', tip);
+      push(o, 'P', 'C', tip); J[J.length - 1].square = 's';
     });
-    if (F.neck !== F.head) push(F.neck, 'C', 'H', tipOf(F.neck, F.head));
-    if (F.head) push(F.head, 'C', 'H', tipOf(F.head, null));
+    if (F.neck !== F.head) { push(F.neck, 'C', 'H', tipOf(F.neck, F.head)); J[J.length - 1].square = 's'; }
+    if (F.head) { push(F.head, 'C', 'H', tipOf(F.head, null)); J[J.length - 1].square = 's'; }
     for (const s of ['L', 'R']) {
       push(F['upArm' + s], 's' + s, 'e' + s, tipOf(F['upArm' + s], F['lowArm' + s]));
       push(F['lowArm' + s], 'e' + s, 'w' + s, tipOf(F['lowArm' + s], F['hand' + s] || null));
+      const hand = F['hand' + s];
+      if (hand && isAncestor(F['lowArm' + s], hand)) { let tip = null, bd = 0; const b0 = wpos(hand); hand.traverse(o => { if (o !== hand && !o.isMesh && /middle|handend|hand_end/i.test(o.name)) { const d = wpos(o).distanceTo(b0); if (d > bd) { bd = d; tip = o; } } }); push(hand, 'w' + s, 'f' + s, tip || farthestChild(hand)); }
       push(F['upLeg' + s], 'h' + s, 'k' + s, tipOf(F['upLeg' + s], F['lowLeg' + s]));
       const foot = F['foot' + s], low = F['lowLeg' + s], attached = foot && isAncestor(low, foot);
       push(low, 'k' + s, 'a' + s, tipOf(low, attached ? foot : null));
-      if (foot) J.push({ obj: foot, from: 'a' + s, to: 't' + s, tip: tipOf(foot, F['toe' + s] || null), logical: attached ? null : low, detachedFrom: attached ? null : low });
+      if (foot) J.push({ obj: foot, from: 'a' + s, to: 't' + s, tip: tipOf(foot, F['toe' + s] || null), logical: attached ? null : low, detachedFrom: attached ? null : low, square: 'h' });
     }
     this.J = J;
     const solved = new Set(J.map(j => j.obj));
@@ -309,6 +360,13 @@ export class Rig {
       if (j.tip) { const d = wpos(j.tip).sub(wpos(j.obj)); if (d.length() > 1e-7) { j.restDir = d.normalize(); j.tipLocal = j.obj.worldToLocal(wpos(j.tip)); } }
       if (!j.logical) for (let p = j.obj.parent; p; p = p.parent) if (solved.has(p)) { j.logical = p; break; }
     }
+    // shoulder line at rest, to keep the chest and head square
+    this.left0 = { s: wpos(F.upArmL).sub(wpos(F.upArmR)).normalize(), h: wpos(F.upLegL).sub(wpos(F.upLegR)).normalize() };
+    // limb lengths, for fitting the poses to this body
+    const len = (a, b) => a && b ? wpos(a).distanceTo(wpos(b)) : 0, jt = o => { const j = J.find(x => x.obj === o); return j && j.tip; };
+    const avg = (a, b) => (a + b) / 2 || a || b;
+    this.dims = { thigh: avg(len(F.upLegL, F.lowLegL), len(F.upLegR, F.lowLegR)), shin: avg(len(F.lowLegL, jt(F.lowLegL)), len(F.lowLegR, jt(F.lowLegR))),
+      upArm: avg(len(F.upArmL, F.lowArmL), len(F.upArmR, F.lowArmR)), foreArm: avg(len(F.lowArmL, jt(F.lowArmL)), len(F.lowArmR, jt(F.lowArmR))) };
     // palm direction: from the index and little/ring/middle finger bones, if the hand has them
     for (const s of ['L', 'R']) {
       const la = F['lowArm' + s], j = J.find(x => x.obj === la); if (!j || !j.restDir) continue;
@@ -362,6 +420,12 @@ export class Rig {
       } else if (j.restDir) {
         const cur = j.restDir.clone().applyQuaternion(pd), tgt = p[j.to].clone().sub(p[j.from]);
         d = tgt.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(cur, tgt.normalize()).multiply(pd) : pd.clone();
+        if (j.square) { // twist about the bone so the chest and head face the same way as the shoulders, feet as the hips
+          const f = tgt, n = this.left0[j.square].clone().applyQuaternion(d), t = p[j.square + 'L'].clone().sub(p[j.square + 'R']);
+          n.sub(f.clone().multiplyScalar(n.dot(f))); t.sub(f.clone().multiplyScalar(t.dot(f)));
+          if (n.lengthSq() > 1e-4 && t.lengthSq() > 1e-4) { n.normalize(); t.normalize();
+            d = new THREE.Quaternion().setFromAxisAngle(f, Math.atan2(f.dot(new THREE.Vector3().crossVectors(n, t)), n.dot(t))).multiply(d); }
+        }
         if (j.palmN0 && p[j.palmKey]) { // roll the forearm so the palm faces the right way
           const f = j.restDir.clone().applyQuaternion(d), n = j.palmN0.clone().applyQuaternion(d), t = p[j.palmKey].clone();
           n.sub(f.clone().multiplyScalar(n.dot(f))); t.sub(f.clone().multiplyScalar(t.dot(f)));
@@ -424,13 +488,15 @@ export class Stage {
     if (rig.ok) {
       const N = 48;
       for (let i = 0; i <= N; i++) {
-        const t = this.dur * i / N, p = poseAt(ex, t);
+        const t = this.dur * i / N, p = fitPose(poseAt(ex, t), rig.dims);
         rig.apply(p); const hp = rig.pelvis.getWorldPosition(new THREE.Vector3());
-        rig.holder.position.set(p.P.x * s - hp.x, 0, p.P.z * s - hp.z); rig.holder.updateMatrixWorld(true);
-        const b = new THREE.Box3().setFromObject(rig.holder, true), y = -rig.floorY();
-        this.samples.push([rig.holder.position.x, y, rig.holder.position.z]);
-        b.min.y += y; b.max.y += y; box.union(b);
+        rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
+        this.samples.push([rig.holder.position.x, rig.holder.position.y, rig.holder.position.z, rig.floorY()]);
       }
+      // moves on hands and knees keep one steady height (no bobbing); lying moves rest each frame on the mat
+      const lift = -Math.min(...this.samples.map(x => x[3]));
+      for (const x of this.samples) x[1] += ex.steady ? lift : -x[3];
+      for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
     } else {
       rig.holder.position.set(0, 0, 0); rig.holder.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(rig.holder, true), c = b.getCenter(new THREE.Vector3());
@@ -470,7 +536,7 @@ export class Stage {
     if (rig && this.ex) {
       if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.dirty = true; }
       if (this.dirty && rig.ok) {
-        rig.apply(poseAt(this.ex, this.time));
+        rig.apply(fitPose(poseAt(this.ex, this.time), rig.dims));
         const u = this.time / this.dur * (this.samples.length - 1), i = Math.floor(u), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
         rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
       }
