@@ -124,10 +124,10 @@ button.donepill{border:0;cursor:pointer}
 #ovStep{margin:0 0 12px}#ovStep .segs i.cur{background:var(--acc)}
 #ovStep .segs{align-items:center;gap:5px}#ovStep .segs b{flex:none;width:6px;height:6px;border-radius:50%;background:var(--line)}
 #ovStep .segs b.past{background:var(--ink)}#ovStep .segs b.cur{background:var(--acc)}
-.ring{position:absolute;left:16px;bottom:16px;width:86px;height:86px;z-index:2;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent)}
+.ring{position:absolute;left:16px;bottom:16px;width:86px;height:86px;z-index:2;display:grid;place-items:center;border-radius:50%}
 .pg-img .ring svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke:var(--line);stroke-width:6}.ring .arc{stroke:var(--acc);stroke-dasharray:282.7;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
-#ov.tprep .ring .arc{stroke:var(--mut)}#ovNum{font-size:1.75rem;font-weight:var(--w-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;position:relative}.sess .pill{flex:none}
+#ovNum{font-size:1.75rem;font-weight:var(--w-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;position:relative}.sess .pill{flex:none}
 .sess{display:block;min-height:84px;cursor:pointer}.sess+.sess{margin-top:10px}
 .sess .top{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .mvs{display:flex;gap:8px;margin-top:14px}.mvs img,.mvs .more{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.55);object-fit:contain;flex:none}
@@ -232,6 +232,7 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 .segs i{flex:1;height:4px;border-radius:2px;background:var(--line)}
 .segs i.past,.segs i.cur{background:var(--ink)}
 .segs i.done{background:var(--acc)}
+.segs i.cur.done{background:color-mix(in srgb,var(--acc) 38%,var(--bg))}
 .wk-bar{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .wk-plain{padding-top:calc(env(safe-area-inset-top) + 72px)}
 .wkstep{display:flex;align-items:center;gap:12px;margin-bottom:14px}.wkstep .segs{flex:1}
@@ -1035,9 +1036,9 @@ function renderWk(dir){
   if(i<n){if(M[i].kind==='s'){renderTracker(M[i].id);renderHint(M[i].id)}else renderMobTrk(M[i].id)}else renderFinish();
   pruneFigs();hookFigs($('wk'));s3mount();
 }
-function wkGo(d){const j=WK.i+d;if(j<0)return;if(j>=WN()){if(WK.p==='mobility'){closeTop();toast('Daily mobility done ✓');return}if(j>WN())return}WK.i=j;renderWk(d)}
-function wkFootHTML(){const M=WM(),n=M.length,i=WK.i;if(i>=n)return '<button class="pill ghost" data-a="discard">Discard workout</button><button class="pill" data-a="save">Save workout</button>';
-  const ex=M[i];if(wDone(ex))return `<button class="pill" data-a="wknext">${i===n-1?'Finish':'Next'}</button>`;
+function wkGo(d){const j=WK.i+d;if(j<0||j>WN())return;WK.i=j;renderWk(d)}
+function wkFootHTML(){const M=WM(),n=M.length,i=WK.i;if(i>=n)return WK.p==='mobility'?'<button class="pill ghost" data-a="mdiscard">Discard workout</button><button class="pill" data-a="msave">Save workout</button>':'<button class="pill ghost" data-a="discard">Discard workout</button><button class="pill" data-a="save">Save workout</button>';
+  const ex=M[i];if(wDone(ex))return `<button class="pill" data-a="wknext">${i===n-1?'Summary':'Next'}</button>`;
   const skip='<button class="pill ghost" data-a="wknext">Skip</button>';
   if(ex.kind==='m')return skip+`<button class="pill" data-a="mtimer" data-ex="${ex.id}">Start</button>`;
   const d=DRAFT.ex[ex.id],k=d.sets.filter(Boolean).length;
@@ -1075,7 +1076,9 @@ const ICON_CLOSE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" st
 const ICON_BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const feelOpts=[['good','Good','fg'],['niggle','Niggle','fn'],['sore','Sore','fs']];
 function renderFinish(){
-  const el=$('finish');if(!el)return;const n=setsDone();
+  const el=$('finish');if(!el)return;
+  if(WK.p==='mobility'){const k=MOBX.filter(x=>MOB.done[x.id]).length;
+    el.innerHTML=`<div class="sub">${fmtDate(today())} · ${k} of ${MOBX.length} stretches done</div><ul class="sum">${MOBX.map(x=>{const c=mobCfg(x);return `<li><span>${esc(x.name)}</span><span>${MOB.done[x.id]?`${c.n} × ${c.sec} s${x.mob.perSide?' per side':''}`:'skipped'}</span></li>`}).join('')}</ul>`;return}const n=setsDone();
   el.innerHTML=`<div class="sub">${fmtDate(DRAFT.date)} · ${n} set${n===1?'':'s'} ticked</div>
    <ul class="sum">${STR.map(x=>{const s=DRAFT.ex[x.id].sets.filter(Boolean);return `<li><span>${esc(short(x))}</span><span>${s.length?esc(setsText({sets:s},x)):'skipped'}</span></li>`}).join('')}</ul>
    ${PROF.areas.map(a=>`<div class="feel"><div class="lbl">${esc(a.name)} today</div><div class="pchips" style="margin:0">${feelOpts.map(([v,l,c])=>`<button class="chip ${c} ${DRAFT.feel[a.id]===v?'on':''}" data-a="feel" data-k="${a.id}" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('')}
@@ -1384,6 +1387,8 @@ document.addEventListener('click',ev=>{
     sortLog();store.set(K.log,LOG);DRAFT=freshDraft();saveDraft();hideRest();TAB='log';closeAll();if(!LAYERS.length)show('log');toast('Workout saved ✓');break}
   case 'discard':ask('Discard this workout?','All ticked sets will be cleared.','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
   case 'flow':if(MOB.ended){delete MOB.ended;saveMob()}startWk(null,'mobility');break;
+  case 'msave':{if(MOB.ended)delete MOB.ended;saveMob();closeAll();if(!LAYERS.length)show(TAB,true);toast(mobDoneToday()?'Daily mobility saved ✓':'Saved ✓');break}
+  case 'mdiscard':ask('Discard this workout?','Today’s stretches come off your history.','Discard',()=>{MOBX.forEach(x=>MOB.done[x.id]=false);saveMob();syncMobLog();updMobCount();closeAll()},true);break;
   case 'mend':ask('End Daily mobility?','The stretches you’ve done stay in today’s history.','End',()=>{MOB.ended=true;saveMob();if(PGST.length)PGST[PGST.length-1]();updMobCount()});break;
   case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();syncMobLog();updMobCount();if(LAYERS.includes('wk')&&WK.p==='mobility')wkGo(1)});break;
   case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();syncMobLog();updMobCount();break;
