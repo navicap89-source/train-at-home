@@ -104,10 +104,10 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:var(--surface);border-radius:20px;padding:12px 8px}
 .wd{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.8rem}
 .wl{color:var(--mut);font-size:.72rem;font-weight:var(--w-ui)}
-.wn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:var(--w-ui)}
+.wn{width:38px;height:38px;font-size:.88rem;border-radius:50%;display:grid;place-items:center;font-weight:var(--w-ui)}
 .wd.today .wn{background:var(--ink);color:var(--bg)}
 .wd.future{opacity:.45}
-.wm{display:flex;gap:2px;min-height:18px}
+.wm{display:flex;gap:2px;min-height:18px;margin-top:6px}
 .mk{font-style:normal;font-size:.64rem;font-weight:var(--w-strong);width:17px;height:17px;border-radius:5px;display:inline-grid;place-items:center}
 .legend i.mk{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px}.legend i.ms{background:var(--acc)}.legend i.mm{background:var(--good)}
 .ms{background:var(--acc);color:var(--onacc)}
@@ -130,9 +130,9 @@ button.donepill{border:0;cursor:pointer}
 #ovNum{font-size:1.75rem;font-weight:var(--w-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;position:relative}.sess .pill{flex:none}
 .sess{display:block;min-height:84px;cursor:pointer}.sess+.sess{margin-top:10px}
 .sess .top{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.mvs{display:flex;gap:8px;margin-top:14px}.mvs img,.mvs .more{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.55);object-fit:contain;flex:none}
+.mvs{display:flex;gap:4px;margin-top:14px}.mvs img,.mvs .more{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.55);object-fit:contain;flex:none}
 .mvs .more{display:grid;place-items:center;color:var(--mut);font-size:1rem;font-weight:var(--w-body)}
-.sup{font-weight:var(--w-body)}.rowpill{display:inline-block;margin-top:4px;background:var(--surface)}
+.sup{font-weight:var(--w-body)}.donepill.rowpill{display:inline-block;margin-top:4px;background:color-mix(in srgb,var(--ink) 8%,var(--bg))}
 .num1{width:26px;flex:none;color:var(--mut);font-weight:var(--w-ui);text-align:center}
 .phead{padding:calc(env(safe-area-inset-top) + 76px) 20px 22px}.phead>*{max-width:680px;margin-left:auto;margin-right:auto}.phead h1{margin:6px auto 4px}
 .pmeta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pmeta span{background:rgba(255,255,255,.6);border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:var(--w-ui)}
@@ -943,11 +943,11 @@ const thumbSrc=ex=>`lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.w
 function progLabel(P){if(progBtn(P)!=='Continue')return 'Start';const M=P.moves(),i=M.findIndex(x=>!wDone(x));return `Continue${sup(`${i<0?M.length:i+1} of ${M.length}`)}`}
 function progBtn(P){if(P.kind!=='s'){const k=MOBX.filter(x=>MOB.done[x.id]).length;return k&&k<MOBX.length&&!MOB.ended?'Continue':'Start'}const k=nDoneEx();return setsDone()>0&&DRAFT.date===today()&&!strDoneToday()?'Continue':'Start'}
 const ph3=ex=>`<div class="stbox"><img class="ph3" src="${thumbSrc(ex)}" alt=""></div>`;
-function sessCard(P){const done=P.done(),started=P.kind==='s'&&progBtn(P)==='Continue';
-  return `<div class="sess t${P.t}" data-a="prog" data-p="${P.id}" role="button" aria-label="${esc(P.name)}"><div class="top"><div class="st"><h2>${P.name}</h2><div class="smeta"><span>${P.min} min${started?` · ${nDoneEx()} of ${STR.length} done`:''}</span>${done?'<span class="donepill sm">Done today</span>':''}</div></div></div>
+function sessCard(P){const done=P.done(),M=P.moves(),prog=progBtn(P)==='Continue'?`${M.filter(wDone).length} of ${M.length} done`:'';
+  return `<div class="sess t${P.t}" data-a="prog" data-p="${P.id}" role="button" aria-label="${esc(P.name)}"><div class="top"><div class="st"><h2>${P.name}</h2><div class="smeta"><span>${P.min} min</span>${done?'<span class="donepill sm">Done today</span>':prog?`<span class="donepill sm">${prog}</span>`:''}</div></div></div>
   <div class="mvs">${P.moves().map(ex=>`<img src="${thumbSrc(ex)}" alt="">`).join('')}</div></div>`}
 function fitMvs(root){(root||document).querySelectorAll('.mvs').forEach(m=>{const im=[...m.querySelectorAll('img')],w=m.clientWidth;if(!w)return;
-  const fit=Math.max(1,Math.floor((w+8)/56));const old=m.querySelector('.more');if(old)old.remove();im.forEach(x=>x.hidden=false);
+  const fit=Math.max(1,Math.floor((w+4)/52));const old=m.querySelector('.more');if(old)old.remove();im.forEach(x=>x.hidden=false);
   if(im.length>fit){im.slice(fit-1).forEach(x=>x.hidden=true);m.insertAdjacentHTML('beforeend',`<span class="more">+${im.length-fit+1}</span>`)}})}
 addEventListener('resize',()=>fitMvs());
 function strCard(){return sessCard(PROGS.strength)}
