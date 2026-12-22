@@ -1,2 +1,1 @@
-seed-san.vrm - "Seed-san" by VirtualCast, Inc. VRM Public License 1.0 (https://vrm.dev/licenses/1.0/): redistribution and modification allowed, credit required.
-Source: https://github.com/vrm-c/vrm-specification/tree/master/samples/Seed-san
+hoodie.glb, woman.glb, astronaut.glb, zombie.glb, fitness.glb - from Poly Pizza (poly.pizza), public domain (no attribution required).

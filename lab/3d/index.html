@@ -69,14 +69,15 @@ details p,details li{color:var(--mut);font-size:.92rem}
   <div class="card"><details><summary>Importing your own models</summary>
     <ul>
       <li>Use a <b>.glb</b> file (on Sketchfab: Download → “glTF Binary”) or a <b>.vrm</b> avatar (VRoid Hub).</li>
-      <li>The model needs a <b>human-like skeleton</b>: two arms, two legs, a neck. Mixamo, VRoid, Blender Rigify-export and most “rigged” game characters work.</li>
+      <li>Models without a skeleton get one built automatically if they stand facing you in a T- or A-pose.</li>
+      <li>Otherwise the model needs a <b>human-like skeleton</b>: two arms, two legs, a neck. Mixamo, VRoid, Blender Rigify-export and most “rigged” game characters work.</li>
       <li>The lab looks for the bones by name and tells you how many body parts it found. If key parts are missing it just shows the model standing still.</li>
       <li>Imported models stay on this phone only – they’re not uploaded anywhere. Check each model’s licence before sharing it.</li>
       <li>Keep files under ~20 MB for smooth loading.</li>
     </ul></details></div>
 
   <div class="card"><details><summary>Credits</summary>
-    <p>Seed-san: by VirtualCast, Inc., VRM Public License 1.0.<br>Mannequin: made for this app.<br>3D engine: three.js (MIT).</p></details></div>
+    <p>Hoodie, Woman, Astronaut, Zombie and Coach: from Poly Pizza, public domain.<br>Mannequin: made for this app.<br>3D engine: three.js (MIT).</p></details></div>
 </main>
 
 <script type="module">
@@ -95,7 +96,8 @@ const delModel = id => tx('readwrite', s => s.delete(id));
 
 const stage = new Stage($('cv'));
 stage.onfps = f => $('fps').textContent = f + ' fps';
-const BUILTIN = [{ id: 'mannequin', name: 'Mannequin' }, { id: 'seed', name: 'Seed-san' }];
+const BUILTIN = [{ id: 'mannequin', name: 'Mannequin' }, { id: 'hoodie', name: 'Hoodie', file: 'hoodie.glb' }, { id: 'woman', name: 'Woman', file: 'woman.glb' },
+  { id: 'astronaut', name: 'Astronaut', file: 'astronaut.glb' }, { id: 'zombie', name: 'Zombie', file: 'zombie.glb' }, { id: 'fitness', name: 'Coach', file: 'fitness.glb' }];
 let imported = [], loading = 0;
 
 async function renderChars() {
@@ -108,14 +110,14 @@ async function useChar(id) {
   try {
     let model, gltf, name;
     if (id === 'mannequin') { model = buildMannequin(); name = 'Mannequin'; }
-    else if (id === 'seed') { $('load').textContent = 'Downloading Seed-san (11 MB)…'; ({ model, gltf } = await loadGLB('models/seed-san.vrm')); name = 'Seed-san'; }
+    else if (BUILTIN.some(c => c.id === id && c.file)) { const c = BUILTIN.find(c => c.id === id); ({ model, gltf } = await loadGLB('models/' + c.file)); name = c.name; }
     else { const all = await listModels(); const m = all.find(x => x.id === id); if (!m) return useChar('mannequin'); ({ model, gltf } = await loadGLB(m.buf)); name = m.name; }
     if (n !== loading) return;
     const rig = new Rig(model, gltf);
     stage.setCharacter(rig); st.char = id; save(); renderChars();
     const i = rig.info;
     $('status').innerHTML = rig.ok
-      ? `<b>${esc(name)}</b> · found ${i.count} of ${i.of} body parts – ready to move.`
+      ? `<b>${esc(name)}</b> · ${rig.autoRigged ? 'had no skeleton, so one was built automatically' : `found ${i.count} of ${i.of} body parts`} – ready to move.`
       : `<b>${esc(name)}</b> · <span class="warn">can’t animate this one</span> – missing: ${i.missing.map(k => k.replace(/L$/, ' (left)').replace(/R$/, ' (right)')).join(', ')}. Showing it standing still.`;
   } catch (e) {
     console.error(e); $('status').innerHTML = `<span class="warn">Couldn’t open that model:</span> ${esc(e.message || String(e))}`;

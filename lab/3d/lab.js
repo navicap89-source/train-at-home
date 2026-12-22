@@ -27,6 +27,7 @@ const bridgeDown = {
   sR: V(-.48, .10, .18), eR: V(-.2, .05, .22), wR: V(.06, .04, .22),
   hL: V(0, .10, -.1), kL: V(.21, .49, -.11), aL: V(.42, .08, -.12), tL: V(.58, .03, -.12),
   hR: V(0, .10, .1), kR: V(.21, .49, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
+  pL: V(0, -1, 0), pR: V(0, -1, 0), // palms flat on the mat
 };
 const bridgeUp = pose(bridgeDown, {
   P: V(0, .33, 0), C: V(-.44, .10, 0), H: V(-.66, .11, 0),
@@ -36,14 +37,14 @@ const bridgeUp = pose(bridgeDown, {
 
 // Bird dog: on hands and knees, head toward +X, face down. Character's left is -Z.
 const birdTable = {
-  P: V(0, .53, 0), C: V(.5, .55, 0), H: V(.68, .57, 0),
+  P: V(0, .53, 0), C: V(.5, .55, 0), H: V(.68, .61, 0), pL: V(0, 0, 1), pR: V(0, 0, -1), // palms face the midline: no forearm roll needed
   sL: V(.5, .55, -.18), eL: V(.5, .27, -.17), wL: V(.5, 0, -.16),
   sR: V(.5, .55, .18), eR: V(.5, .27, .17), wR: V(.5, 0, .16),
   hL: V(0, .53, -.1), kL: V(0, .08, -.1), aL: V(-.45, .06, -.1), tL: V(-.6, .04, -.1),
   hR: V(0, .53, .1), kR: V(0, .08, .1), aR: V(-.45, .06, .1), tR: V(-.6, .04, .1),
 };
 const birdReach = pose(birdTable, { // right arm forward, left leg back
-  eR: V(.8, .57, .18), wR: V(1.08, .58, .18),
+  eR: V(.8, .57, .18), wR: V(1.08, .58, .18), pR: V(0, 0, -1), // thumb up
   kL: V(-.45, .54, -.1), aL: V(-.9, .55, -.1), tL: V(-.95, .41, -.1),
 });
 
@@ -51,6 +52,7 @@ const stand = {
   P: V(0, 1, 0), C: V(0, 1.5, 0), H: V(0, 1.7, 0),
   sL: V(.18, 1.45, 0), eL: V(.2, 1.17, 0), wL: V(.21, .9, 0), sR: V(-.18, 1.45, 0), eR: V(-.2, 1.17, 0), wR: V(-.21, .9, 0),
   hL: V(.1, 1, 0), kL: V(.1, .55, 0), aL: V(.1, .08, 0), tL: V(.1, 0, .15), hR: V(-.1, 1, 0), kR: V(-.1, .55, 0), aR: V(-.1, .08, 0), tR: V(-.1, 0, .15),
+  pL: V(-1, 0, 0), pR: V(1, 0, 0),
 };
 export const DEBUG_POSES = { stand };
 export const EXERCISES = {
@@ -195,8 +197,73 @@ function farthestChild(o) {
   return best;
 }
 
+/* ------------------------------------------------------------------ *
+ * Auto-rig: gives a skeleton to a standing humanoid with none
+ * (A- or T-pose, facing +Z). Joints are estimated from the body shape,
+ * then every vertex is attached to its nearest bones.
+ * ------------------------------------------------------------------ */
+export function autoRig(src) {
+  src.updateMatrixWorld(true);
+  const parts = [], pts = [];
+  src.traverse(o => { if (o.isMesh && o.geometry.attributes.position) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); parts.push({ g, mat: o.material, name: o.name }); const a = g.attributes.position; for (let i = 0; i < a.count; i++) pts.push(new THREE.Vector3(a.getX(i), a.getY(i), a.getZ(i))); } });
+  if (!pts.length) return null;
+  const box = new THREE.Box3().setFromPoints(pts), H = box.max.y - box.min.y, y0 = box.min.y, cx = (box.min.x + box.max.x) / 2;
+  if (box.max.z - box.min.z > (box.max.x - box.min.x) * 1.1) return null; // not facing the camera in a T/A pose
+  const Y = f => y0 + f * H;
+  const centroid = (list, fb) => { if (!list.length) return fb; const c = new THREE.Vector3(); list.forEach(p => c.add(p)); return c.divideScalar(list.length); };
+  const slab = (f, pred, fb) => centroid(pts.filter(p => Math.abs(p.y - Y(f)) < .015 * H && pred(p)), fb);
+  const mid = p => Math.abs(p.x - cx) < .08 * H;
+  const J = {};
+  for (const [k, f] of [['hips', .53], ['spine', .63], ['chest', .73], ['neck', .82], ['headB', .87], ['headM', .93]]) J[k] = slab(f, mid, new THREE.Vector3(cx, Y(f), 0));
+  J.top = new THREE.Vector3(J.headM.x, box.max.y, J.headM.z);
+  for (const [S, sg] of [['L', 1], ['R', -1]]) {
+    const side = p => (p.x - cx) * sg > .01 * H, leg = p => side(p) && Math.abs(p.x - cx) < .2 * H;
+    const knee = slab(.28, leg, new THREE.Vector3(cx + sg * .06 * H, Y(.28), 0));
+    const thigh = slab(.45, leg, knee);
+    J['hip' + S] = new THREE.Vector3(thigh.x, Y(.5), J.hips.z); J['knee' + S] = knee;
+    J['ankle' + S] = slab(.065, leg, new THREE.Vector3(knee.x, Y(.065), knee.z));
+    let toe = null; for (const p of pts) if (leg(p) && p.y < Y(.05) && (!toe || p.z > toe.z)) toe = p;
+    J['toe' + S] = toe ? new THREE.Vector3(J['ankle' + S].x, Y(.02), toe.z) : J['ankle' + S].clone().add(new THREE.Vector3(0, -.04 * H, .08 * H));
+    let tip = null; for (const p of pts) if (side(p) && (!tip || (p.x - cx) * sg > (tip.x - cx) * sg)) tip = p;
+    const sh = new THREE.Vector3(cx + sg * .105 * H, Y(.815), J.chest.z); J['sh' + S] = sh; J['tip' + S] = tip.clone();
+    const dir = tip.clone().sub(sh), L = dir.length(); dir.normalize();
+    const along = u => { const c = centroid(pts.filter(p => { const v = p.clone().sub(sh), t = v.dot(dir); return Math.abs(t - u * L) < .02 * H && v.sub(dir.clone().multiplyScalar(t)).length() < .07 * H; }), sh.clone().add(dir.clone().multiplyScalar(u * L))); return c; };
+    J['elbow' + S] = along(.40); J['wrist' + S] = along(.75);
+  }
+  // bones (Mixamo-style names so the normal bone finder picks them up)
+  const root = new THREE.Group(); root.name = src.name || 'AutoRigged';
+  const bones = [], byName = {};
+  const B = (name, parent, at) => { const b = new THREE.Bone(); b.name = name; const pw = parent.isBone ? parent.userData.at : new THREE.Vector3(); b.position.copy(at.clone().sub(pw)); b.userData.at = at.clone(); parent.add(b); bones.push(b); byName[name] = b; return b; };
+  const hips = B('Hips', root, J.hips), spine = B('Spine', hips, J.spine), chest = B('Spine2', spine, J.chest), neck = B('Neck', chest, J.neck), head = B('Head', neck, J.headB); B('HeadTop_End', head, J.top);
+  const segs = [['Hips', J.hips, J.spine, 0], ['Spine', J.spine, J.chest, 0], ['Spine2', J.chest, J.neck, 0], ['Neck', J.neck, J.headB, 0], ['Head', J.headB, J.top, 0]];
+  for (const [S, N, sg] of [['L', 'Left', 1], ['R', 'Right', -1]]) {
+    const a = B(N + 'Arm', chest, J['sh' + S]), fa = B(N + 'ForeArm', a, J['elbow' + S]), h = B(N + 'Hand', fa, J['wrist' + S]); B(N + 'HandEnd', h, J['tip' + S]);
+    const ul = B(N + 'UpLeg', hips, J['hip' + S]), lg = B(N + 'Leg', ul, J['knee' + S]), ft = B(N + 'Foot', lg, J['ankle' + S]); B(N + 'Toe_End', ft, J['toe' + S]);
+    segs.push([N + 'Arm', J['sh' + S], J['elbow' + S], sg], [N + 'ForeArm', J['elbow' + S], J['wrist' + S], sg], [N + 'Hand', J['wrist' + S], J['tip' + S], sg],
+      [N + 'UpLeg', J['hip' + S], J['knee' + S], sg], [N + 'Leg', J['knee' + S], J['ankle' + S], sg], [N + 'Foot', J['ankle' + S], J['toe' + S], sg]);
+  }
+  const skel = new THREE.Skeleton(bones), bi = Object.fromEntries(bones.map((b, i) => [b.name, i]));
+  const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq())); return p.distanceTo(a.clone().add(ab.multiplyScalar(t))); };
+  root.add(hips); root.updateMatrixWorld(true);
+  for (const { g, mat, name } of parts) {
+    const a = g.attributes.position, n = a.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      p.set(a.getX(i), a.getY(i), a.getZ(i));
+      const ds = segs.map(([bn, s0, s1, sg]) => [bn, sg && (p.x - cx) * sg < -.01 * H ? Infinity : segD(p, s0, s1)]).sort((x, y) => x[1] - y[1]).slice(0, 3);
+      let tot = 0; const w = ds.map(([, d]) => { const v = 1 / Math.pow(d * d + 1e-6, 2); tot += v; return v; });
+      ds.forEach(([bn], k) => { si[i * 4 + k] = bi[bn]; sw[i * 4 + k] = w[k] / tot; });
+    }
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    const m = new THREE.SkinnedMesh(g, mat); m.name = name; root.add(m); m.bind(skel);
+  }
+  root.userData.autoRigged = true;
+  return root;
+}
+
 export class Rig {
   constructor(model, gltf) {
+    let has = false; model.traverse(o => { if (o.isBone) has = true; });
+    if (!has) { const r = autoRig(model); if (r) { model = r; gltf = null; this.autoRigged = true; } }
     this.model = model; this.holder = new THREE.Group(); this.holder.add(model);
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     this.info = findBones(model, gltf);
@@ -242,6 +309,16 @@ export class Rig {
       if (j.tip) { const d = wpos(j.tip).sub(wpos(j.obj)); if (d.length() > 1e-7) { j.restDir = d.normalize(); j.tipLocal = j.obj.worldToLocal(wpos(j.tip)); } }
       if (!j.logical) for (let p = j.obj.parent; p; p = p.parent) if (solved.has(p)) { j.logical = p; break; }
     }
+    // palm direction: from the index and little/ring/middle finger bones, if the hand has them
+    for (const s of ['L', 'R']) {
+      const la = F['lowArm' + s], j = J.find(x => x.obj === la); if (!j || !j.restDir) continue;
+      const base = wpos(la), pickF = re => { let best = null, bd = -1; la.traverse(o => { if (o !== la && !o.isMesh && re.test(o.name.toLowerCase())) { const d = wpos(o).distanceTo(base); if (d > bd) { bd = d; best = o; } } }); return best; }; // fingertips
+      const idx = pickF(/index/), other = pickF(/pinky|little/) || pickF(/ring/) || pickF(/middle/);
+      if (!idx || !other) continue;
+      const across = wpos(idx).sub(wpos(other)); if (across.length() < 1e-7) continue;
+      j.palmN0 = new THREE.Vector3().crossVectors(j.restDir, across.normalize()).normalize().multiplyScalar(s === 'L' ? 1 : -1);
+      j.palmKey = 'p' + s;
+    }
     // detached feet follow the tip of their lower leg
     for (const j of J) if (j.detachedFrom) { const lj = J.find(x => x.obj === j.detachedFrom); j.legTip = lj && lj.tipLocal; }
     const PL = F.upLegL, PR = F.upLegR;
@@ -285,6 +362,13 @@ export class Rig {
       } else if (j.restDir) {
         const cur = j.restDir.clone().applyQuaternion(pd), tgt = p[j.to].clone().sub(p[j.from]);
         d = tgt.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(cur, tgt.normalize()).multiply(pd) : pd.clone();
+        if (j.palmN0 && p[j.palmKey]) { // roll the forearm so the palm faces the right way
+          const f = j.restDir.clone().applyQuaternion(d), n = j.palmN0.clone().applyQuaternion(d), t = p[j.palmKey].clone();
+          n.sub(f.clone().multiplyScalar(n.dot(f))); t.sub(f.clone().multiplyScalar(t.dot(f)));
+          if (n.lengthSq() > .04 && t.lengthSq() > .1) { n.normalize(); t.normalize();
+            const ang = Math.atan2(f.dot(new THREE.Vector3().crossVectors(n, t)), n.dot(t));
+            d = new THREE.Quaternion().setFromAxisAngle(f, ang).multiply(d); }
+        }
       } else d = pd.clone();
       delta.set(o, d);
       const wq = d.clone().multiply(j.restWQ);
