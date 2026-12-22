@@ -183,8 +183,8 @@ details.about{margin-top:26px}
 .segs i.past,.segs i.cur{background:var(--ink)}
 .segs i.done{background:var(--acc)}
 .wk-bar{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
-.wk-img{position:relative;border-radius:24px;margin:4px 14px 0;overflow:hidden;display:flex;justify-content:center}
-.wk-img svg{width:100%;max-width:560px;height:auto;display:block;margin-top:24px}
+.wk-img{position:relative;display:flex;justify-content:center;align-items:flex-end}
+.wk-img svg{width:100%;max-width:560px;height:min(40vh,360px);display:block}
 .in-r{animation:inr .26s ease}.in-l{animation:inl .26s ease}
 @keyframes inr{from{transform:translateX(28px);opacity:.2}}@keyframes inl{from{transform:translateX(-28px);opacity:.2}}
 .foot{display:flex;gap:10px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--line);background:var(--bg);min-height:var(--navh)}
@@ -246,20 +246,17 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 #rest .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);width:0}
 #rest.go .in{background:var(--acc);color:var(--onacc)}
 /* hold overlay */
-#ov{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 16px)}
+#ov{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column}
 #ov.on{display:flex}
-#ov .in{max-width:520px;width:100%;margin:auto;text-align:center}
-#ov .ex{font-weight:var(--w-title);font-size:1.45rem;line-height:1.25;letter-spacing:-.015em}
-#ov .fig{border-radius:24px;overflow:hidden;margin:14px 0;background:var(--t5)}
-#ov .fig svg{width:100%;height:auto;display:block}
-#ov .lbl{font-size:1.05rem;color:var(--mut);min-height:1.6em}
-#ov .big{font-size:6rem;font-weight:var(--w-num);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;margin:6px 0 10px}
+#ov .scroll{flex:1;overflow-y:auto}
+#ov .pg-body{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+#ov .lbl{font-size:1.05rem;color:var(--mut);min-height:1.6em;margin-top:4px}
+#ov .stack{margin-top:18px}#ov .link{align-self:center}
+#ov .big{font-size:4.5rem;font-weight:var(--w-num);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;margin:6px 0 10px}
 #ov .pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 #ov .pbar i{display:block;height:100%;background:var(--acc);width:0}
 #ov .nx{color:var(--mut);font-size:.9rem;margin-top:8px;min-height:1.4em}
 #ov .cue{font-size:.95rem;margin-top:8px;min-height:1.4em}
-#ov .btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px}
-#ov .btns button{min-height:54px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:var(--w-ui)}
 #ov.prep .big{color:var(--mut)}
 /* log */
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
@@ -326,20 +323,22 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
 
 <div id="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="grab"></div><h3 id="shT"></h3><p id="shP"></p><input id="shIn" class="field" maxlength="40" hidden><button class="pill" id="shOk" data-a="shok"></button><button class="pill ghost" data-a="shno">Cancel</button></div></div>
 
-<div id="ov" aria-live="polite"><div class="in">
-  <div class="ex" id="ovEx"></div>
-  <div class="fig"><svg viewBox="0 0 200 115" id="ovSvg"></svg></div>
+<div id="ov" aria-live="polite"><div class="pg-top"><button class="iconbtn" data-a="ovstop" aria-label="Stop and go back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+ <div class="scroll"><div class="pg-img" id="ovStage"><svg viewBox="0 0 200 115" id="ovSvg"></svg></div>
+ <div class="pg-body">
+  <h1 id="ovEx"></h1>
   <div class="lbl" id="ovLbl"></div>
   <div class="big" id="ovBig">0</div>
   <div class="pbar"><i id="ovBar"></i></div>
   <div class="cue" id="ovCue"></div>
   <div class="nx" id="ovNx"></div>
-  <div class="btns">
-    <button data-a="ovpause" id="ovPause">Pause</button>
-    <button data-a="ovskip">Skip ›</button>
-    <button data-a="ovstop">Stop</button>
+  <div class="stack">
+    <button class="pill block" data-a="ovpause" id="ovPause">Pause</button>
+    <button class="pill ghost block" data-a="ovstop">Stop</button>
+    <button class="link" data-a="ovskip">Skip this step ›</button>
   </div>
-</div></div>
+ </div></div>
+</div>
 <div id="onb" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="imp" accept="application/json,.json" hidden>
@@ -390,7 +389,7 @@ const EX=[
  mistake:'Rounding the lower back to get the weights lower. Your range ends where your spine wants to round.',
  back:'Neutral spine throughout: ribs down, light brace. Hinge from the hips, not the waist. Depth is not the goal – a hamstring stretch is.',
  wrist:'Neutral grip (palms facing your legs), wrist straight with knuckles pointing down – don\u2019t let the weight bend the wrist back. If a wrist complains, drop weight before changing anything else.',
- next:(it)=>'You hit 12 on every set last time – go up a weight today.'},
+ next:(it)=>'12 on every set two sessions running – ready for a small step up (1–2 kg).'},
 {id:'bridge',kind:'s',name:'Glute bridge',q:'glute bridge form',tgt:'3 sets × 10–15 · single-leg once 15 is easy',unit:'reps',range:[10,15],weighted:true,optW:true,w0:0,view:'side view · lying on back',v:'side',
  variants:['Both legs','Single-leg'],poses:[GB0,GB1],labels:['Start','Top'],
  cues:['Feet hip-width, heels about a hand-length from your glutes.','Exhale, ribs down, then drive through your heels.','Rise until knees, hips and shoulders form one line; pause 2 s and squeeze.','Lower slowly, one vertebra at a time.'],
@@ -425,7 +424,7 @@ const EX=[
  mistake:'Stance too short (front heel lifts, knee shoots forward) or the front knee caving inward.',
  back:'Stay tall with ribs stacked over hips – no arching. Dumbbells at your sides keep the spine lightly loaded.',
  wrist:'Neutral grip at your sides. If one wrist is sore, hold a dumbbell in the other hand only and rest the sore-side hand on a wall or chair for balance.',
- next:(it)=>'12 per side on every set – go up a weight.'},
+ next:(it)=>'12 per side on every set two sessions running – ready for a small step up (1–2 kg).'},
 {id:'hipflex',kind:'m',name:'Hip flexor stretch',q:'half kneeling hip flexor stretch',tgt:'2 × 45 s per side',view:'side view · facing right',v:'side',mob:{rounds:2,sec:45,perSide:true,cue:'Tuck tailbone, squeeze back glute, shift forward.'},
  poses:[HF0,HF1],labels:['Set up','Stretch'],
  cues:['Half-kneel with a cushion under the back knee.','Tuck your tailbone under and squeeze the glute of the back leg.','Shift the hips forward slightly until you feel the front of the back hip.','Optional: reach the arm on the kneeling side overhead.'],
@@ -551,7 +550,7 @@ function nextSeg(){
   const s=HO.segs[HO.i];HO.end=Date.now()+s.sec*1000;HO.last=null;
   if(s.kind==='work')beep(988,.25);
   $('ov').classList.toggle('prep',s.kind!=='work');
-  $('ovEx').textContent=s.ex.name;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
+  $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
   const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work');
   $('ovNx').textContent=n?('Next: '+(n.ex!==s.ex?n.ex.name+' – ':'')+n.label):'Last one';
   const F=FIGS.get('ov');
@@ -567,17 +566,18 @@ function tickHO(){
   if(sec!==HO.last&&sec>0&&sec<=3)beep(s.kind==='work'?660:520,.08);
   HO.last=sec;if(rem<=0)nextSeg();
 }
+const PREP=10; // seconds to get into position, switch side or start the next round
 function segsMob(ex,first){
   const m=ex.mob,out=[];
   for(let r=1;r<=m.rounds;r++){
     const rn=m.rounds>1?` · round ${r}/${m.rounds}`:'';
     if(m.perSide){
-      out.push({ex,kind:'prep',sec:r===1&&first?5:4,label:'Get ready – left side'+rn,cue:m.cue});
+      out.push({ex,kind:'prep',sec:PREP,label:'Get ready – left side'+rn,cue:m.cue});
       out.push({ex,kind:'work',sec:m.sec,label:'Left side'+rn,cue:m.cue});
-      out.push({ex,kind:'prep',sec:5,label:'Switch – right side'+rn,cue:m.cue});
+      out.push({ex,kind:'prep',sec:PREP,label:'Switch – right side'+rn,cue:m.cue});
       out.push({ex,kind:'work',sec:m.sec,label:'Right side'+rn,cue:m.cue});
     }else{
-      out.push({ex,kind:'prep',sec:r===1&&first?5:4,label:'Get ready'+rn,cue:m.cue});
+      out.push({ex,kind:'prep',sec:PREP,label:'Get ready'+rn,cue:m.cue});
       out.push({ex,kind:'work',sec:m.sec,label:'Move slowly'+rn,cue:m.cue});
     }
   }
@@ -585,6 +585,7 @@ function segsMob(ex,first){
 }
 
 /* ---------- strength draft ---------- */
+function lastN(id,n){const out=[];for(let i=LOG.length-1;i>=0&&out.length<n;i--){const e=LOG[i];if(e.type!=='strength')continue;const it=e.items.find(x=>x.id===id);if(it&&it.sets.length)out.push({date:e.date,it})}return out}
 function lastFor(id,before){
   for(let i=LOG.length-1;i>=0;i--){const e=LOG[i];if(e.type!=='strength')continue;const it=e.items.find(x=>x.id===id);if(it&&it.sets.length)return{date:e.date,it}}
   return null;
@@ -806,9 +807,9 @@ function updMobCount(){
 function openEx(id){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
   $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>
-  <div class="scroll"><div class="pg-img t${ex.t}">${k.svg}<div class="view">${esc(ex.view)}</div></div>
+  <div class="scroll"><div class="pg-img t${ex.t}">${k.svg}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
-  ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${k.chips}${infoBlock(ex)}
+  ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${infoBlock(ex)}
   ${ex.kind==='s'?`<div class="trk" id="trk-${id}"></div><div id="pgsave"></div>`
    :`<div class="stack"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}">Mark as done</button></div>`}
   </div></div>`;
@@ -828,9 +829,9 @@ function renderWk(dir){
   const n=STR.length,i=WK.i,lo=WK.setup?-1:0;let body;
   if(i===-1){body=`<div class="pg-body"><div class="eyebrow">Before you start</div><h1>Workout setup</h1>${settingsCard()}${rulesCard()}</div>`}
   else if(i<n){const ex=STR[i],k=figKit(ex);
-    body=`<div class="wk-img t${ex.t}">${k.svg}<div class="view">${esc(ex.view)}</div></div>
+    body=`<div class="wk-img t${ex.t}">${k.svg}</div>
     <div class="pg-body"><div class="eyebrow">Exercise ${i+1} of ${n}</div><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
-    <div id="hint-${ex.id}"></div>${k.chips}${infoBlock(ex)}<div class="trk" id="trk-${ex.id}"></div></div>`;
+    <div id="hint-${ex.id}"></div>${infoBlock(ex)}<div class="trk" id="trk-${ex.id}"></div></div>`;
   }else body=`<div class="pg-body"><div class="eyebrow">Last step</div><h1>Finish workout</h1><div id="finish"></div></div>`;
   $('wk').innerHTML=`<div class="wk-top"><div class="segs" id="wkSegs">${segsHTML()}</div>
    <div class="wk-bar"><button class="iconbtn" data-a="back" aria-label="Close workout">✕</button><span class="mut">${i===-1?'Setup':i<n?`${i+1} of ${n}`:'Summary'}</span><span style="width:48px"></span></div></div>
@@ -848,9 +849,10 @@ document.addEventListener('touchend',e=>{if(!TX)return;const dx=e.changedTouches
 
 /* ---------- tracker ---------- */
 function hintHTML(id){
-  const ex=byId(id),L=lastFor(id);if(!L||!ex.next)return '';
-  const it=L.it,ready=it.sets.length>=3&&it.sets.every(s=>s.r>=ex.range[1]);
-  return ready?`<div class="hint">⬆ ${esc(ex.next(it))}</div>`:'';
+  const ex=byId(id);if(!ex.next)return '';
+  const L=lastN(id,2),top=it=>it.sets.length>=3&&it.sets.every(s=>s.r>=ex.range[1]);
+  if(L.length<2||!L.every(x=>top(x.it))||L[0].it.v!==L[1].it.v)return '';
+  return `<div class="hint">⬆ ${esc(ex.next(L[0].it))}</div>`;
 }
 function renderHint(id){const el=$('hint-'+id);if(el)el.innerHTML=hintHTML(id)}
 function setsText(it,ex){return it.sets.map(s=>(ex.weighted&&s.w?s.w+'kg×':'')+s.r+(ex.unit==='sec'?'s':'')).join(', ')}
@@ -1144,7 +1146,7 @@ document.addEventListener('click',ev=>{
       else tickSet(ex,d,{w:ex.weighted?+d.w||0:0,r:+d.r||0})}
     renderTracker(id);break}
   case 'hold':{const sec=+d.r||30;
-    runSegs([{ex,kind:'prep',sec:5,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:6,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
+    runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
   case 'restset':SET.rest=b.dataset.s==='auto'?'auto':+b.dataset.s;store.set(K.set,SET);document.querySelectorAll('[data-a="restset"]').forEach(x=>x.classList.toggle('on',x.dataset.s===String(SET.rest)));break;
   case 'sound':SET.sound=!SET.sound;store.set(K.set,SET);b.classList.toggle('on',SET.sound);b.textContent='Sound '+(SET.sound?'on':'off');unlockAudio();beep(880,.1);break;

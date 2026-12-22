@@ -85,7 +85,7 @@ import { Stage, Rig, EXERCISES, buildMannequin, loadGLB } from './lab.js';
 const $ = id => document.getElementById(id);
 const KEY = 'lab3d.v1', st = JSON.parse(localStorage.getItem(KEY) || '{}');
 const save = () => localStorage.setItem(KEY, JSON.stringify(st));
-st.ex = EXERCISES[st.ex] ? st.ex : 'bridge'; st.char = 'mannequin'; // always open with the mannequin
+st.ex = EXERCISES[st.ex] ? st.ex : 'bridge'; if (!st.d2) { st.char = 'fitness'; st.d2 = 1; } st.char = st.char || 'fitness'; // Coach by default, then the last one picked
 
 /* --- IndexedDB for imported models --- */
 const idb = new Promise((res, rej) => { const r = indexedDB.open('lab3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('models', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
