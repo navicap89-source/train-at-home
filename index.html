@@ -229,9 +229,18 @@ ol.cues{margin:0 0 10px;padding-left:22px}ol.cues li{margin:5px 0}
 .step{display:flex;align-items:center;gap:6px}
 .step button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:1.5rem;line-height:1}
 .step input{width:72px;height:52px;text-align:center;border:0;border-radius:14px;background:var(--surface);font-size:1.35rem;font-weight:var(--w-strong)}
-.step .num{position:relative;width:88px;flex:none}.step .num input{width:100%}
-.step .num.u input{padding-right:22px}
-.step .num span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:.85rem;pointer-events:none}
+.step .num{width:88px;flex:none}.step .num input{width:100%}
+.step .num.u{display:flex;align-items:center;justify-content:center;gap:3px;height:52px;border-radius:14px;background:var(--surface)}
+.step .num.u input{width:auto;min-width:1ch;padding:0;background:transparent;border-radius:0}
+.step .num span{color:var(--mut);font-size:.85rem}
+[hidden]{display:none!important}
+.trk .sstart{margin-top:24px}
+.hrow.today b{color:var(--acc)}.hrow .link{font-size:.8rem;padding:0;min-height:0}
+#ov.m-set .pbar{visibility:hidden}#ov.m-set .big{font-size:3.4rem}
+.rules{padding-top:4px;padding-bottom:4px}.rules details{margin:0}
+.ptags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptags span{background:var(--bg);border-radius:999px;padding:5px 11px;font-size:.85rem}
+.prow{padding:10px 0;border-bottom:1px solid var(--line)}.prow:last-child{border-bottom:0;padding-bottom:2px}.prow:first-child{padding-top:2px}
+.prow .k{font-size:.8rem;color:var(--mut)}.prow .v{font-weight:var(--w-ui);margin-top:2px}
 .sets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .set{min-height:70px;border-radius:18px;border:2px dashed var(--line);background:transparent;font-weight:var(--w-ui);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
 .set small{font-weight:var(--w-body);font-size:.8rem;color:var(--mut)}
@@ -353,9 +362,10 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
   <div class="cue" id="ovCue"></div>
   <div class="nx" id="ovNx"></div>
   <div class="stack">
+    <button class="pill block" data-a="ovdone" id="ovDone" hidden>Done</button>
     <button class="pill block" data-a="ovpause" id="ovPause">Pause</button>
-    <button class="pill ghost block" data-a="ovstop">Stop</button>
-    <button class="link" data-a="ovskip">Skip this step</button>
+    <button class="pill ghost block" data-a="ovstop" id="ovStopB">Stop</button>
+    <button class="link" data-a="ovskip" id="ovSkip">Skip this step</button>
   </div>
  </div></div>
 </div>
@@ -591,14 +601,18 @@ function tickRest(){
 function hideRest(){clearInterval(R.timer);R.timer=null;$('rest').classList.remove('on','go');if(!HO.timer)wake(false)}
 
 /* ---------- guided hold / countdown overlay ---------- */
-const HO={segs:[],i:-1,end:0,paused:false,remain:0,done:null,timer:null,last:null,result:false};
+const HO={segs:[],i:-1,end:0,paused:false,remain:0,done:null,refresh:null,timer:null,last:null,result:false};
 function nextSeg(){
   HO.i++;if(HO.i>=HO.segs.length){endHO(true);return}
-  const s=HO.segs[HO.i];HO.end=Date.now()+s.sec*1000;HO.last=null;
+  const s=HO.segs[HO.i],man=s.kind==='set',rest=s.kind==='rest';HO.end=man?Infinity:Date.now()+s.sec*1000;HO.last=null;
   if(s.kind==='work')beep(988,.25);
-  $('ov').classList.toggle('prep',s.kind!=='work');
+  $('ov').classList.toggle('prep',s.kind==='prep'||rest);$('ov').classList.toggle('m-set',man);
+  $('ovDone').hidden=!(man||rest);$('ovPause').hidden=man||rest;$('ovStopB').hidden=man||rest||s.ex.kind==='s';$('ovSkip').hidden=rest;
+  $('ovSkip').textContent=man?'Skip this set':'Skip this step';
+  if(man){const d=DRAFT.ex[s.ex.id];$('ovBig').textContent=(s.ex.weighted&&+d.w?d.w+' kg × ':'× ')+d.r;$('ovDone').textContent='Done';$('ovBar').style.width='0'}
+  if(rest){const n=HO.segs[HO.i+1];$('ovDone').textContent=n?'Start '+n.label.split(' · ')[0].replace('Set','set'):'Continue'}
   $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovStage').dataset.ex=s.ex.id;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
-  const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work');
+  const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work'||x.kind==='set');
   $('ovNx').textContent=n?('Next: '+(n.ex!==s.ex?n.ex.name+' – ':'')+n.label):'Last one';
   const F=FIGS.get('ov');
   if(!F||F.ex!==s.ex)regFig('ov',$('ovSvg'),s.ex,null);
@@ -607,13 +621,29 @@ function nextSeg(){
 }
 function tickHO(){
   if(HO.paused||HO.i<0||HO.i>=HO.segs.length)return;
+  if(HO.segs[HO.i].kind==='set')return;
   const s=HO.segs[HO.i],rem=Math.max(0,HO.end-Date.now()),sec=Math.ceil(rem/1000);
   $('ovBig').textContent=s.sec>=60?mmss(sec):sec;
   $('ovBar').style.width=(100*(1-rem/(s.sec*1000)))+'%';
   if(sec!==HO.last&&sec>0&&sec<=3)beep(s.kind==='work'?660:520,.08);
-  HO.last=sec;if(rem<=0)nextSeg();
+  HO.last=sec;if(rem<=0){if(s.rec!=null)recSet(s);nextSeg()}
 }
 const PREP=10; // seconds to get into position, switch side or start the next round
+/* strength: the sets still to do today, one screen per set, rest timer in between */
+function segsStr(ex){
+  const d=DRAFT.ex[ex.id],n=d.sets.length,todo=d.sets.map((x,i)=>x?-1:i).filter(i=>i>=0),out=[],c=ex.cues&&ex.cues[0]||'';
+  todo.forEach((i,k)=>{const L=`Set ${i+1} of ${n}`;
+    if(k)out.push({ex,kind:'rest',sec:restFor(ex),label:'Rest'});
+    if(ex.timed){const sec=+d.r||30;
+      out.push({ex,kind:'prep',sec:PREP,label:L+' · get ready, left side',cue:c},{ex,kind:'work',sec,label:L+' · left side',cue:c},
+        {ex,kind:'prep',sec:PREP,label:L+' · switch to the right side',cue:c},{ex,kind:'work',sec,label:L+' · right side',cue:c,rec:i})}
+    else out.push({ex,kind:'set',label:L+(ex.perSide?' · each side':''),cue:c,rec:i});
+  });
+  return out;
+}
+function recSet(s){const ex=s.ex,d=DRAFT.ex[ex.id];
+  if(DRAFT.date!==today()&&!setsDone())DRAFT.date=today();
+  d.sets[s.rec]={w:ex.weighted?+d.w||0:0,r:+d.r||0};saveDraft();if(navigator.vibrate)navigator.vibrate(30)}
 function segsMob(ex,first){
   const m=ex.mob,out=[];
   for(let r=1;r<=m.rounds;r++){
@@ -690,9 +720,9 @@ addEventListener('popstate',()=>{const d=(history.state&&history.state.d)||0;
 function afterClose(){pruneFigs();s3mount();if(!LAYERS.includes('wk')&&!LAYERS.includes('page'))show(TAB,true)}
 
 /* timer overlay joins the layer stack so the phone's back button stops it */
-function runSegs(segs,onDone){
+function runSegs(segs,onDone,refresh){
   unlockAudio();hideRest();
-  Object.assign(HO,{segs,i:-1,paused:false,done:onDone,result:false});
+  Object.assign(HO,{segs,i:-1,paused:false,done:onDone,refresh:refresh||null,result:false});
   $('ovPause').textContent='Pause';openLayer('ov');
   nextSeg();clearInterval(HO.timer);HO.timer=setInterval(tickHO,200);wake(true);
 }
@@ -700,7 +730,7 @@ function endHO(completed){HO.result=completed;clearInterval(HO.timer);HO.timer=n
 function finishHO(){
   clearInterval(HO.timer);HO.timer=null;$('ov').classList.remove('on');
   FIGS.delete('ov');if(!R.timer)wake(false);s3mount();
-  const cb=HO.done,ok=HO.result;HO.done=null;HO.result=false;
+  const cb=HO.done,ok=HO.result,rf=HO.refresh;HO.done=null;HO.refresh=null;HO.result=false;$('ov').classList.remove('m-set');if(rf)rf();
   if(ok){alarm();if(cb)setTimeout(cb,50)}
 }
 
@@ -916,13 +946,13 @@ function renderTracker(id){
   const ex=byId(id),d=DRAFT.ex[id],el=$('trk-'+id),L=lastFor(id);if(!el)return;
   const ps=ex.perSide?' per side':'';
   el.innerHTML=`${ex.variants?`<div class="seg">${ex.variants.map((nm,i)=>`<button class="${d.v===i?'on':''}" data-a="var" data-ex="${id}" data-i="${i}">${esc(nm)}</button>`).join('')}</div>`:''}
-  ${ex.weighted?`<div class="row"><label>Weight${ex.optW?' <span class="mut">(optional)</span>':''}</label><div class="step"><button data-a="w-" data-ex="${id}" aria-label="Less weight">−</button><div class="num u"><input inputmode="decimal" data-f="w" data-ex="${id}" value="${d.w}" aria-label="Weight in kg"><span>kg</span></div><button data-a="w+" data-ex="${id}" aria-label="More weight">+</button></div></div>`:''}
-  <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><div class="num${ex.unit==='sec'?' u':''}"><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}" aria-label="${ex.unit==='sec'?'Seconds':'Reps'}">${ex.unit==='sec'?'<span>s</span>':''}</div><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
-  <div class="sets">${d.sets.map((s,i)=>`<button class="set ${s?'done':''}" data-a="set" data-ex="${id}" data-i="${i}">${s?'✓ Set '+(i+1):'Set '+(i+1)}<small>${s?((ex.weighted&&s.w?s.w+' kg × ':'× ')+s.r+(ex.unit==='sec'?' s':'')):'tap when done'}</small></button>`).join('')}</div>
-  ${ex.timed?`<button class="pill block" style="margin-top:12px" data-a="hold" data-ex="${id}">⏱ Hold timer · ${d.r} s left, then right</button>`:''}
+  ${ex.weighted?`<div class="row"><label>Weight${ex.optW?' <span class="mut">(optional)</span>':''}</label><div class="step"><button data-a="w-" data-ex="${id}" aria-label="Less weight">−</button><div class="num u"><input inputmode="decimal" data-f="w" data-ex="${id}" value="${d.w}" style="width:${String(d.w).length+.3}ch" aria-label="Weight in kg"><span>kg</span></div><button data-a="w+" data-ex="${id}" aria-label="More weight">+</button></div></div>`:''}
+  <div class="row"><label>${ex.unit==='sec'?'Seconds':'Reps'}<span class="mut" style="font-weight:var(--w-body)">${ps}</span></label><div class="step"><button data-a="r-" data-ex="${id}" aria-label="Fewer">−</button><div class="num${ex.unit==='sec'?' u':''}"><input inputmode="numeric" data-f="r" data-ex="${id}" value="${d.r}"${ex.unit==='sec'?` style="width:${String(d.r).length+.3}ch"`:''} aria-label="${ex.unit==='sec'?'Seconds':'Reps'}">${ex.unit==='sec'?'<span>s</span>':''}</div><button data-a="r+" data-ex="${id}" aria-label="More">+</button></div></div>
+  ${(()=>{const k=d.sets.filter(Boolean).length;return k<d.sets.length?`<button class="pill block sstart" data-a="sstart" data-ex="${id}">${k?`Continue · set ${k+1} of ${d.sets.length}`:'Start'}</button>`:''})()}
 `;
   const hs=$('hist-'+id);if(hs){const H=lastN(id,3);
-    hs.innerHTML=`<div class="histsec"><h4>History</h4>${H.length?H.map(h=>`<div class="hrow"><span>${fmtDate(h.date)}${ex.variants&&h.it.v!=null?`<small>${esc(ex.variants[h.it.v])}</small>`:''}</span><b>${esc(setsText(h.it,ex))}</b></div>`).join(''):'<p class="mut">Your last three sessions will show here once you save a workout.</p>'}</div>`}
+    const td=d.sets.filter(Boolean),tdr=td.length?`<div class="hrow today"><span>Today<small><button class="link" data-a="clrsets" data-ex="${id}">Clear</button></small></span><b>${esc(setsText({sets:td},ex))}</b></div>`:'';
+    hs.innerHTML=`<div class="histsec"><h4>History</h4>${tdr}${H.length?H.map(h=>`<div class="hrow"><span>${fmtDate(h.date)}${ex.variants&&h.it.v!=null?`<small>${esc(ex.variants[h.it.v])}</small>`:''}</span><b>${esc(setsText(h.it,ex))}</b></div>`).join(''):(td.length?'':'<p class="mut">Your last three sessions will show here once you save a workout.</p>')}</div>`}
   const pd=$('pgdone-'+id);if(pd)pd.hidden=!(exDone(id)&&DRAFT.date===today());
   const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML();
   const pgs=$('pgsave');if(pgs)pgs.innerHTML=setsDone()?`<button class="pill ghost block" style="margin-top:14px" data-a="wkfinish">Review &amp; save today’s sets</button>`:'';
@@ -1017,8 +1047,9 @@ function listCard(kind){
   <div class="addrow"><input id="add-${kind}" maxlength="40" placeholder="${H?'Add a habit':'Add a body area'}" enterkeyhint="done"><button class="pill sm" data-a="iadd" data-kind="${kind}">Add</button></div>
   ${sugg.length?`<div class="pchips">${sugg.slice(0,8).map(n=>`<button class="chip" data-a="iadd" data-kind="${kind}" data-name="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}</div>`;
 }
+let PROF_EDIT=false;
 function profileCard(){
-  return `<div class="card" style="margin-top:22px"><h3>Your name</h3><div class="sub">Used in the greeting on Today.</div>
+  return `<div class="card"><h3>Your name</h3><div class="sub">Used in the greeting on Today.</div>
   <div class="addrow" style="margin:0"><input id="profName" maxlength="30" value="${esc(PROF.name)}" placeholder="Your first name" enterkeyhint="done"><button class="pill sm" data-a="savename">Save</button></div></div>`;
 }
 function itemAdd(kind,name){
@@ -1032,7 +1063,11 @@ function itemRemove(kind,id){
   else{let ch=false;LOG.forEach(e=>{if(e.feel&&e.feel[id]!==undefined){delete e.feel[id];ch=true}if((id==='back'||id==='wrist')&&e[id]!==undefined){delete e[id];ch=true}});if(ch)store.set(K.log,LOG)}
 }
 function renderSettings(){
-  $('v-settings').innerHTML=`<h1>Settings</h1>${profileCard()}${listCard('habits')}${listCard('areas')}${syncCard()}${charCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
+  const tags=L=>L.length?`<div class="ptags">${L.map(x=>`<span>${esc(x.name)}</span>`).join('')}</div>`:'<div class="v mut">None yet</div>';
+  $('v-settings').innerHTML=`<h1>Settings</h1><div class="rowh" style="margin-top:22px"><h3>Your profile</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
+  ${PROF_EDIT?`${profileCard()}${listCard('habits')}${listCard('areas')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
+   <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div><div class="prow"><div class="k">Body areas to keep an eye on</div>${tags(PROF.areas)}</div></div>`}
+  ${syncCard()}${charCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
@@ -1205,6 +1240,8 @@ document.addEventListener('click',ev=>{
       const j=d.sets.findIndex(x=>!x);if(j!==i){d.sets[i]={w:ex.weighted?+d.w||0:0,r:+d.r||0};saveDraft();startRest('Rest',restFor(ex))}
       else tickSet(ex,d,{w:ex.weighted?+d.w||0:0,r:+d.r||0})}
     renderTracker(id);break}
+  case 'sstart':runSegs(segsStr(ex),()=>toast(exDone(id)?(LAYERS.includes('wk')?'Exercise done · tap Next':'Exercise done ✓'):'Sets saved'),()=>{renderTracker(id);s3mount()});break;
+  case 'clrsets':ask('Clear today’s sets?',`This removes the sets you’ve done today for ${ex.name}.`,'Clear',ok=>{if(!ok)return;d.sets=d.sets.map(()=>null);saveDraft();renderTracker(id)},true);break;
   case 'hold':{const sec=+d.r||30;
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
@@ -1225,6 +1262,7 @@ document.addEventListener('click',ev=>{
   case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();syncMobLog();updMobCount();break;
   case 'ovpause':HO.paused=!HO.paused;if(S3.stage)S3.stage.playing=!HO.paused;if(HO.paused){HO.remain=HO.end-Date.now();b.textContent='Resume'}else{HO.end=Date.now()+HO.remain;b.textContent='Pause'}break;
   case 'ovskip':nextSeg();break;
+  case 'ovdone':{const s=HO.segs[HO.i];if(s&&s.kind==='set')recSet(s);nextSeg();break}
   case 'ovstop':endHO(false);break;
   case 'prog':PROG.id=id;renderLog();break;
   case 'metric':PROG.metric=b.dataset.m;renderLog();break;
@@ -1238,6 +1276,7 @@ document.addEventListener('click',ev=>{
   case 'idel':{const k=b.dataset.kind,x=PROF[k].find(y=>y.id===b.dataset.id);if(!x)break;
     const H=k==='habits',n=H?Object.values(HAB).filter(d=>d[x.id]).length:LOG.filter(e=>feelOf(e)[x.id]).length;
     ask(`Remove “${x.name}”?`,(H?`You’ll lose everything logged for this habit`:`You’ll lose its ratings from past workouts`)+(n?` (${n} day${n===1?'':'s'})`:'')+'. This can’t be undone.','Remove',()=>{itemRemove(k,x.id);renderSettings();toast('Removed')},true);break}
+  case 'profedit':{const n=$('profName');if(PROF_EDIT&&n){PROF.name=(n.value||'').trim().slice(0,30);saveProf()}PROF_EDIT=!PROF_EDIT;renderSettings();break}
   case 'savename':{PROF.name=($('profName').value||'').trim().slice(0,30);saveProf();toast('Saved');break}
   case 'onb':onbStep(+b.dataset.s);break;
   case 'onbtog':{const k=b.dataset.kind,n=b.dataset.name,i=PROF[k].findIndex(x=>x.name===n);if(i>=0)PROF[k].splice(i,1);else PROF[k].push({id:newId(k==='habits'?'h':'a'),name:n});renderOnb();break}
@@ -1261,6 +1300,7 @@ document.addEventListener('keydown',ev=>{if(ev.key!=='Enter')return;const t=ev.t
   else if(t.id==='onbName'){onbStep(2)}});
 document.addEventListener('input',ev=>{
   const t=ev.target,f=t.dataset&&t.dataset.f;if(!f)return;
+  if(t.parentNode.classList.contains('u'))t.style.width=(t.value.length||1)+.3+'ch';
   if(f==='note'){DRAFT.note=t.value;saveDraft();return}
   const d=DRAFT.ex[t.dataset.ex],n=parseFloat(String(t.value).replace(',','.'));if(!isNaN(n)){d[f]=n;saveDraft()}
 });
