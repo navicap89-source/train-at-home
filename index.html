@@ -131,6 +131,22 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .hero.done .hero-txt{padding:22px}
 .hero-txt h2+.pill{margin-top:14px}
 .hq i.tday,.legend i.tday{box-shadow:inset 0 0 0 2px var(--ink)}
+#onb{position:fixed;inset:0;z-index:45;background:var(--bg);display:none;flex-direction:column;overflow-y:auto}
+#onb.on{display:flex}
+#onb .obody{flex:1;max-width:560px;width:100%;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 20px 20px}
+#onb .ofoot{position:sticky;bottom:0;background:var(--bg);max-width:560px;width:100%;margin:0 auto;display:flex;gap:10px;padding:12px 20px calc(env(safe-area-inset-bottom) + 16px)}
+#onb .ofoot .pill{flex:1}#onb .ofoot .pill.ghost{flex:0 0 auto}
+#onb .ofoot.col{flex-direction:column}#onb .ofoot.col .pill.ghost{flex:1}
+#onb .ohero{border-radius:28px;overflow:hidden;background:var(--t1,#e6efe3);margin:8px 0 22px}
+#onb .ohero svg{display:block;width:100%;height:auto;max-height:220px}
+.odots{display:flex;gap:6px;margin-bottom:18px}.odots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.odots i.on{background:var(--ink)}
+.field{width:100%;min-height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--bg);font-size:1rem}
+.field.big{font-size:1.2rem;min-height:56px;margin-top:6px}
+.addrow{display:flex;gap:8px;margin:12px 0 4px}.addrow input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:1rem}
+.erow{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.erow .ename{flex:1;text-align:left;min-height:52px;border:0;background:none;font-weight:var(--w-ui);font-size:1rem;padding:0 2px}
+.addhab{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;text-align:left;margin-top:22px;min-height:64px;font-size:1rem}
+#sheet .field{margin:4px 0 14px}
 #sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4)}
 #sheet.on{display:flex}
 #sheet .sh{background:var(--bg);border-radius:28px 28px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);max-width:560px;width:100%;margin:0 auto;animation:shup .2s ease-out}
@@ -304,7 +320,7 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
   <div class="bar" id="restBar"></div>
 </div></div>
 
-<div id="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="grab"></div><h3 id="shT"></h3><p id="shP"></p><button class="pill" id="shOk" data-a="shok"></button><button class="pill ghost" data-a="shno">Cancel</button></div></div>
+<div id="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="grab"></div><h3 id="shT"></h3><p id="shP"></p><input id="shIn" class="field" maxlength="40" hidden><button class="pill" id="shOk" data-a="shok"></button><button class="pill ghost" data-a="shno">Cancel</button></div></div>
 
 <div id="ov" aria-live="polite"><div class="in">
   <div class="ex" id="ovEx"></div>
@@ -320,6 +336,7 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
     <button data-a="ovstop">Stop</button>
   </div>
 </div></div>
+<div id="onb" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="imp" accept="application/json,.json" hidden>
 
@@ -368,7 +385,7 @@ const EX=[
  cues:['Soft knees, then push your hips straight back – like closing a car door with your butt.','Dumbbells stay close, sliding down the front of your thighs.','Stop when you feel a strong hamstring stretch (usually around the knees).','Drive hips forward to stand tall; squeeze glutes at the top – don\u2019t lean back.'],
  mistake:'Rounding the lower back to get the weights lower. Your range ends where your spine wants to round.',
  back:'Neutral spine throughout: ribs down, light brace. Hinge from the hips, not the waist. Depth is not the goal – a hamstring stretch is.',
- wrist:'Neutral grip (palms facing your legs), wrist straight with knuckles pointing down – don\u2019t let the weight bend the wrist back. If the right wrist complains, drop weight before changing anything else.',
+ wrist:'Neutral grip (palms facing your legs), wrist straight with knuckles pointing down – don\u2019t let the weight bend the wrist back. If a wrist complains, drop weight before changing anything else.',
  next:(it)=>'You hit 12 on every set last time – go up a weight today.'},
 {id:'bridge',kind:'s',name:'Glute bridge',q:'glute bridge form',tgt:'3 sets × 10–15 · single-leg once 15 is easy',unit:'reps',range:[10,15],weighted:true,optW:true,w0:0,view:'side view · lying on back',v:'side',
  variants:['Both legs','Single-leg'],poses:[GB0,GB1],labels:['Start','Top'],
@@ -396,14 +413,14 @@ const EX=[
  cues:['Hands under shoulders, knees under hips, spine neutral.','Brace, then slide one arm forward and the opposite leg back – reach long, not high.','Hold 2–3 s, return slowly, alternate sides.','Imagine a glass of water balanced on your lower back.'],
  mistake:'Lifting the leg too high, so the lower back arches and the hips rotate.',
  back:'The spine stays still – all movement comes from the shoulder and hip. A key exercise for a sensitive lower back.',
- wrist:'The support hand takes load. Use a fist (knuckles down, wrist straight) or grip a dumbbell as a handle under your right hand. Still sore? Do it on your forearms.',
+ wrist:'The support hand takes load. Use a fist (knuckles down, wrist straight) or grip a dumbbell as a handle under the sore-side hand. Still sore? Do it on your forearms.',
  next:(it)=>'8 smooth reps per side – add a 5 s hold at full reach.'},
 {id:'split',kind:'s',name:'Split squat',q:'dumbbell split squat form',tgt:'3 sets × 8–12 per side',unit:'reps',range:[8,12],perSide:true,weighted:true,db:true,w0:5,view:'side view · facing right',v:'side',
  poses:[SS0,SS1],labels:['Top','Bottom'],
  cues:['Long stance: front foot flat, back heel up.','Drop the back knee straight down toward the floor.','Front knee tracks over the toes; torso tall with a slight forward lean.','Push through the whole front foot to stand up.'],
  mistake:'Stance too short (front heel lifts, knee shoots forward) or the front knee caving inward.',
  back:'Stay tall with ribs stacked over hips – no arching. Dumbbells at your sides keep the spine lightly loaded.',
- wrist:'Neutral grip at your sides. If the right wrist is sore, hold one dumbbell in the left hand only and rest your right hand on a wall or chair for balance.',
+ wrist:'Neutral grip at your sides. If one wrist is sore, hold a dumbbell in the other hand only and rest the sore-side hand on a wall or chair for balance.',
  next:(it)=>'12 per side on every set – go up a weight.'},
 {id:'hipflex',kind:'m',name:'Hip flexor stretch',q:'half kneeling hip flexor stretch',tgt:'2 × 45 s per side',view:'side view · facing right',v:'side',mob:{rounds:2,sec:45,perSide:true,cue:'Tuck tailbone, squeeze back glute, shift forward.'},
  poses:[HF0,HF1],labels:['Set up','Stretch'],
@@ -421,7 +438,7 @@ const EX=[
  cues:['Hands under shoulders, knees under hips.','Exhale: round your back up, tuck the tail, chin toward chest.','Inhale: let the belly drop gently, lift the chest and tailbone.','Move segment by segment, in a comfortable range.'],
  mistake:'Forcing the range and cranking the lower back into a deep arch in the \u201ccow\u201d.',
  back:'This is gentle movement, not a hard stretch. During a flare-up, keep it small and mostly in the middle range.',
- wrist:'Loaded hands: use fists (wrist straight) or dumbbell handles under the right hand, or do it on your forearms.'},
+ wrist:'Loaded hands: use fists (wrist straight) or dumbbell handles under the sore-side hand, or do it on your forearms.'},
 {id:'twist',kind:'m',name:'Lying spinal twist',q:'supine lying spinal twist',tgt:'2 × 40 s per side',view:'seen from above · lying on back',v:'top',top:true,mob:{rounds:2,sec:40,perSide:true,cue:'Shoulders heavy on the floor, breathe slowly.'},
  poses:[LT0,LT1],labels:['Start','Twist'],
  cues:['Lie on your back, arms out in a T.','Bring one knee up and guide it across your body with the opposite hand.','Keep both shoulders heavy on the floor; turn your head the other way if comfortable.','Breathe slowly and let gravity do the work.'],
@@ -569,7 +586,7 @@ function lastFor(id,before){
   return null;
 }
 function freshDraft(){
-  const d={date:today(),ex:{},back:null,wrist:null,note:''};
+  const d={date:today(),ex:{},feel:{},note:''};
   STR.forEach(ex=>{const L=lastFor(ex.id);const ls=L&&L.it.sets[L.it.sets.length-1];
     d.ex[ex.id]={w:ls?ls.w:(ex.w0||0),r:L?L.it.sets[0].r:ex.range[0],v:L&&L.it.v!=null?L.it.v:(ex.vdef||0),sets:[null,null,null]}});
   return d;
@@ -577,6 +594,7 @@ function freshDraft(){
 let DRAFT=store.get(K.draft,null);
 if(!DRAFT||(DRAFT.date!==today()&&!Object.values(DRAFT.ex).some(x=>x.sets.some(Boolean))))DRAFT=freshDraft();
 STR.forEach(ex=>{if(!DRAFT.ex[ex.id])DRAFT.ex[ex.id]=freshDraft().ex[ex.id]});
+if(!DRAFT.feel)DRAFT.feel={};
 const saveDraft=()=>store.set(K.draft,DRAFT);
 let MOB=store.get(K.mob,null);
 if(!MOB||MOB.date!==today())MOB={date:today(),done:{}};
@@ -607,9 +625,10 @@ const sortLog=()=>LOG.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.id-y.id);
 
 /* ---------- layers (exercise page, workout mode, timer) with Android back-button support ---------- */
 const LAYERS=[];
-const CLOSERS={page:()=>{$('page').innerHTML='';afterClose()},wk:()=>{$('wk').innerHTML='';afterClose()},ov:()=>finishHO(),sheet:()=>{const f=SH.yes?SH.fn:null;SH.fn=null;SH.yes=false;f&&f()}};
+const CLOSERS={page:()=>{$('page').innerHTML='';afterClose()},wk:()=>{$('wk').innerHTML='';afterClose()},ov:()=>finishHO(),sheet:()=>{const f=SH.yes?SH.fn:null,v=$('shIn').value;SH.fn=null;SH.yes=false;$('shIn').hidden=true;f&&f(v)}};
 const SH={fn:null,yes:false};
-function ask(title,text,ok,fn,danger){SH.fn=fn;SH.yes=false;$('shT').textContent=title;$('shP').textContent=text;const b=$('shOk');b.textContent=ok;b.classList.toggle('danger',!!danger);openLayer('sheet')}
+function askInput(title,val,ok,fn){ask(title,'',ok,fn);const i=$('shIn');i.hidden=false;i.value=val;$('shP').hidden=true;setTimeout(()=>{i.focus();i.select()},250)}
+function ask(title,text,ok,fn,danger){SH.fn=fn;SH.yes=false;$('shT').textContent=title;$('shP').textContent=text;$('shP').hidden=!text;const b=$('shOk');b.textContent=ok;b.classList.toggle('danger',!!danger);openLayer('sheet')}
 function openLayer(n){LAYERS.push(n);history.pushState({d:LAYERS.length},'');$(n).classList.add('on');document.body.classList.add('locked')}
 function closeTop(){if(LAYERS.length)history.back()}
 function closeAll(){if(LAYERS.length)history.go(-LAYERS.length)}
@@ -686,18 +705,33 @@ function weekStrip(){
 }
 
 /* ---------- daily habits ---------- */
-const HABITS=[{id:'supp',name:'Creatine & protein'},{id:'water',name:'1 bottle of water'},{id:'nosnack',name:'No snacks after dinner'}];
 const K_H='hr.habits.v1';let HAB=store.get(K_H,{});let HDAY=0;
+const K_P='hr.profile.v1';
+const HAB_SUGG=['Drink 2 litres of water','Protein with every meal','Take creatine','8,000 steps','In bed by 11','No snacks after dinner','5-minute stretch break','No phone in the first hour'];
+const AREA_SUGG=['Lower back','Upper back','Neck','Left shoulder','Right shoulder','Left wrist','Right wrist','Left hip','Right hip','Left knee','Right knee','Ankles'];
+let PROF=store.get(K_P,null);
+if(!PROF){ // first launch with this version
+  const existing=LOG.length||Object.keys(HAB).length;
+  PROF=existing?{name:'',habits:[{id:'supp',name:'Creatine & protein'},{id:'water',name:'1 bottle of water'},{id:'nosnack',name:'No snacks after dinner'}],
+    areas:[{id:'back',name:'Lower back'},{id:'wrist',name:'Right wrist'}],onboarded:true,updated:1}
+   :{name:'',habits:[],areas:[],onboarded:false,updated:0};
+  store.set(K_P,PROF);
+}
+const saveProf=()=>{PROF.updated=Date.now();store.set(K_P,PROF)};
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const feelOf=e=>e.feel||Object.fromEntries([['back',e.back],['wrist',e.wrist]].filter(x=>x[1]));
 const habDate=()=>dstr(addDays(new Date(),-HDAY));
 function habitsCard(){
-  const ds=habDate(),h=HAB[ds]||{},n=HABITS.filter(x=>h[x.id]).length;
-  return `<div class="card" id="habCard" style="margin-top:22px"><div class="rowh" style="margin:0"><h3>Daily habits</h3><span class="mut">${n===HABITS.length?'All done ✓':n+' of '+HABITS.length}</span></div>
+  if(!PROF.habits.length)return `<button class="card addhab" data-a="tab" data-t="settings"><b>Daily habits</b><span class="mut">Add a few in Settings ›</span></button>`;
+  const ds=habDate(),h=HAB[ds]||{},n=PROF.habits.filter(x=>h[x.id]).length;
+  return `<div class="card" id="habCard" style="margin-top:22px"><div class="rowh" style="margin:0"><h3>Daily habits</h3><span class="mut">${n===PROF.habits.length?'All done ✓':n+' of '+PROF.habits.length}</span></div>
   <div class="seg" style="margin:10px 0 4px"><button class="${HDAY===0?'on':''}" data-a="habday" data-d="0">Today</button><button class="${HDAY===1?'on':''}" data-a="habday" data-d="1">Yesterday</button></div>
-  ${HABITS.map(x=>`<button class="hrow" data-a="habit" data-h="${x.id}" aria-pressed="${!!h[x.id]}"><span>${esc(x.name)}</span><span class="chk ${h[x.id]?'on':''}">${h[x.id]?'✓':''}</span></button>`).join('')}</div>`;
+  ${PROF.habits.map(x=>`<button class="hrow" data-a="habit" data-h="${x.id}" aria-pressed="${!!h[x.id]}"><span>${esc(x.name)}</span><span class="chk ${h[x.id]?'on':''}">${h[x.id]?'✓':''}</span></button>`).join('')}</div>`;
 }
 function habitsProgress(){
+  if(!PROF.habits.length)return '';
   const t=today(),start=addDays(new Date(),-27);let body='';
-  HABITS.forEach(x=>{let cells='',cnt=0;
+  PROF.habits.forEach(x=>{let cells='',cnt=0;
     for(let i=0;i<28;i++){const ds=dstr(addDays(start,i)),on=!!(HAB[ds]&&HAB[ds][x.id]);if(on)cnt++;cells+=`<i class="${on?'on':''}${i===27?' tday':''}" title="${fmtDate(ds)}: ${on?'done':'not done'}"></i>`}
     let st=0,d=new Date();if(!(HAB[t]&&HAB[t][x.id]))d=addDays(d,-1);
     while(HAB[dstr(d)]&&HAB[dstr(d)][x.id]){st++;d=addDays(d,-1)}
@@ -709,7 +743,7 @@ function habitsProgress(){
 /* ---------- Today ---------- */
 function renderToday(){
   const v=$('v-today'),sg=suggestion(),hx=byId(sg.kind==='s'?'rdl':sg.kind==='m'?'catcow':'twist'),k=figKit(hx,sg.kind==='done');
-  const hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
+  const hr=new Date().getHours(),greet=(hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+(PROF.name?', '+esc(PROF.name):'');
   const alt=sg.kind==='s'?'<button class="pill ghost block alt" data-a="flow">Do the 10-minute mobility flow instead</button>':sg.kind==='m'?'<button class="pill ghost block alt" data-a="startwk">Start a strength workout instead</button>':'';
   const done=sg.kind==='done';
   v.innerHTML=`<h1>${greet}</h1><div class="sub today-date">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}${syncDot()}</div>
@@ -733,7 +767,7 @@ function rulesCard(){
    <li>Warm up first: a few minutes of cat-cow and 90/90 switches.</li>
    <li>Pain rule: mild discomfort (up to ~3/10) that settles by the next day is OK. Sharp pain, pain travelling down a leg, numbness or tingling → stop and get it checked.</li>
    <li>Move slowly, breathe out on the effort, never hold your breath.</li>
-   <li>Right wrist: keep it straight (knuckles in line with the forearm) and prefer neutral grips. Use the wrist-friendly option on any exercise that bothers it.</li>
+   <li>Wrists: keep them straight (knuckles in line with the forearm) and prefer neutral grips. Use the wrist-friendly option on any exercise that bothers it.</li>
   </ul><p class="mut" style="font-size:.85rem">General guidance, not medical advice – follow your physio if they say otherwise.</p></details></div>`;
 }
 function renderStrength(){
@@ -833,8 +867,8 @@ function renderFinish(){
   const el=$('finish');if(!el)return;const n=setsDone();
   el.innerHTML=`<div class="sub">${fmtDate(DRAFT.date)} · ${n} set${n===1?'':'s'} ticked</div>
    <ul class="sum">${STR.map(x=>{const s=DRAFT.ex[x.id].sets.filter(Boolean);return `<li><span>${esc(short(x))}</span><span>${s.length?esc(setsText({sets:s},x)):'skipped'}</span></li>`}).join('')}</ul>
-   ${['back','wrist'].map(k=>`<div class="feel"><div class="lbl">${k==='back'?'Lower back today':'Right wrist today'}</div><div class="pchips" style="margin:0">${feelOpts.map(([v,l,c])=>`<button class="chip ${c} ${DRAFT[k]===v?'on':''}" data-a="feel" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('')}
-   <textarea data-f="note" placeholder="Notes (optional) – e.g. RDL felt heavy, wrist fine on fists">${esc(DRAFT.note||'')}</textarea>
+   ${PROF.areas.map(a=>`<div class="feel"><div class="lbl">${esc(a.name)} today</div><div class="pchips" style="margin:0">${feelOpts.map(([v,l,c])=>`<button class="chip ${c} ${DRAFT.feel[a.id]===v?'on':''}" data-a="feel" data-k="${a.id}" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('')}
+   <textarea data-f="note" placeholder="Notes (optional) – e.g. RDL felt heavy today">${esc(DRAFT.note||'')}</textarea>
    <button class="link" data-a="discard" style="margin-top:8px;color:var(--sore)">Discard this workout</button>`;
 }
 
@@ -863,19 +897,19 @@ function calendar(){
 }
 function feelCard(){
   const ss=LOG.filter(e=>e.type==='strength').slice(-12);
-  if(!ss.length)return '';
-  const row=(k,lbl)=>{const c={good:0,niggle:0,sore:0};ss.forEach(e=>{if(e[k])c[e[k]]++});
-    return `<div class="fr"><span class="fl">${lbl}</span><div class="sq">${ss.map(e=>`<i class="f-${e[k]||'none'}" title="${fmtDate(e.date)}: ${e[k]||'not logged'}"></i>`).join('')}</div></div>
+  if(!ss.length||!PROF.areas.length)return '';
+  const row=(k,lbl)=>{const c={good:0,niggle:0,sore:0};ss.forEach(e=>{const f=feelOf(e)[k];if(f)c[f]++});
+    return `<div class="fr"><span class="fl">${esc(lbl)}</span><div class="sq">${ss.map(e=>{const f=feelOf(e)[k];return `<i class="f-${f||'none'}" title="${fmtDate(e.date)}: ${f||'not logged'}"></i>`}).join('')}</div></div>
     <div class="mut" style="font-size:.82rem;margin:-4px 0 8px 98px">${c.good} good · ${c.niggle} niggle · ${c.sore} sore</div>`};
-  return `<div class="card"><h3>How your back and wrist feel</h3><div class="sub">Last ${ss.length} strength session${ss.length===1?'':'s'}, oldest first</div>
-  ${row('back','Lower back')}${row('wrist','Right wrist')}
+  return `<div class="card"><h3>How your body feels</h3><div class="sub">Last ${ss.length} strength session${ss.length===1?'':'s'}, oldest first</div>
+  ${PROF.areas.map(a=>row(a.id,a.name)).join('')}
   <div class="legend"><span><i class="f-good"></i>Good</span><span><i class="f-niggle"></i>Niggle</span><span><i class="f-sore"></i>Sore</span><span><i></i>Not logged</span></div></div>`;
 }
 function entryHTML(e){
   return `<div class="entry"><div class="eh"><div><span class="tag ${e.type==='mobility'?'m':'s'}">${e.type}</span> <b>${fmtDate(e.date)}</b></div><button class="del" data-a="del" data-id="${e.id}" aria-label="Delete entry">✕</button></div>
   ${e.type==='strength'?`<ul>${e.items.map(it=>{const x=byId(it.id);return x?`<li><b>${esc(short(x))}</b>${x.variants&&it.v!=null?' ('+esc(x.variants[it.v])+')':''}: ${esc(setsText(it,x))}</li>`:''}).join('')}</ul>`
    :`<ul><li>${e.done.map(id=>byId(id)?esc(byId(id).name):'').join(', ')||'—'}</li></ul>`}
-  ${e.back||e.wrist?`<div class="last">Back: ${e.back||'–'} · Wrist: ${e.wrist||'–'}</div>`:''}
+  ${(()=>{const f=feelOf(e),t=Object.entries(f).map(([k,v])=>{const a=PROF.areas.find(x=>x.id===k);return a?esc(a.name)+': '+v:''}).filter(Boolean);return t.length?`<div class="last">${t.join(' · ')}</div>`:''})()}
   ${e.note?`<div class="last">“${esc(e.note)}”</div>`:''}</div>`;
 }
 function renderLog(){
@@ -907,8 +941,30 @@ function renderLog(){
   ${hist.length>shown.length?`<button class="pill ghost block" style="margin-top:12px" data-a="histall">Show all ${hist.length}</button>`:''}
 `;
 }
+function listCard(kind){
+  const L=PROF[kind],H=kind==='habits',sugg=(H?HAB_SUGG:AREA_SUGG).filter(n=>!L.some(x=>x.name.toLowerCase()===n.toLowerCase()));
+  return `<div class="card" style="margin-top:18px"><h3>${H?'Daily habits':'Body areas to keep an eye on'}</h3>
+  <div class="sub">${H?'Tick these off once a day on Today. Tap a name to rename it.':'After each strength workout you rate these: good, niggle or sore. Tap a name to rename it.'}</div>
+  ${L.map(x=>`<div class="erow"><button class="ename" data-a="iren" data-kind="${kind}" data-id="${x.id}">${esc(x.name)}</button><button class="del" data-a="idel" data-kind="${kind}" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button></div>`).join('')||`<p class="mut" style="margin:4px 0">${H?'No habits yet.':'Nothing tracked.'}</p>`}
+  <div class="addrow"><input id="add-${kind}" maxlength="40" placeholder="${H?'Add a habit':'Add a body area'}" enterkeyhint="done"><button class="pill sm" data-a="iadd" data-kind="${kind}">Add</button></div>
+  ${sugg.length?`<div class="pchips">${sugg.slice(0,8).map(n=>`<button class="chip" data-a="iadd" data-kind="${kind}" data-name="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}</div>`;
+}
+function profileCard(){
+  return `<div class="card" style="margin-top:22px"><h3>Your name</h3><div class="sub">Used in the greeting on Today.</div>
+  <div class="addrow" style="margin:0"><input id="profName" maxlength="30" value="${esc(PROF.name)}" placeholder="Your first name" enterkeyhint="done"><button class="pill sm" data-a="savename">Save</button></div></div>`;
+}
+function itemAdd(kind,name){
+  name=(name||'').trim().slice(0,40);if(!name)return;
+  if(PROF[kind].some(x=>x.name.toLowerCase()===name.toLowerCase())){toast('Already on your list');return}
+  PROF[kind].push({id:newId(kind==='habits'?'h':'a'),name});saveProf();
+}
+function itemRemove(kind,id){
+  PROF[kind]=PROF[kind].filter(x=>x.id!==id);saveProf();
+  if(kind==='habits'){for(const d of Object.keys(HAB)){if(HAB[d][id]){delete HAB[d][id];if(!Object.keys(HAB[d]).length)delete HAB[d]}}store.set(K_H,HAB)}
+  else{let ch=false;LOG.forEach(e=>{if(e.feel&&e.feel[id]!==undefined){delete e.feel[id];ch=true}if((id==='back'||id==='wrist')&&e[id]!==undefined){delete e[id];ch=true}});if(ch)store.set(K.log,LOG)}
+}
 function renderSettings(){
-  $('v-settings').innerHTML=`<h1>Settings</h1>${syncCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
+  $('v-settings').innerHTML=`<h1>Settings</h1>${profileCard()}${listCard('habits')}${listCard('areas')}${syncCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
@@ -938,7 +994,7 @@ function backupBanner(){
   <div class="bb"><button class="pill sm" data-a="export">Back up now</button><button class="pill sm ghost" data-a="snooze">Later</button></div></div>`;
 }
 async function doBackup(){
-  const name=`training-backup-${today()}.json`,json=JSON.stringify({app:'train-at-home',version:2,exported:new Date().toISOString(),log:LOG,habits:HAB,settings:SET},null,1);
+  const name=`training-backup-${today()}.json`,json=JSON.stringify({app:'train-at-home',version:2,exported:new Date().toISOString(),log:LOG,habits:HAB,profile:PROF,settings:SET},null,1);
   const done=()=>{SET.lastBackup=today();store.set(K.set,SET);toast('Backup saved ✓');if(TAB==='log'||TAB==='today'||TAB==='settings')show(TAB,true)};
   try{const file=new File([json],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Training backup'});done();return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -951,7 +1007,7 @@ const FB_CFG={apiKey:"AIzaSyBM_nZ_5QFSh8KxnBrRr6xxWJjs-AIfsxI",authDomain:"train
 const K_SH='hr.sync.base.v1';
 const SY={fb:null,user:null,state:'off',err:'',timer:null,busy:false,again:false};
 const _rawSet=store.set;
-store.set=(k,v)=>{_rawSet(k,v);if(k===K.log||k===K_H)markDirty()};
+store.set=(k,v)=>{_rawSet(k,v);if(k===K.log||k===K_H||k===K_P)markDirty()};
 function markDirty(){if(!SY.user)return;clearTimeout(SY.timer);SY.timer=setTimeout(syncNow,1200)}
 async function fbLoad(){
   if(SY.fb)return SY.fb;
@@ -1004,14 +1060,16 @@ async function syncNow(){
     await F.fs.runTransaction(F.db,async tx=>{
       const snap=await tx.get(ref),rem=snap.exists()?snap.data():{};
       m=mergeAll(base,{log:rem.log||[],habits:rem.habits||{}});
-      const same=JSON.stringify(m.log)===JSON.stringify(rem.log||[])&&JSON.stringify(flatHab(m.habits))===JSON.stringify(flatHab(rem.habits||{}));
-      if(!same)tx.set(ref,{log:m.log,habits:m.habits,app:'train-at-home',updated:F.fs.serverTimestamp()});
+      const rp=rem.profile;m.profile=rp&&(rp.updated||0)>(PROF.updated||0)?rp:PROF;
+      const same=JSON.stringify(m.log)===JSON.stringify(rem.log||[])&&JSON.stringify(flatHab(m.habits))===JSON.stringify(flatHab(rem.habits||{}))&&JSON.stringify(m.profile)===JSON.stringify(rp||null);
+      if(!same)tx.set(ref,{log:m.log,habits:m.habits,profile:m.profile,app:'train-at-home',updated:F.fs.serverTimestamp()});
     });
-    const changed=JSON.stringify(m.log)!==JSON.stringify(LOG)||JSON.stringify(flatHab(m.habits))!==JSON.stringify(flatHab(HAB));
-    LOG=m.log;HAB=m.habits;_rawSet(K.log,LOG);_rawSet(K_H,HAB);_rawSet(K_SH,{uid,log:m.log,habits:m.habits});
+    const changed=JSON.stringify(m.log)!==JSON.stringify(LOG)||JSON.stringify(flatHab(m.habits))!==JSON.stringify(flatHab(HAB))||JSON.stringify(m.profile)!==JSON.stringify(PROF);
+    LOG=m.log;HAB=m.habits;PROF=m.profile;_rawSet(K_P,PROF);_rawSet(K.log,LOG);_rawSet(K_H,HAB);_rawSet(K_SH,{uid,log:m.log,habits:m.habits});
     SY.state='ok';SY.err='';SET.lastSync=Date.now();_rawSet(K.set,SET);
     if(first)toast('Synced with your Google account ✓');
-    if(changed&&!LAYERS.length)show(TAB,true);
+    if(ONB.open)onbSynced();
+    if(changed&&!LAYERS.length&&!ONB.open)show(TAB,true);
   }catch(e){SY.state=navigator.onLine?'error':'offline';SY.err=errMsg(e)}
   SY.busy=false;updSyncUI();
   if(SY.again){SY.again=false;syncNow()}
@@ -1029,7 +1087,7 @@ function syncCard(){
    ${SY.state==='error'?`<div class="syncst error">⚠ ${esc(SY.err)}</div>`:''}
    <button class="pill block" data-a="signin" ${SY.state==='signing'?'disabled':''}>${SY.state==='signing'?'Opening Google…':'Sign in with Google'}</button>`}</div>`;
 }
-function updSyncUI(){const c=$('syncCard');if(c)c.outerHTML=syncCard();const t=$('syncDot');if(t)t.outerHTML=syncDot()}
+function updSyncUI(){if(ONB.open&&ONB.step===0)renderOnb();const c=$('syncCard');if(c)c.outerHTML=syncCard();const t=$('syncDot');if(t)t.outerHTML=syncDot()}
 function syncDot(){const bad=SY.user&&(SY.state==='offline'||SY.state==='error');return `<span id="syncDot" class="syncdot ${bad?SY.state:'none'}">${bad?(SY.state==='offline'?' · Offline – will sync later':' · Sync issue – see Settings'):''}</span>`}
 addEventListener('online',()=>syncNow());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
@@ -1086,10 +1144,10 @@ document.addEventListener('click',ev=>{
   case 'sound':SET.sound=!SET.sound;store.set(K.set,SET);b.classList.toggle('on',SET.sound);b.textContent='Sound '+(SET.sound?'on':'off');unlockAudio();beep(880,.1);break;
   case 'rest+':R.end+=15000;R.total+=15;if(!R.timer){clearTimeout(R.hideT);$('rest').classList.remove('go');R.end=Date.now()+15000;R.total=15;R.timer=setInterval(tickRest,250)}tickRest();break;
   case 'restskip':hideRest();break;
-  case 'feel':DRAFT[b.dataset.k]=DRAFT[b.dataset.k]===b.dataset.v?null:b.dataset.v;saveDraft();renderFinish();break;
+  case 'feel':{const k=b.dataset.k;if(DRAFT.feel[k]===b.dataset.v)delete DRAFT.feel[k];else DRAFT.feel[k]=b.dataset.v;saveDraft();renderFinish();break}
   case 'save':{const items=STR.map(x=>({id:x.id,v:x.variants?DRAFT.ex[x.id].v:null,sets:DRAFT.ex[x.id].sets.filter(Boolean)})).filter(it=>it.sets.length);
     if(!items.length){toast('Tick at least one set first');break}
-    LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,back:DRAFT.back,wrist:DRAFT.wrist,note:(DRAFT.note||'').trim()});
+    LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,feel:Object.fromEntries(PROF.areas.filter(a=>DRAFT.feel[a.id]).map(a=>[a.id,DRAFT.feel[a.id]])),note:(DRAFT.note||'').trim()});
     sortLog();store.set(K.log,LOG);DRAFT=freshDraft();saveDraft();hideRest();TAB='log';closeAll();if(!LAYERS.length)show('log');toast('Workout saved ✓');break}
   case 'discard':ask('Discard this workout?','All ticked sets will be cleared.','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
   case 'flow':{let segs=[];MOBX.forEach((x,i)=>segs=segs.concat(segsMob(x,i===0)));
@@ -1105,6 +1163,18 @@ document.addEventListener('click',ev=>{
   case 'del':{const id=b.dataset.id,e=LOG.find(x=>String(x.id)===id);if(!e)break;
     ask('Delete this entry?',`${e.type==='mobility'?'Mobility':'Strength'} · ${fmtDate(e.date)}. This can’t be undone.`,'Delete',()=>{LOG=LOG.filter(x=>String(x.id)!==id);store.set(K.log,LOG);renderLog()},true);break}
   case 'shok':SH.yes=true;closeTop();break;
+  case 'iadd':{const k=b.dataset.kind,inp=$('add-'+k);itemAdd(k,b.dataset.name||(inp&&inp.value));renderSettings();break}
+  case 'iren':{const k=b.dataset.kind,x=PROF[k].find(y=>y.id===b.dataset.id);if(!x)break;
+    askInput('Rename',x.name,'Save',v=>{v=(v||'').trim().slice(0,40);if(!v||v===x.name)return;x.name=v;saveProf();renderSettings()});break}
+  case 'idel':{const k=b.dataset.kind,x=PROF[k].find(y=>y.id===b.dataset.id);if(!x)break;
+    const H=k==='habits',n=H?Object.values(HAB).filter(d=>d[x.id]).length:LOG.filter(e=>feelOf(e)[x.id]).length;
+    ask(`Remove “${x.name}”?`,(H?`You’ll lose everything logged for this habit`:`You’ll lose its ratings from past workouts`)+(n?` (${n} day${n===1?'':'s'})`:'')+'. This can’t be undone.','Remove',()=>{itemRemove(k,x.id);renderSettings();toast('Removed')},true);break}
+  case 'savename':{PROF.name=($('profName').value||'').trim().slice(0,30);saveProf();toast('Saved');break}
+  case 'onb':onbStep(+b.dataset.s);break;
+  case 'onbtog':{const k=b.dataset.kind,n=b.dataset.name,i=PROF[k].findIndex(x=>x.name===n);if(i>=0)PROF[k].splice(i,1);else PROF[k].push({id:newId(k==='habits'?'h':'a'),name:n});renderOnb();break}
+  case 'onbadd':{const k=b.dataset.kind,inp=$('onb-'+k);itemAdd(k,inp&&inp.value);renderOnb();break}
+  case 'onbsign':signIn();break;
+  case 'onbdone':onbFinish();break;
   case 'shno':closeTop();break;
   case 'export':doBackup();break;
   case 'signin':signIn();break;
@@ -1114,6 +1184,12 @@ document.addEventListener('click',ev=>{
   case 'import':$('imp').click();break;
   }
 });
+document.addEventListener('keydown',ev=>{if(ev.key!=='Enter')return;const t=ev.target;if(!t.id)return;
+  if(t.id.startsWith('add-')){itemAdd(t.id.slice(4),t.value);renderSettings();const n=$(t.id);n&&n.focus()}
+  else if(t.id.startsWith('onb-')){itemAdd(t.id.slice(4),t.value);renderOnb();const n=$(t.id);n&&n.focus()}
+  else if(t.id==='profName'){$('v-settings').querySelector('[data-a=savename]').click();t.blur()}
+  else if(t.id==='shIn'){SH.yes=true;closeTop()}
+  else if(t.id==='onbName'){onbStep(2)}});
 document.addEventListener('input',ev=>{
   const t=ev.target,f=t.dataset&&t.dataset.f;if(!f)return;
   if(f==='note'){DRAFT.note=t.value;saveDraft();return}
@@ -1125,16 +1201,53 @@ function pick(ev){const h=ev.target.closest&&ev.target.closest('[data-pi]');if(!
 document.addEventListener('pointerover',pick);document.addEventListener('pointerdown',pick);
 $('imp').addEventListener('change',ev=>{const file=ev.target.files[0];if(!file)return;const rd=new FileReader();
   rd.onload=()=>{try{const j=JSON.parse(rd.result),arr=Array.isArray(j)?j:j.log;if(!Array.isArray(arr))throw 0;
+    if(j&&j.profile&&(j.profile.updated||0)>(PROF.updated||0)){PROF=j.profile;store.set(K_P,PROF)}
     if(j&&j.habits&&typeof j.habits==='object'){for(const[d,h]of Object.entries(j.habits))HAB[d]=Object.assign(HAB[d]||{},h);store.set(K_H,HAB)}
     const have=new Set(LOG.map(e=>String(e.id)));let n=0;arr.forEach(e=>{if(e&&e.date&&e.type&&!have.has(String(e.id))){LOG.push(e);n++}});
     sortLog();store.set(K.log,LOG);toast(`Imported ${n} session${n===1?'':'s'}${j.habits?' + habits':''}`);renderLog()}catch(e){toast('That file doesn’t look like a training log')}};
   rd.readAsText(file);ev.target.value=''});
+
+/* ---------- onboarding (first launch) ---------- */
+const ONB={open:false,step:0};
+function onbStep(n){ONB.step=n;if(n===1&&!PROF.name&&SY.user&&SY.user.displayName)PROF.name=SY.user.displayName.split(' ')[0];renderOnb();$('onb').scrollTop=0}
+function onbSynced(){if(PROF.onboarded){onbClose();toast('Welcome back'+(PROF.name?', '+PROF.name:'')+' ✓')}else if(ONB.step===0)onbStep(1)}
+function onbFinish(){const i=$('onbName');PROF.onboarded=true;saveProf();onbClose()}
+function onbClose(){ONB.open=false;$('onb').classList.remove('on');document.body.classList.remove('locked');show('today')}
+function renderOnb(){
+  const el=$('onb'),st=ONB.step,dots=`<div class="odots">${[0,1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`;
+  const chips=(kind,list)=>`<div class="pchips">${[...new Set([...list,...PROF[kind].map(x=>x.name)])].map(n=>{const on=PROF[kind].some(x=>x.name===n);return `<button class="chip ${on?'on':''}" data-a="onbtog" data-kind="${kind}" data-name="${esc(n)}">${on?'✓ ':''}${esc(n)}</button>`}).join('')}</div>
+   <div class="addrow"><input id="onb-${kind}" maxlength="40" placeholder="Add your own" enterkeyhint="done"><button class="pill sm ghost" data-a="onbadd" data-kind="${kind}">Add</button></div>`;
+  let body,foot;
+  if(st===0){
+    const busy=SY.state==='signing'||SY.state==='syncing'||(SET.syncUid&&!SY.user&&SY.state!=='error');
+    body=`<div class="ohero">${figKit(byId('bridge'),false).svg}</div><div class="eyebrow">Welcome</div><h1>Train at Home</h1>
+     <p class="sub">Short, back-friendly strength and mobility sessions with dumbbells, plus a simple log of your workouts, habits and how your body feels.</p>
+     <p class="sub">Sign in with Google to keep your data safe and use it on your phone and computer. Only you can see your data.</p>
+     ${SY.state==='error'?`<div class="syncst error">⚠ ${esc(SY.err)}</div>`:''}`;
+    foot=`<button class="pill block" data-a="onbsign" ${busy?'disabled':''}>${busy?(SY.user?'Loading your data…':'Opening Google…'):'Sign in with Google'}</button><button class="pill ghost block" data-a="onb" data-s="1">Continue without an account</button>`;
+  }else if(st===1){
+    body=`<div class="eyebrow">Step 1 of 3</div><h1>What should we call you?</h1><p class="sub">Used for the greeting on Today. You can skip this.</p>
+     <input id="onbName" class="field big" maxlength="30" value="${esc(PROF.name)}" placeholder="First name" autocomplete="given-name" enterkeyhint="next" oninput="PROF.name=this.value.trim()">`;
+    foot=`<button class="pill block" data-a="onb" data-s="2">Next</button>`;
+  }else if(st===2){
+    body=`<div class="eyebrow">Step 2 of 3</div><h1>Daily habits</h1><p class="sub">Small things you want to tick off once a day. Pick a few or add your own – you can change them any time in Settings.</p>${chips('habits',HAB_SUGG)}`;
+    foot=`<button class="pill ghost" data-a="onb" data-s="1">Back</button><button class="pill" data-a="onb" data-s="3">Next</button>`;
+  }else{
+    body=`<div class="eyebrow">Step 3 of 3</div><h1>Anything you want to keep an eye on?</h1><p class="sub">If something hurts or niggles, pick it here. After each strength workout you’ll rate it: good, niggle or sore – so you can see the trend over time.</p>${chips('areas',AREA_SUGG)}
+     <div class="note n-back" style="margin-top:18px"><b>If you have pain</b>Check with a physio or doctor before starting. Mild discomfort that settles by the next day is OK; stop if pain is sharp, travels down a leg, or comes with numbness or tingling.</div>`;
+    foot=`<button class="pill ghost" data-a="onb" data-s="2">Back</button><button class="pill" data-a="onbdone">${PROF.areas.length?'Finish':'Nothing for now – finish'}</button>`;
+  }
+  el.innerHTML=`<div class="obody">${dots}${body}</div><div class="ofoot ${st===0?'col':''}">${foot}</div>`;
+  hookFigs(el);
+}
+function onbOpen(){ONB.open=true;ONB.step=0;$('onb').classList.add('on');document.body.classList.add('locked');renderOnb()}
 
 /* ---------- boot ---------- */
 history.replaceState({d:0},'');
 if(SET.syncUid)fbLoad().catch(e=>{SY.state='error';SY.err=errMsg(e);updSyncUI()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).then(v=>{PERSIST=v;const c=$('bkCard');if(c)c.outerHTML=backupCard()}).catch(()=>{PERSIST=false});
 show('today');
+if(!PROF.onboarded)onbOpen();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
