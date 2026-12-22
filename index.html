@@ -62,11 +62,11 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 .pill.pulse{animation:pulse 1.4s ease 2}
 @keyframes pulse{50%{transform:scale(1.04)}}
 .link{background:none;border:0;color:var(--acc);font-weight:var(--w-ui);min-height:44px;padding:0;font-size:.95rem}
-.iconbtn{width:48px;height:48px;border-radius:50%;border:0;background:var(--surface);font-size:1.25rem;display:grid;place-items:center}
+.iconbtn{width:48px;height:48px;border-radius:50%;border:0;background:var(--surface);font-size:1.25rem;line-height:1;padding:0;display:grid;place-items:center;color:var(--ink)}
+.iconbtn svg{display:block}
 .chip{min-height:42px;padding:0 15px;border-radius:21px;border:1px solid var(--line);background:var(--bg);font-size:.9rem;font-weight:var(--w-ui);display:inline-flex;align-items:center}
 .chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .pchips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
-a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 /* figures */
 .L{stroke-linecap:round;fill:none}
 .cP{stroke:var(--pants)}.cS{stroke:var(--shirt)}.cK{stroke:var(--skin)}.cH{stroke:var(--shoe)}.cD{stroke:var(--dbc)}
@@ -107,6 +107,10 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 /* lists */
 .list{display:flex;flex-direction:column;gap:4px;margin:18px 0}
+.sess{display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:24px;padding:18px 18px 18px 22px;margin:16px 0 4px}
+.sess h2{margin:2px 0 0;font-size:1.25rem}.sess .pill{flex:none}
+.stack{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+details.about{margin-top:26px}
 .lrow{display:flex;align-items:center;gap:14px;border:0;background:none;padding:8px 0;text-align:left;width:100%;min-height:76px;border-bottom:1px solid var(--line)}
 .lrow:last-child{border-bottom:0}
 .lthumb{width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:flex;align-items:flex-end}
@@ -170,7 +174,7 @@ a.demo-chip{text-decoration:none;color:var(--ink);margin-left:auto}
 .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .pg-top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:2}
 .pg-img{position:relative;padding-top:calc(env(safe-area-inset-top) + 56px);display:flex;align-items:flex-end;justify-content:center}
-.pg-img svg{width:100%;max-width:560px;height:auto;display:block}
+.pg-img svg{width:100%;max-width:560px;height:min(44vh,400px);display:block}
 .pg-img .view{left:auto;right:16px;top:calc(env(safe-area-inset-top) + 24px)}
 .pg-body{max-width:680px;margin:0 auto;padding:20px 18px 40px}
 .wk-top{padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;background:var(--bg)}
@@ -658,7 +662,7 @@ function figKit(ex,still){
   const key='f'+(++FIGN);
   return{key,
     svg:`<svg viewBox="0 0 200 115" id="${key}" data-fex="${ex.id}"${still?' data-still="1"':''} role="img" aria-label="${esc(ex.name)} – ${esc(ex.labels.join(' to '))}"></svg>`,
-    chips:`<div class="pchips">${ex.labels.map((l,i)=>`<button class="chip pchip" data-a="pose" data-k="${key}" data-i="${i}">${esc(l)}</button>`).join('')}<button class="chip" data-a="play" data-k="${key}" id="pp-${key}">Pause</button><a class="chip demo-chip" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.q)}" target="_blank" rel="noopener">▶ Demo</a></div>`};
+    chips:`<div class="pchips">${ex.labels.map((l,i)=>`<button class="chip pchip" data-a="pose" data-k="${key}" data-i="${i}">${esc(l)}</button>`).join('')}<button class="chip" data-a="play" data-k="${key}" id="pp-${key}">Pause</button></div>`};
 }
 function hookFigs(root){
   root.querySelectorAll('svg[data-fex]').forEach(svg=>{
@@ -674,7 +678,7 @@ function fitBox(P){/* square crop around the figure, floor kept at the bottom, f
   x0-=14;x1+=14;y0-=14;const y1=114,sz=Math.max(x1-x0,y1-y0),cx=(x0+x1)/2;return `${(cx-sz/2).toFixed(1)} ${(y1-sz).toFixed(1)} ${sz.toFixed(1)} ${sz.toFixed(1)}`}
 function pruneFigs(){for(const[k,F]of FIGS){if(k!=='ov'&&!F.svg.isConnected){FIGS.delete(k);if(io)io.unobserve(F.svg)}}}
 function infoBlock(ex){
-  return `<details><summary>Form cues &amp; notes</summary>
+  return `<details class="about"><summary>About this move</summary>
   <ol class="cues">${ex.cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>
   <div class="note n-bad"><b>Common mistake</b>${esc(ex.mistake)}</div>
   ${ex.back?`<div class="note n-back"><b>Back-friendly</b>${esc(ex.back)}</div>`:''}
@@ -691,10 +695,10 @@ function staleBanner(){
 function suggestion(){
   const t=today(),lastS=LOG.slice().reverse().find(e=>e.type==='strength');
   const strToday=LOG.some(e=>e.type==='strength'&&e.date===t),mobToday=LOG.some(e=>e.type==='mobility'&&e.date===t);
-  if(setsDone()&&DRAFT.date===t&&!strToday)return{kind:'s',title:'Continue your workout',sub:`${nDoneEx()} of ${STR.length} exercises done`,btn:'Continue workout'};
+  if(setsDone()&&DRAFT.date===t&&!strToday)return{kind:'s',title:'Continue your workout',sub:`${nDoneEx()} of ${STR.length} exercises done`,btn:'Continue session'};
   const gap=lastS?daysBetween(lastS.date,t):99;
-  if(!strToday&&gap>=2)return{kind:'s',title:'Strength day',sub:`${STR.length} exercises · about 35 minutes${lastS?' · last one '+(gap===2?'2 days ago':gap+' days ago'):''}`,btn:'Start workout'};
-  if(!mobToday)return{kind:'m',title:'Mobility flow',sub:strToday?'10 minutes · a good cool-down after today’s strength':'10 minutes · strength again '+(gap===1?'tomorrow':'soon'),btn:'Start the flow'};
+  if(!strToday&&gap>=2)return{kind:'s',title:'Strength day',sub:`${STR.length} exercises · about 40 minutes${lastS?' · last one '+(gap===2?'2 days ago':gap+' days ago'):''}`,btn:'Start session'};
+  if(!mobToday)return{kind:'m',title:'Mobility flow',sub:strToday?'10 minutes · a good cool-down after today’s strength':'10 minutes · strength again '+(gap===1?'tomorrow':'soon'),btn:'Start session'};
   return{kind:'done',title:'All done for today',sub:'',btn:null};
 }
 function weekStrip(){
@@ -770,45 +774,45 @@ function rulesCard(){
    <li>Wrists: keep them straight (knuckles in line with the forearm) and prefer neutral grips. Use the wrist-friendly option on any exercise that bothers it.</li>
   </ul><p class="mut" style="font-size:.85rem">General guidance, not medical advice – follow your physio if they say otherwise.</p></details></div>`;
 }
+function sessCard(t,dur,title,act,label){
+  return `<div class="sess t${t}"><div class="st"><div class="eyebrow">${dur}</div><h2>${title}</h2></div><button class="pill" data-a="${act}">${label}</button></div>`;
+}
 function renderStrength(){
-  const v=$('v-strength'),n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today(),hx=byId('rdl'),k=figKit(hx);
+  const v=$('v-strength'),n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today();
   v.innerHTML=`<h1>Strength</h1>${staleBanner()}
-  <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Workout</div><h2>Strength session</h2>
-   <button class="pill" data-a="startwk">${started?`Continue · ${n} of ${STR.length} done`:'Start workout'}</button></div></div>
-  <div class="list">${STR.map((ex,i)=>{const t=figKit(ex,true),d=DRAFT.ex[ex.id],c=d.sets.filter(Boolean).length;
-    return `<button class="lrow" data-a="startwk" data-i="${i}" aria-label="${esc(ex.name)}, ${c} of 3 sets done"><div class="lthumb t${ex.t}">${t.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div><div class="dots">${d.sets.map(x=>`<i class="${x?'on':''}"></i>`).join('')}</div></button>`}).join('')}</div>`;
+  ${sessCard(0,started?`About 40 min · ${n} of ${STR.length} done`:'About 40 min','Strength session','startwk',started?'Continue':'Start session')}
+  <div class="list">${STR.map(ex=>{const t=figKit(ex,true);
+    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}"><div class="lthumb t${ex.t}">${t.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}).join('')}</div>`;
   hookFigs(v);
 }
 
 /* ---------- Mobility ---------- */
 function renderMobility(){
-  const v=$('v-mobility'),hx=byId('catcow'),k=figKit(hx);
+  const v=$('v-mobility');
   v.innerHTML=`<h1>Mobility</h1>
-  <div class="hero t${hx.t}"><div class="hero-fig">${k.svg}</div><div class="hero-txt"><div class="eyebrow">Guided</div><h2>10-minute flow</h2><button class="pill" data-a="flow">Start the flow</button></div></div>
-  <div class="list" id="mobList"></div><p class="sub center" id="mobCount"></p>`;
+  ${sessCard(5,'Guided · 10 min','Daily mobility','flow','Start session')}
+  <div class="list" id="mobList"></div>`;
   updMobCount();hookFigs(v);
 }
 function updMobCount(){
-  const n=MOBX.filter(e=>MOB.done[e.id]).length,el=$('mobCount');
-  if(el)el.textContent=n?`${n} of ${MOBX.length} done today · saved to your log automatically`:'Finished stretches are saved to your log automatically.';
   const L=$('mobList');
   if(L){L.innerHTML=MOBX.map(ex=>{const k=figKit(ex,true),on=!!MOB.done[ex.id];
     return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${k.svg}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div><span class="chk ${on?'on':''}">${on?'✓':''}</span></button>`}).join('');
     pruneFigs();hookFigs(L)}
-  MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b){b.textContent=MOB.done[e.id]?'✓ Done today':'Mark done';b.classList.toggle('ghost',!MOB.done[e.id])}});
+  MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b){b.textContent=MOB.done[e.id]?'✓ Done today':'Mark as done';b.classList.toggle('ghost',!MOB.done[e.id])}});
 }
 
 /* ---------- Exercise page ---------- */
 function openEx(id){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
-  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">←</button></div>
+  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>
   <div class="scroll"><div class="pg-img t${ex.t}">${k.svg}<div class="view">${esc(ex.view)}</div></div>
-  <div class="pg-body"><div class="eyebrow">${ex.kind==='s'?`Strength · ${i+1} of ${STR.length}`:'Mobility'}</div><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
-  ${ex.kind==='s'?hintHTML(id):''}${k.chips}${infoBlock(ex)}
-  ${ex.kind==='s'?`<div class="two"><button class="pill" data-a="startwk" data-i="${i}">Start workout here</button></div>`
-   :`<div class="two"><button class="pill" data-a="mtimer" data-ex="${id}">⏱ Start timer</button><button class="pill ghost" data-a="mcheck" data-ex="${id}" id="mc-${id}">Mark done</button></div>`}
+  <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
+  ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${k.chips}${infoBlock(ex)}
+  ${ex.kind==='s'?`<div class="trk" id="trk-${id}"></div><div id="pgsave"></div>`
+   :`<div class="stack"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}">Mark as done</button></div>`}
   </div></div>`;
-  openLayer('page');hookFigs($('page'));updMobCount();
+  openLayer('page');if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();
 }
 
 /* ---------- Workout mode: one exercise per screen ---------- */
@@ -860,8 +864,10 @@ function renderTracker(id){
   ${ex.timed?`<button class="pill block" style="margin-top:12px" data-a="hold" data-ex="${id}">⏱ Hold timer · ${d.r} s left, then right</button>`:''}
   <div class="last">${L?`Last time (${fmtDate(L.date)}${ex.variants&&L.it.v!=null?', '+esc(ex.variants[L.it.v]):''}): ${esc(setsText(L.it,ex))}`:''}</div>`;
   const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML();
+  const pgs=$('pgsave');if(pgs)pgs.innerHTML=setsDone()?`<button class="pill ghost block" style="margin-top:14px" data-a="wkfinish">Review &amp; save today’s sets</button>`:'';
   const nx=$('wkNext');if(nx)nx.classList.toggle('pulse',exDone(id));
 }
+const ICON_BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const feelOpts=[['good','Good','fg'],['niggle','Niggle','fn'],['sore','Sore','fs']];
 function renderFinish(){
   const el=$('finish');if(!el)return;const n=setsDone();
