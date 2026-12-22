@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" id="themeMeta">
+<script>(function(){var t='light';try{t=(JSON.parse(localStorage.getItem('hr.settings.v1'))||{}).theme||'light'}catch(e){}window.applyTheme=function(t){document.documentElement.dataset.theme=t;var d=t==='dark'||(t==='device'&&matchMedia('(prefers-color-scheme: dark)').matches);document.getElementById('themeMeta').content=d?'#121212':'#ffffff';document.documentElement.style.colorScheme=d?'dark':'light'};applyTheme(t);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){applyTheme(document.documentElement.dataset.theme)})})()</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Train at Home">
@@ -28,7 +28,7 @@
   --skin:#dba883;--shirt:#3d6e9c;--pants:#2d3843;--hair:#4a3326;--shoe:#151a1f;--dbc:#0f766e;--floorc:rgba(0,0,0,.09);--matc:rgba(255,255,255,.55);
   --navh:64px;
 }
-@media (prefers-color-scheme:dark){:root{
+@media (prefers-color-scheme:dark){:root[data-theme=device]{
   --w-body:380;--w-ui:540;--w-strong:600;--w-title:660;--w-num:440;
   --bg:#121212;--surface:#1e1f20;--card:#1e1f20;--ink:#e8eaed;--mut:#9aa0a6;--line:#3c4043;
   --acc:#8ab4f8;--onacc:#202124;--acc2:#24324a;--btn:#e8eaed;--onbtn:#202124;
@@ -37,6 +37,15 @@
   --t0:#3a2e25;--t1:#2b3227;--t2:#38321f;--t3:#252e38;--t4:#332a32;--t5:#22332f;
   --skin:#d9a782;--shirt:#5f97cc;--pants:#8394a6;--hair:#8a6248;--shoe:#cfd7de;--dbc:#2bc4b0;--floorc:rgba(255,255,255,.12);--matc:rgba(255,255,255,.06);
 }}
+:root[data-theme=dark]{
+  --w-body:380;--w-ui:540;--w-strong:600;--w-title:660;--w-num:440;
+  --bg:#121212;--surface:#1e1f20;--card:#1e1f20;--ink:#e8eaed;--mut:#9aa0a6;--line:#3c4043;
+  --acc:#8ab4f8;--onacc:#202124;--acc2:#24324a;--btn:#e8eaed;--onbtn:#202124;
+  --warn:#f3b552;--warnbg:#2f2410;--back:#97b3ff;--backbg:#16203a;--wr:#c7a8ff;--wrbg:#231a37;
+  --good:#81c995;--niggle:#fdd663;--sore:#f28b82;--none:#3c4043;
+  --t0:#3a2e25;--t1:#2b3227;--t2:#38321f;--t3:#252e38;--t4:#332a32;--t5:#22332f;
+  --skin:#d9a782;--shirt:#5f97cc;--pants:#8394a6;--hair:#8a6248;--shoe:#cfd7de;--dbc:#2bc4b0;--floorc:rgba(255,255,255,.12);--matc:rgba(255,255,255,.06);
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:var(--w-body) 16px/1.55 "Google Sans Flex",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body.locked{overflow:hidden}
@@ -891,6 +900,10 @@ function renderToday(){
 }
 
 /* ---------- Strength overview ---------- */
+function themeCard(){const t=SET.theme||'light';
+  return `<div class="card" style="margin-top:18px"><h3>Theme</h3>
+  <div class="settings">${[['light','Light'],['dark','Dark'],['device','Device']].map(([c,l])=>`<button class="chip ${t===c?'on':''}" data-a="theme" data-c="${c}">${l}</button>`).join('')}</div></div>`;
+}
 function charCard(){
   return `<div class="card" style="margin-top:18px"><h3>Character</h3><div class="sub">Who demonstrates the exercises.</div>
   <div class="settings">${[['man','Man'],['woman','Woman']].map(([c,l])=>`<button class="chip ${(SET.char==='woman'?'woman':'man')===c?'on':''}" data-a="char3" data-c="${c}">${l}</button>`).join('')}</div></div>`;
@@ -1147,7 +1160,7 @@ function renderSettings(){
   $('v-settings').innerHTML=`<h1>Settings</h1><div class="rowh" style="margin-top:22px"><h3>Your profile</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
   ${PROF_EDIT?`${profileCard()}${listCard('habits')}${listCard('areas')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
    <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div><div class="prow"><div class="k">Body areas to keep an eye on</div>${tags(PROF.areas)}</div></div>`}
-  ${charCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}
+  ${charCard()}${themeCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
@@ -1336,6 +1349,7 @@ document.addEventListener('click',ev=>{
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
   case 'restset':SET.rest=+b.dataset.s;store.set(K.set,SET);document.querySelectorAll('[data-a="restset"]').forEach(x=>x.classList.toggle('on',x.dataset.s===String(SET.rest)));break;
+  case 'theme':SET.theme=b.dataset.c;store.set(K.set,SET);applyTheme(SET.theme);document.querySelectorAll('[data-a="theme"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.theme));break;
   case 'char3':SET.char=b.dataset.c;store.set(K.set,SET);document.querySelectorAll('[data-a="char3"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.char));if(S3.mod)s3rig(SET.char).catch(()=>{});break;
   case 'sound':SET.sound=!SET.sound;store.set(K.set,SET);b.classList.toggle('on',SET.sound);b.textContent='Sound '+(SET.sound?'on':'off');unlockAudio();beep(880,.1);break;
   case 'rest+':R.end+=15000;R.total+=15;if(!R.timer){clearTimeout(R.hideT);$('rest').classList.remove('go');R.end=Date.now()+15000;R.total=15;R.timer=setInterval(tickRest,250)}tickRest();break;
