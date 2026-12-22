@@ -568,7 +568,9 @@ async function s3mount(){
   const st=S3.stage,ex=host.dataset.ex,E=S3.mod.EXERCISES[ex];if(!E)return;
   if(st.rig!==rig){st.setCharacter(rig);S3.ex=null}
   if(S3.ex!==ex){st.setExercise(ex);S3.ex=ex}
-  st.playing=!(HO.paused&&host.id==='ovStage');
+  const sg=host.id==='ovStage'&&HO.segs[HO.i],still=!!sg&&(sg.kind==='prep'||sg.kind==='rest');
+  st.playing=!(host.id==='ovStage'&&(HO.paused||still));
+  if(still&&HO.s3seg!==HO.i){HO.s3seg=HO.i;st.time=0;st.dirty=true} // hold the start position until the timer runs
   const bg=getComputedStyle(host).backgroundColor;if(bg&&!/rgba\(0, 0, 0, 0\)|transparent/.test(bg))st.setBackground(bg);
   if(S3.canvas.parentNode!==host){host.appendChild(S3.canvas);host.classList.add('has3d');st.resize();st.setView(E.view||'angle',true)}
   S3.host=host;
@@ -1260,7 +1262,7 @@ document.addEventListener('click',ev=>{
     runSegs(segs,()=>{MOBX.forEach(x=>MOB.done[x.id]=true);saveMob();syncMobLog();updMobCount();if(!LAYERS.length)show(TAB,true);toast('Flow complete · logged ✓')});break}
   case 'mtimer':runSegs(segsMob(ex,true),()=>{MOB.done[id]=true;saveMob();syncMobLog();updMobCount()});break;
   case 'mcheck':MOB.done[id]=!MOB.done[id];saveMob();syncMobLog();updMobCount();break;
-  case 'ovpause':HO.paused=!HO.paused;if(S3.stage)S3.stage.playing=!HO.paused;if(HO.paused){HO.remain=HO.end-Date.now();b.textContent='Resume'}else{HO.end=Date.now()+HO.remain;b.textContent='Pause'}break;
+  case 'ovpause':HO.paused=!HO.paused;s3mount();if(HO.paused){HO.remain=HO.end-Date.now();b.textContent='Resume'}else{HO.end=Date.now()+HO.remain;b.textContent='Pause'}break;
   case 'ovskip':nextSeg();break;
   case 'ovdone':{const s=HO.segs[HO.i];if(s&&s.kind==='set')recSet(s);nextSeg();break}
   case 'ovstop':endHO(false);break;
