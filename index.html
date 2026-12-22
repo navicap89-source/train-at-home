@@ -100,7 +100,7 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 .wd.future{opacity:.45}
 .wm{display:flex;gap:2px;min-height:18px}
 .mk{font-style:normal;font-size:.64rem;font-weight:var(--w-strong);width:17px;height:17px;border-radius:5px;display:inline-grid;place-items:center}
-.legend i.ms{background:var(--acc)}.legend i.mm{background:var(--good)}
+.legend i.mk{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px}.legend i.ms{background:var(--acc)}.legend i.mm{background:var(--good)}
 .ms{background:var(--acc);color:var(--onacc)}
 .mm{background:var(--good);color:var(--bg)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--mut);margin-top:8px;align-items:center}
@@ -108,7 +108,11 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 /* lists */
 .list{display:flex;flex-direction:column;gap:4px;margin:18px 0}
 .sess{display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:24px;padding:18px 18px 18px 22px;margin:16px 0 4px}
-.sess h2{margin:2px 0 0;font-size:1.25rem}.sess .pill{flex:none}
+.sess h2{margin:0;font-size:1.25rem}
+.smeta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.88rem;color:var(--mut);font-weight:var(--w-ui)}
+.donepill.sm{font-size:.72rem;padding:3px 9px;align-self:center}
+button.donepill{border:0;cursor:pointer}
+#ovStep{margin:0 0 12px}#ovStep .segs i.cur{background:var(--acc)}.sess .pill{flex:none}
 .sess{min-height:84px}.sess+.sess{margin-top:10px}
 .donepill{flex:none;align-self:flex-start;font-size:.78rem;font-weight:var(--w-ui);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 11px}
 .pg-done{position:absolute;top:calc(env(safe-area-inset-top) + 21px);right:14px;z-index:2}
@@ -355,6 +359,7 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
 <div id="ov" aria-live="polite"><div class="pg-top"><button class="iconbtn" data-a="ovstop" aria-label="Stop and go back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
  <div class="scroll"><div class="pg-img" id="ovStage"><svg viewBox="0 0 200 115" id="ovSvg"></svg></div>
  <div class="pg-body">
+  <div class="wkstep" id="ovStep"><div class="segs" id="ovSegs"></div><span id="ovStepL"></span></div>
   <h1 id="ovEx"></h1>
   <div class="lbl" id="ovLbl"></div>
   <div class="big" id="ovBig">0</div>
@@ -612,10 +617,15 @@ function nextSeg(){
   $('ovDone').hidden=!(man||rest);$('ovPause').hidden=man||rest;$('ovStopB').hidden=man||rest||s.ex.kind==='s';$('ovSkip').hidden=rest;
   $('ovSkip').textContent=man?'Skip this set':'Skip this step';
   if(man){const d=DRAFT.ex[s.ex.id];$('ovBig').textContent=(s.ex.weighted&&+d.w?d.w+' kg × ':'× ')+d.r;$('ovDone').textContent='Done';$('ovBar').style.width='0'}
-  if(rest){const n=HO.segs[HO.i+1];$('ovDone').textContent=n?'Start '+n.label.split(' · ')[0].replace('Set','set'):'Continue'}
+  if(rest){const n=HO.segs[HO.i+1];$('ovDone').textContent=n?`Start set ${n.u+1} of ${n.n}`:'Continue'}
+  const st=s.n>1;$('ovStep').hidden=!st;
+  if(st){const dn=s.ex.kind==='s'?DRAFT.ex[s.ex.id].sets:null;
+    $('ovSegs').innerHTML=Array.from({length:s.n},(_,k)=>`<i class="${(dn?dn[k]:k<s.u)?'past':k===s.u&&!rest?'cur':''}"></i>`).join('');
+    $('ovStepL').textContent=`${s.unit} ${rest?s.u:s.u+1} of ${s.n}`.replace(/^Set 0 of/,'Set 1 of')}
+  $('ovLbl').hidden=!s.label;
   $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovStage').dataset.ex=s.ex.id;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
   const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work'||x.kind==='set');
-  $('ovNx').textContent=n?('Next: '+(n.ex!==s.ex?n.ex.name+' – ':'')+n.label):'Last one';
+  $('ovNx').textContent=s.ex.kind==='s'?'':n?('Next: '+(n.ex!==s.ex?n.ex.name+' – ':'')+(n.label||'set')):'Last one';
   const F=FIGS.get('ov');
   if(!F||F.ex!==s.ex)regFig('ov',$('ovSvg'),s.ex,null);
   const G=FIGS.get('ov');if(s.ex.timed){G.freeze=s.kind==='work'?1:0;G.drawn=null}
@@ -634,30 +644,38 @@ const PREP=10; // seconds to get into position, switch side or start the next ro
 /* strength: the sets still to do today, one screen per set, rest timer in between */
 function segsStr(ex){
   const d=DRAFT.ex[ex.id],n=d.sets.length,todo=d.sets.map((x,i)=>x?-1:i).filter(i=>i>=0),out=[],c=ex.cues&&ex.cues[0]||'';
-  todo.forEach((i,k)=>{const L=`Set ${i+1} of ${n}`;
-    if(k)out.push({ex,kind:'rest',sec:restFor(ex),label:'Rest'});
+  todo.forEach((i,k)=>{const u={u:i,n,unit:'Set'};
+    if(k)out.push({ex,kind:'rest',sec:restFor(ex),label:'Rest',...u});
     if(ex.timed){const sec=+d.r||30;
-      out.push({ex,kind:'prep',sec:PREP,label:L+' · get ready, left side',cue:c},{ex,kind:'work',sec,label:L+' · left side',cue:c},
-        {ex,kind:'prep',sec:PREP,label:L+' · switch to the right side',cue:c},{ex,kind:'work',sec,label:L+' · right side',cue:c,rec:i})}
-    else out.push({ex,kind:'set',label:L+(ex.perSide?' · each side':''),cue:c,rec:i});
+      out.push({ex,kind:'prep',sec:PREP,label:'Get ready – left side',cue:c,...u},{ex,kind:'work',sec,label:'Left side',cue:c,...u},
+        {ex,kind:'prep',sec:PREP,label:'Switch – right side',cue:c,...u},{ex,kind:'work',sec,label:'Right side',cue:c,rec:i,...u})}
+    else out.push({ex,kind:'set',label:ex.perSide?'Each side':'',cue:c,rec:i,...u});
   });
   return out;
 }
+const doneInLog=id=>LOG.some(e=>e.type==='strength'&&e.date===today()&&e.items.some(x=>x.id===id&&x.sets.length));
+function undoToday(ex){const id=ex.id,t=today();
+  if(ex.kind==='m'){MOB.done[id]=false;saveMob();syncMobLog();updMobCount()}
+  else{const d=DRAFT.ex[id];if(DRAFT.date===t){d.sets=d.sets.map(()=>null);saveDraft()}
+    const i=LOG.findIndex(e=>e.type==='strength'&&e.date===t);
+    if(i>=0){const e=LOG[i];e.items=e.items.filter(x=>x.id!==id);if(!e.items.length)LOG.splice(i,1);store.set(K.log,LOG);if(typeof markDirty==='function')markDirty()}
+    renderTracker(id)}
+  const pd=$('pgdone-'+id);if(pd)pd.hidden=true;toast('Removed from today')}
 function recSet(s){const ex=s.ex,d=DRAFT.ex[ex.id];
   if(DRAFT.date!==today()&&!setsDone())DRAFT.date=today();
   d.sets[s.rec]={w:ex.weighted?+d.w||0:0,r:+d.r||0};saveDraft();if(navigator.vibrate)navigator.vibrate(30)}
 function segsMob(ex,first){
   const m=ex.mob,out=[];
   for(let r=1;r<=m.rounds;r++){
-    const rn=m.rounds>1?` · round ${r}/${m.rounds}`:'';
+    const rn='',u={u:r-1,n:m.rounds,unit:'Round'};
     if(m.perSide){
-      out.push({ex,kind:'prep',sec:PREP,label:'Get ready – left side'+rn,cue:m.cue});
-      out.push({ex,kind:'work',sec:m.sec,label:'Left side'+rn,cue:m.cue});
-      out.push({ex,kind:'prep',sec:PREP,label:'Switch – right side'+rn,cue:m.cue});
-      out.push({ex,kind:'work',sec:m.sec,label:'Right side'+rn,cue:m.cue});
+      out.push({ex,kind:'prep',sec:PREP,label:'Get ready – left side'+rn,cue:m.cue,...u});
+      out.push({ex,kind:'work',sec:m.sec,label:'Left side'+rn,cue:m.cue,...u});
+      out.push({ex,kind:'prep',sec:PREP,label:'Switch – right side'+rn,cue:m.cue,...u});
+      out.push({ex,kind:'work',sec:m.sec,label:'Right side'+rn,cue:m.cue,...u});
     }else{
-      out.push({ex,kind:'prep',sec:PREP,label:'Get ready'+rn,cue:m.cue});
-      out.push({ex,kind:'work',sec:m.sec,label:'Move slowly'+rn,cue:m.cue});
+      out.push({ex,kind:'prep',sec:PREP,label:'Get ready'+rn,cue:m.cue,...u});
+      out.push({ex,kind:'work',sec:m.sec,label:'Move slowly'+rn,cue:m.cue,...u});
     }
   }
   return out;
@@ -859,7 +877,7 @@ const STR_MIN=40,MOB_MIN=10;
 const strDoneToday=()=>LOG.some(e=>e.type==='strength'&&e.date===today());
 const mobDoneToday=()=>MOBX.every(x=>MOB.done[x.id]);
 function sessCard(t,dur,title,act,label,done){
-  return `<div class="sess t${t}${done?' is-done':''}"><div class="st"><div class="eyebrow">${dur}</div><h2>${title}</h2></div>${done?'<span class="donepill">Done today</span>':`<button class="pill" data-a="${act}">${label}</button>`}</div>`;
+  return `<div class="sess t${t}"><div class="st"><h2>${title}</h2><div class="smeta"><span>${dur}</span>${done?'<span class="donepill sm">Done today</span>':''}</div></div><button class="pill" data-a="${act}">${label}</button></div>`;
 }
 function strCard(){const n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today()&&!strDoneToday();
   return sessCard(0,started?`${STR_MIN} min · ${n} of ${STR.length} done`:`${STR_MIN} min`,'Strength session','startwk',started?'Continue':'Start',strDoneToday())}
@@ -893,8 +911,8 @@ function updMobCount(){
 /* ---------- Exercise page ---------- */
 function openEx(id){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
-  const doneNow=ex.kind==='s'?exDone(id)&&DRAFT.date===today():!!MOB.done[id];
-  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div><span class="donepill pg-done" id="pgdone-${id}" ${doneNow?'':'hidden'}>Done today</span>
+  const doneNow=ex.kind==='s'?(exDone(id)&&DRAFT.date===today())||doneInLog(id):!!MOB.done[id];
+  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div><button class="donepill pg-done" id="pgdone-${id}" data-a="undoex" data-ex="${id}" ${doneNow?'':'hidden'}>Done today</button>
   <div class="scroll"><div class="pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
   ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${infoBlock(ex)}
@@ -955,7 +973,7 @@ function renderTracker(id){
   const hs=$('hist-'+id);if(hs){const H=lastN(id,3);
     const td=d.sets.filter(Boolean),tdr=td.length?`<div class="hrow today"><span>Today<small><button class="link" data-a="clrsets" data-ex="${id}">Clear</button></small></span><b>${esc(setsText({sets:td},ex))}</b></div>`:'';
     hs.innerHTML=`<div class="histsec"><h4>History</h4>${tdr}${H.length?H.map(h=>`<div class="hrow"><span>${fmtDate(h.date)}${ex.variants&&h.it.v!=null?`<small>${esc(ex.variants[h.it.v])}</small>`:''}</span><b>${esc(setsText(h.it,ex))}</b></div>`).join(''):(td.length?'':'<p class="mut">Your last three sessions will show here once you save a workout.</p>')}</div>`}
-  const pd=$('pgdone-'+id);if(pd)pd.hidden=!(exDone(id)&&DRAFT.date===today());
+  const pd=$('pgdone-'+id);if(pd)pd.hidden=!((exDone(id)&&DRAFT.date===today())||doneInLog(id));
   const sg=$('wkSegs');if(sg)sg.innerHTML=segsHTML();
   const pgs=$('pgsave');if(pgs)pgs.innerHTML=setsDone()?`<button class="pill ghost block" style="margin-top:14px" data-a="wkfinish">Review &amp; save today’s sets</button>`:'';
   const nx=$('wkNext');if(nx)nx.classList.toggle('pulse',exDone(id));
@@ -1243,7 +1261,7 @@ document.addEventListener('click',ev=>{
       else tickSet(ex,d,{w:ex.weighted?+d.w||0:0,r:+d.r||0})}
     renderTracker(id);break}
   case 'sstart':runSegs(segsStr(ex),()=>toast(exDone(id)?(LAYERS.includes('wk')?'Exercise done · tap Next':'Exercise done ✓'):'Sets saved'),()=>{renderTracker(id);s3mount()});break;
-  case 'clrsets':ask('Clear today’s sets?',`This removes the sets you’ve done today for ${ex.name}.`,'Clear',ok=>{if(!ok)return;d.sets=d.sets.map(()=>null);saveDraft();renderTracker(id)},true);break;
+  case 'clrsets':case 'undoex':ask(`Remove today’s ${short(ex)}?`,'It comes off today’s history. You can do it again any time.','Remove',()=>undoToday(ex),true);break;
   case 'hold':{const sec=+d.r||30;
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
