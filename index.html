@@ -113,7 +113,13 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 .donepill.sm{font-size:.72rem;padding:3px 9px;align-self:center}
 button.donepill{border:0;cursor:pointer}
 #ovStep{margin:0 0 12px}#ovStep .segs i.cur{background:var(--acc)}.sess .pill{flex:none}
-.sess{min-height:84px}.sess+.sess{margin-top:10px}
+.sess{display:block;min-height:84px;cursor:pointer}.sess+.sess{margin-top:10px}
+.sess .top{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.mvs{display:flex;margin-top:14px}.mvs img{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.55);margin-right:-6px;border:2px solid var(--bg);object-fit:contain}
+.num1{width:26px;flex:none;color:var(--mut);font-weight:var(--w-ui);text-align:center}
+.phead{padding:calc(env(safe-area-inset-top) + 76px) 20px 22px}.phead>*{max-width:680px;margin-left:auto;margin-right:auto}.phead h1{margin:6px auto 4px}
+.pmeta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pmeta span{background:rgba(255,255,255,.6);border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:var(--w-ui)}
+.usedin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:.88rem;color:var(--mut)}.usedin button{border:0;background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:var(--w-ui);font-size:.85rem}
 .donepill{flex:none;align-self:flex-start;font-size:.78rem;font-weight:var(--w-ui);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 11px}
 .pg-done{position:absolute;top:calc(env(safe-area-inset-top) + 21px);right:14px;z-index:2}
 .donepill[hidden],.pill[hidden]{display:none}
@@ -727,7 +733,7 @@ const sortLog=()=>LOG.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.id-y.id);
 
 /* ---------- layers (exercise page, workout mode, timer) with Android back-button support ---------- */
 const LAYERS=[];
-const CLOSERS={page:()=>{$('page').innerHTML='';afterClose()},wk:()=>{$('wk').innerHTML='';afterClose()},ov:()=>finishHO(),sheet:()=>{const f=SH.yes?SH.fn:null,v=$('shIn').value;SH.fn=null;SH.yes=false;$('shIn').hidden=true;f&&f(v)}};
+const CLOSERS={page:()=>{PGST.pop();if(PGST.length){$('page').classList.add('on');PGST[PGST.length-1]();pruneFigs();hookFigs($('page'))}else{$('page').innerHTML='';afterClose()}},wk:()=>{$('wk').innerHTML='';afterClose()},ov:()=>finishHO(),sheet:()=>{const f=SH.yes?SH.fn:null,v=$('shIn').value;SH.fn=null;SH.yes=false;$('shIn').hidden=true;f&&f(v)}};
 const SH={fn:null,yes:false};
 function askInput(title,val,ok,fn){ask(title,'',ok,fn);const i=$('shIn');i.hidden=false;i.value=val;$('shP').hidden=true;setTimeout(()=>{i.focus();i.select()},250)}
 function ask(title,text,ok,fn,danger){SH.fn=fn;SH.yes=false;$('shT').textContent=title;$('shP').textContent=text;$('shP').hidden=!text;const b=$('shOk');b.textContent=ok;b.classList.toggle('danger',!!danger);openLayer('sheet')}
@@ -876,18 +882,37 @@ function rulesCard(){
 const STR_MIN=40,MOB_MIN=10;
 const strDoneToday=()=>LOG.some(e=>e.type==='strength'&&e.date===today());
 const mobDoneToday=()=>MOBX.every(x=>MOB.done[x.id]);
-function sessCard(t,dur,title,act,label,done){
-  return `<div class="sess t${t}"><div class="st"><h2>${title}</h2><div class="smeta"><span>${dur}</span>${done?'<span class="donepill sm">Done today</span>':''}</div></div><button class="pill" data-a="${act}">${label}</button></div>`;
-}
-function strCard(){const n=nDoneEx(),started=setsDone()>0&&DRAFT.date===today()&&!strDoneToday();
-  return sessCard(0,started?`${STR_MIN} min · ${n} of ${STR.length} done`:`${STR_MIN} min`,'Strength session','startwk',started?'Continue':'Start',strDoneToday())}
-function mobCard(){return sessCard(5,`${MOB_MIN} min`,'Daily mobility','flow','Start',mobDoneToday())}
+/* programs: a named, ordered set of moves. Moves keep their own notes and history. */
+const PROGS={
+  strength:{id:'strength',kind:'s',t:0,name:'Strength session',min:STR_MIN,desc:'Lower body, glutes and core – kind to the back.',each:'3 sets each',moves:()=>STR,act:'startwk',done:()=>strDoneToday()},
+  mobility:{id:'mobility',kind:'m',t:5,name:'Daily mobility',min:MOB_MIN,desc:'Hips and spine – a gentle daily reset.',each:'2 rounds each',moves:()=>MOBX,act:'flow',done:()=>mobDoneToday()}};
+const progsOf=ex=>Object.values(PROGS).filter(P=>P.moves().includes(ex));
+const thumbSrc=ex=>`lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.webp`;
+function progBtn(P){if(P.kind!=='s')return 'Start';const k=nDoneEx();return setsDone()>0&&DRAFT.date===today()&&!strDoneToday()?'Continue':'Start'}
+function sessCard(P){const done=P.done(),started=P.kind==='s'&&progBtn(P)==='Continue';
+  return `<div class="sess t${P.t}" data-a="prog" data-p="${P.id}" role="button" aria-label="${esc(P.name)}"><div class="top"><div class="st"><h2>${P.name}</h2><div class="smeta"><span>${P.min} min${started?` · ${nDoneEx()} of ${STR.length} done`:''}</span>${done?'<span class="donepill sm">Done today</span>':''}</div></div><button class="pill" data-a="${P.act}">${progBtn(P)}</button></div>
+  <div class="mvs">${P.moves().map(ex=>`<img src="${thumbSrc(ex)}" alt="" loading="lazy">`).join('')}</div></div>`}
+function strCard(){return sessCard(PROGS.strength)}
+function mobCard(){return sessCard(PROGS.mobility)}
+function moveRow(ex,n){const L=ex.kind==='s'&&lastFor(ex.id),ls=L&&L.it.sets[L.it.sets.length-1];
+  const sub=ex.ts+(ex.kind==='s'?(ls?` · last ${ex.weighted&&ls.w?ls.w+' kg × ':'× '}${ls.r}${ex.unit==='sec'?' s':''}`:''):'');
+  return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}">${n?`<span class="num1">${n}</span>`:''}<div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div><div class="ls">${esc(sub)}</div></div></button>`}
+function drawProg(pid){const P=PROGS[pid],M=P.moves();
+  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>${P.done()?'<span class="donepill pg-done">Done today</span>':''}
+  <div class="scroll"><div class="phead t${P.t}"><div class="eyebrow">Program</div><h1>${P.name}</h1><div class="mut">${P.desc}</div>
+  <div class="pmeta"><span>${P.min} min</span><span>${M.length} moves</span><span>${P.each}</span></div></div>
+  <div class="pg-body" style="padding-top:8px"><div class="list" style="margin-top:4px">${M.map((ex,i)=>moveRow(ex,i+1)).join('')}</div>
+  ${P.kind==='s'?rulesCard():''}<div class="stack" style="margin-top:22px"><button class="pill block" data-a="${P.act}">${progBtn(P)}</button></div></div></div>`;
+  s3mount()}
+const PGST=[];
+function pgOpen(fn){PGST.push(fn);fn();openLayer('page')}
+const openProg=pid=>pgOpen(()=>drawProg(pid));
 function renderStrength(){
   const v=$('v-strength');
   v.innerHTML=`<h1>Strength</h1>${staleBanner()}
-  ${strCard()}
-  <div class="list">${STR.map(ex=>{
-    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}"><div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}).join('')}</div>`;
+  <div class="rowh"><h3>Programs</h3></div>${strCard()}
+  <div class="rowh"><h3>Moves</h3><span class="mut">${STR.length}</span></div>
+  <div class="list" style="margin-top:0">${STR.map(ex=>moveRow(ex)).join('')}</div>`;
   hookFigs(v);
 }
 
@@ -895,31 +920,33 @@ function renderStrength(){
 function renderMobility(){
   const v=$('v-mobility');
   v.innerHTML=`<h1>Mobility</h1>
-  <div id="mobCard">${mobCard()}</div>
-  <div class="list" id="mobList"></div>`;
+  <div class="rowh"><h3>Programs</h3></div><div id="mobCard">${mobCard()}</div>
+  <div class="rowh"><h3>Moves</h3><span class="mut">${MOBX.length}</span></div>
+  <div class="list" id="mobList" style="margin-top:0"></div>`;
   updMobCount();hookFigs(v);
 }
 function updMobCount(){
   const L=$('mobList');
-  if(L){L.innerHTML=MOBX.map(ex=>{const on=!!MOB.done[ex.id];
-    return `<button class="lrow" data-a="open" data-ex="${ex.id}" aria-label="${esc(ex.name)}${on?', done today':''}"><div class="lthumb t${ex.t}">${thumb(ex)}</div><div class="lt"><div class="ln">${esc(ex.name)}</div></div></button>`}).join('');
+  if(L){L.innerHTML=MOBX.map(ex=>moveRow(ex)).join('');
     pruneFigs();hookFigs(L)}
   const mc=$('mobCard');if(mc)mc.innerHTML=mobCard();
   MOBX.forEach(e=>{const b=$('mc-'+e.id);if(b)b.hidden=!!MOB.done[e.id];const d=$('pgdone-'+e.id);if(d)d.hidden=!MOB.done[e.id]});
 }
 
 /* ---------- Exercise page ---------- */
-function openEx(id){
+const openEx=id=>pgOpen(()=>drawEx(id));
+function drawEx(id){
   const ex=byId(id),k=figKit(ex),i=STR.indexOf(ex);
   const doneNow=ex.kind==='s'?(exDone(id)&&DRAFT.date===today())||doneInLog(id):!!MOB.done[id];
   $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div><button class="donepill pg-done" id="pgdone-${id}" data-a="undoex" data-ex="${id}" ${doneNow?'':'hidden'}>Done today</button>
   <div class="scroll"><div class="pg-img t${ex.t}" data-ex="${ex.id}">${k.svg}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1><div class="sub">${esc(ex.tgt)}</div>
+  ${progsOf(ex).length?`<div class="usedin">In ${progsOf(ex).map(P=>`<button data-a="prog" data-p="${P.id}">${P.name}</button>`).join('')}</div>`:''}
   ${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}${infoBlock(ex)}
   ${ex.kind==='s'?`<div class="trk" id="trk-${id}"></div><div id="pgsave"></div><div id="hist-${id}"></div>`
    :`<div class="stack"><button class="pill block" data-a="mtimer" data-ex="${id}">Start</button><button class="pill ghost block" data-a="mcheck" data-ex="${id}" id="mc-${id}" ${doneNow?'hidden':''}>Mark as done</button></div>`}
   </div></div>`;
-  openLayer('page');if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();s3mount();
+  if(ex.kind==='s')renderTracker(id);hookFigs($('page'));updMobCount();s3mount();
 }
 
 /* ---------- Workout mode: one exercise per screen ---------- */
@@ -1243,6 +1270,7 @@ document.addEventListener('click',ev=>{
   case 'habit':{const ds=habDate(),h=HAB[ds]=HAB[ds]||{};h[b.dataset.h]=!h[b.dataset.h];if(!h[b.dataset.h])delete h[b.dataset.h];if(!Object.keys(h).length)delete HAB[ds];
     store.set(K_H,HAB);$('habCard').outerHTML=habitsCard();if(h[b.dataset.h]&&navigator.vibrate)navigator.vibrate(20);break}
   case 'open':openEx(id);break;
+  case 'prog':{const P=b.dataset.p;if(PGST.length&&LAYERS[LAYERS.length-1]==='page'&&$('page').querySelector('.phead'))break;openProg(P);break}
   case 'back':closeTop();break;
   case 'startwk':startWk(b.dataset.i!=null?+b.dataset.i:null);break;
   case 'wkfinish':startWk(STR.length);break;
