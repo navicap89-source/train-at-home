@@ -788,7 +788,7 @@ export class Stage {
     this.box = box; this.scale = s;
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
     this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .003, 0);
-    if (this.room) { const g = this.room.group; g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.useWall) { g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; }); if (this.room.reset) this.room.reset(); }
+    if (this.room) { const g = this.room.group; g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.useWall) { g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; }); }
       const W = this.look === 'clay' && this.room.useWall && (this.propList || []).find(P => P.type === 'wall');
       if (W) { this.room.useWall(W.obj.userData.x, W.side, s, c.z); W.obj.visible = false; }
       if (this.room.hideDecor) this.room.hideDecor((this.propList || []).some(P => P.type === 'door')); } // the diorama's own wall stands in for the kit's
