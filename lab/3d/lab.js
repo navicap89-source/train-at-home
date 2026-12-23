@@ -1,7 +1,7 @@
 // 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
 import * as THREE from './vendor/three-lab.min.js';
 const { GLTFLoader, OrbitControls } = THREE;
-import { buildRoom, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell } from './room.js';
+import { buildRoom, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell, buildWall, buildDoor } from './room.js';
 import { V, mirror, pose } from './kit.js';
 import FLOOR_BACK from './clips/floor-back.js';
 import KNEELING from './clips/kneeling.js';
@@ -9,6 +9,7 @@ import STANDING from './clips/standing.js';
 import UPPER from './clips/upper.js';
 import PLANKS from './clips/planks.js';
 import FLOOR2 from './clips/floor2.js';
+import CHAIRWALL from './clips/chairwall.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -190,7 +191,7 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
@@ -585,6 +586,11 @@ export class Rig {
     for (const { mesh, idx } of this.floorPts) for (const i of idx) { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); if (v.y < m) m = v.y; }
     return m;
   }
+  extremeByRegion(axis, sign) { // the point of each body region farthest along axis ('x', 'y', 'z') in direction sign, in world space
+    const out = {}, v = new THREE.Vector3();
+    for (const { mesh, idx, reg } of this.floorPts) idx.forEach((i, n) => { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const r = reg[n], c = out[r]; if (!c || sign * v[axis] > sign * c[axis]) out[r] = v.clone(); });
+    return out;
+  }
   floorByRegion() { // lowest point of each body region, in world space
     const out = {}, v = new THREE.Vector3();
     for (const { mesh, idx, reg } of this.floorPts) idx.forEach((i, n) => { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const r = reg[n], c = out[r]; if (!c || v.y < c.y) out[r] = v.clone(); });
@@ -721,7 +727,7 @@ export class Stage {
       // moves on hands and knees keep one steady height (no bobbing); lying moves rest each frame on the mat
       const lift = -Math.min(...this.samples.map(x => x[3]));
       const onMat = ex.mat ? .006 : 0;
-      for (const x of this.samples) x[1] += (ex.steady && !ex.contact ? lift : -x[3]) + onMat; // with contacts named, each frame rests on them
+      for (const x of this.samples) x[1] += (ex.steady && (!ex.contact || ex.steady === 'all') ? lift : -x[3]) + onMat; // with contacts named, each frame rests on them (steady 'all': one height still, for hands or feet held on a chair)
       for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
     } else {
       rig.holder.position.set(0, 0, 0); rig.holder.updateMatrixWorld(true);
@@ -797,9 +803,27 @@ export class Stage {
   }
   buildProps(box, s) { // kit the move uses, sized and placed against the body at the start of the move
     const ex = this.run, rig = this.rig;
+    const atTime = t => { // the body as it is at time t of the move
+      const i = Math.round(((t || 0) / this.dur) * (this.samples.length - 1));
+      rig.apply(fitPose(poseAt(ex, t || 0), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); };
+    const BACK = { 'x-': 0, 'x+': Math.PI, 'z+': Math.PI / 2, 'z-': -Math.PI / 2 };
     for (const pr of ex.props || []) {
       const P = { ...pr };
-      if (pr.type === 'chair') {
+      if (pr.type === 'chair' && pr.on) { // the seat under the parts resting on it at time t (a seat, a foot, the hands); back: where the backrest is
+        atTime(pr.t); const R = rig.floorByRegion(), pts = pr.on.map(r => R[r]).filter(Boolean), y = Math.min(...pts.map(v => v.y)) + (pr.dy || 0) * s; // dy: up or down from there
+        const x = pts.reduce((a, v) => a + v.x, 0) / pts.length, z = pts.reduce((a, v) => a + v.z, 0) / pts.length;
+        P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(x + (pr.dx || 0) * s, 0, z + (pr.dz || 0) * s); P.obj.rotation.y = BACK[pr.back || 'x-'];
+      } else if (pr.type === 'wall') { // a wall touching the body at time t: in front of it (the hands, the forearms) or behind it (the back, the seat)
+        atTime(pr.t); const b = new THREE.Box3().setFromObject(rig.holder, true), back = pr.side === 'back', E = rig.extremeByRegion('x', back ? -1 : 1), X = (pr.place || pr.on || Object.keys(E)).map(r => E[r]).filter(Boolean).map(v => v.x); // the parts that touch it (or the body's own surface: the box also holds the hidden dumbbells)
+        const x = back ? Math.min(...X) : Math.max(...X);
+        P.obj = buildWall(s); P.obj.position.set(x, 0, 0); P.obj.rotation.y = back ? Math.PI : 0; P.obj.userData.x = x;
+        box.union(new THREE.Box3(V(x - .02 * s, 0, -.3 * s), V(x + .08 * s, b.max.y, .3 * s)));
+      } else if (pr.type === 'door') { // a door frame with the forearm of arm on its casing at time t; the body stands in the opening
+        atTime(pr.t); const F = rig.info.found, e = wpos(F['lowArm' + pr.arm]), k = Math.sign(e.z) || 1, open = .84;
+        const x = rig.extremeByRegion('x', 1)['foreArm' + pr.arm].x, zin = e.z - k * .1 * s;
+        P.obj = buildDoor(s, open); P.obj.position.set(x, 0, zin - k * open / 2 * s); P.obj.userData.x = x;
+        box.union(new THREE.Box3(V(x - .02 * s, 0, zin - k * .2 * s), V(x + .14 * s, 2.0 * s, zin + k * .2 * s)));
+      } else if (pr.type === 'chair') {
         rig.apply(fitPose(poseAt(ex, 0), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[0].slice(0, 3)); rig.holder.updateMatrixWorld(true);
         const r = rig.floorByRegion(), heels = [r.footL, r.footR].filter(Boolean), y = Math.min(...heels.map(v => v.y)), x = heels.reduce((a, v) => a + v.x, 0) / heels.length;
         P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(x + (pr.dx || .1) * s, 0, 0); P.obj.rotation.y = Math.PI; // seat faces the body
@@ -815,6 +839,7 @@ export class Stage {
       if (!P.obj) continue;
       this.props.add(P.obj); this.propList.push(P);
       if (pr.type === 'chair') { P.obj.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(P.obj)); }
+      if (pr.type === 'wall' || pr.type === 'door') P.obj.updateMatrixWorld(true);
     }
     this.updateProps();
   }

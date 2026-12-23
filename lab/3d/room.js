@@ -210,6 +210,20 @@ export function buildChair(s, seatY = .45 * s) {
   box(.025, .04 * s, .4, -half, seatY + .16 * s, 0);
   return shadowed(g);
 }
+// a section of painted wall, 1.4 m wide and 2.1 m high, 8 cm thick: its face is the plane x = 0, the wall itself lies toward +X
+export function buildWall(s) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(.08 * s, 2.1 * s, 1.4 * s), new THREE.MeshStandardMaterial({ color: 0xf3efe8, roughness: .9 }));
+  m.position.set(.04 * s, 1.05 * s, 0); const g = new THREE.Group(); g.add(m); return shadowed(g);
+}
+// a door frame: an opening (open wide, 2.05 m high) between two short pieces of wall, with a wooden casing; the face is x = 0
+export function buildDoor(s, open = .84) {
+  const g = new THREE.Group(), wall = new THREE.MeshStandardMaterial({ color: 0xf3efe8, roughness: .9 }), wood = new THREE.MeshStandardMaterial({ color: 0xd9c7a6, roughness: .7 });
+  const box = (mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), mat); m.position.set(x * s, y * s, z * s); g.add(m); };
+  const o = open / 2, side = .45, H = 2.05, top = 2.3;
+  for (const k of [-1, 1]) { box(wall, .12, top, side, .06, top / 2, k * (o + side / 2)); box(wood, .14, H, .07, .07, H / 2, k * (o + .035)); }
+  box(wall, .12, top - H, open, .06, (top + H) / 2, 0); box(wood, .14, .07, open + .14, .07, H + .035, 0);
+  return shadowed(g);
+}
 // a foam yoga block, 23 × 15 × 10 cm; its width (X) is stretched to fit the gap it is squeezed into
 export function buildBlock(s) {
   const w = .10 * s, m = new THREE.Mesh(new THREE.BoxGeometry(w, .23 * s, .15 * s), new THREE.MeshStandardMaterial({ color: 0x8e7cc3, roughness: .95 }));

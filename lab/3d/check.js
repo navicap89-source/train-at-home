@@ -3,7 +3,7 @@
 //  contact  body parts that should stay on the mat but lift off or sink in, or slide along it
 //  overlap  body parts passing into each other (simple capsules round the bones)
 //  joints   knees and elbows bent past their range or the wrong way, hips and neck beyond normal limits
-//  props    heels off the chair seat
+//  props    parts off the chair seat (the heels, or what the chair's on names), off a wall or door frame, or through one
 //  loop     the last key differs from the first, so the loop jumps
 import { THREE, EXERCISES, fitPose, poseAt } from './lab.js';
 const V3 = THREE.Vector3, deg = r => r * 180 / Math.PI;
@@ -31,7 +31,8 @@ export function checkClip(stage, id) {
   for (const [, p] of K) for (const k in k0) if (!p[k]) add('keys', `a key is missing "${k}"`);
   const contact = ex.contact || [], touch = new Set((ex.touch || []).flatMap(t => [t, t.split('-').reverse().join('-')]));
   const gaps = {}, slide = {}, over = {}, joints = {}, N = stage.samples.length - 1, chair = stage.propList && stage.propList.find(p => p.type === 'chair');
-  let seatGap = 0;
+  let seatGap = 0; const seatOn = chair && (chair.on || ['footL', 'footR']), inWin = (P, t) => !P.when || (t >= P.when[0] - 1e-6 && t <= P.when[1] + 1e-6);
+  const walls = (stage.propList || []).filter(p => p.type === 'wall' || p.type === 'door'), wallGap = {}, wallIn = {};
   for (let i = 0; i <= N; i++) {
     const t = stage.dur * i / N, p = fitPose(poseAt(run, t), rig.dims, ex.pin, ex.bendArms);
     rig.apply(p); rig.holder.position.set(...stage.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true);
@@ -39,7 +40,15 @@ export function checkClip(stage, id) {
     for (const r of contact) { const v = R[r]; if (!v) continue; const g = v.y - matTop; gaps[r] = gaps[r] || [1e9, -1e9]; gaps[r][0] = Math.min(gaps[r][0], g); gaps[r][1] = Math.max(gaps[r][1], g);
       const j = JOINT[r]; if (j && p[j]) { slide[r] = slide[r] || []; slide[r].push(p[j].clone()); } }
     for (const r in R) if (R[r].y < matTop - .012 * s) add('sinks', `${r} goes ${Math.round((matTop - R[r].y) * 100)} cm into the mat at ${t.toFixed(1)} s`);
-    if (chair) { const sy = chair.obj.userData.seatY, f = [R.footL, R.footR].filter(Boolean); for (const v of f) seatGap = Math.max(seatGap, Math.abs(v.y - sy)); }
+    if (chair && inWin(chair, t)) { const sy = chair.obj.userData.seatY, f = seatOn.map(r => R[r]).filter(Boolean); for (const v of f) seatGap = Math.max(seatGap, Math.abs(v.y - sy)); }
+    // a front wall (or door) faces -X, a back wall +X: the parts named in on stay on it, and nothing goes through it
+    // (in a doorway the body stands in the opening: only the arm on the casing is checked)
+    for (const W of walls) {
+      const sg = W.side === 'back' ? -1 : 1, X = rig.extremeByRegion('x', sg), x0 = W.obj.userData.x;
+      const on = W.on || (W.type === 'door' ? ['foreArm' + W.arm] : []);
+      if (inWin(W, t)) for (const r of on) if (X[r]) wallGap[r] = Math.max(wallGap[r] || 0, Math.abs(X[r].x - x0));
+      for (const r in X) { const d = sg * (X[r].x - x0); if (W.type === 'door' && !on.includes(r)) continue; if (d > .015 * s) wallIn[r] = Math.max(wallIn[r] || 0, d); }
+    }
     // overlap between body parts (pose space, scaled to this body)
     const sc = (rig.dims.thigh + rig.dims.shin) / .92;
     for (let a = 0; a < SEGS.length; a++) for (let b = a + 1; b < SEGS.length; b++) {
@@ -75,7 +84,9 @@ export function checkClip(stage, id) {
   const L = ex.limits || {}; // a clip can widen a limit where the move really goes there (sitting back on the heels)
   for (const sd of ['L', 'R']) { lim('knee' + sd, ...(L.knee || [25, 181]), 'inner angle'); lim('elbow' + sd, ...(L.elbow || [25, 181]), 'inner angle'); lim('hip' + sd, ...(L.hip || [-30, 150]), 'bend'); lim('hipOut' + sd, ...(L.hipOut || [0, 85]), 'out to the side'); }
   lim('neck', 0, 70, 'bend');
-  if (chair && seatGap > .025 * s) add('chair', `heels sit ${Math.round(seatGap * 100)} cm off the seat`);
+  if (chair && seatGap > .025 * s) add('chair', `${chair.on ? chair.on.join('/') : 'heels'} sit ${Math.round(seatGap * 100)} cm off the seat`);
+  for (const r in wallGap) if (wallGap[r] > .025 * s) add('wall ' + r, `comes ${Math.round(wallGap[r] * 100)} cm off the wall`);
+  for (const r in wallIn) add('through ' + r, `goes ${Math.round(wallIn[r] * 100)} cm into the wall`);
   out.stats = { joints: Object.fromEntries(Object.entries(joints).map(([k, v]) => [k, v.map(Math.round)])), gaps: Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, v.map(x => +(x * 100).toFixed(1))])) };
   return out;
 }

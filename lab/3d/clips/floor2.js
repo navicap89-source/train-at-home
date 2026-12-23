@@ -217,3 +217,4 @@ export default {
     contact: ['footL', 'footR'], touch: ['handL-handR', 'foreArmL-foreArmR', 'foreArmL-handR', 'handL-foreArmR'],
     keys: [[0, coMid], [.4, coMid], [2.0, coLeft], [2.8, coLeft], [4.4, coMid], [4.8, coMid], [6.4, mirror(coLeft)], [7.2, mirror(coLeft)], [8.8, coMid]] },
 };
+export { rot, turn };
