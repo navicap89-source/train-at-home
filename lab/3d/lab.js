@@ -1,7 +1,8 @@
 // 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
 import * as THREE from './vendor/three-lab.min.js';
 const { GLTFLoader, OrbitControls } = THREE;
-import { buildRoom, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell, buildWall, buildDoor } from './room.js';
+import { buildRoom, buildDiorama, setLookMode, PAL, clayMat, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell, buildWall, buildDoor } from './room.js';
+import { RoomEnvironment } from './vendor/three-extras.min.js';
 import { V, mirror, pose } from './kit.js';
 import FLOOR_BACK from './clips/floor-back.js';
 import KNEELING from './clips/kneeling.js';
@@ -671,15 +672,49 @@ export class Stage {
     this.actor = new THREE.Group(); this.scene.add(this.actor); // holds the character and the kit; mirrored to show the other side
     this.props = new THREE.Group(); this.actor.add(this.props);
     if (this.useRoom) { this.room = buildRoom(); this.scene.add(this.room.group); this.ground.visible = false; this.floor.visible = false; }
+    this.look = 'classic'; this.ao = false; this.bg = bg;
     this.applyLight();
     this.time = 0; this.speed = 1; this.playing = true; this.view = 'angle'; this.dirty = true; this.fps = 0;
     this.last = performance.now(); this._frames = 0; this._fpsT = this.last;
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     const loop = now => { requestAnimationFrame(loop); this.tick(now); }; requestAnimationFrame(loop);
   }
+  // the look: 'classic' (the original room) or 'clay' (soft matte plastic on a floating diorama, studio light);
+  // ao: soft shading where things meet (screen-space ambient occlusion), clay look only, loaded when first asked for
+  setLook(look, ao = this.ao) {
+    const was = this.look; this.look = look; this.ao = !!ao; setLookMode(look);
+    const r = this.renderer, clay = look === 'clay';
+    if (was !== look && this.useRoom) {
+      if (this.room) this.scene.remove(this.room.group);
+      this.room = clay ? buildDiorama() : buildRoom(); this.scene.add(this.room.group);
+    }
+    r.toneMapping = clay ? THREE.NeutralToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 1;
+    if (clay && !this.envTex) { const pm = new THREE.PMREMGenerator(r); this.envTex = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); }
+    this.scene.environment = clay ? this.envTex : null;
+    this.scene.background = clay ? new THREE.Color(PAL.bg) : null;
+    r.shadowMap.needsUpdate = true; this.scene.traverse(o => { if (o.material && o.material.isMaterial) o.material.needsUpdate = true; });
+    this.sun.shadow.mapSize.set(clay ? 2048 : 1024, clay ? 2048 : 1024); this.sun.shadow.radius = clay ? 4 : 1;
+    if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
+    this.mat.material.roughness = clay ? .8 : .9;
+    if (this.rig) this.dressKit(this.rig);
+    if (clay && this.ao && !this.composer && !this._aoLoading) this._aoLoading = import('./vendor/three-ao.min.js').then(m => this.makeComposer(m)).catch(e => { console.warn('soft shading unavailable', e); this.ao = false; });
+    this.applyLight(); this.prepare(); this.dirty = true;
+  }
+  makeComposer(m) {
+    const r = this.renderer, w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300, c = new m.EffectComposer(r);
+    const ao = this.aoPass = new m.N8AOPass(this.scene, this.camera, w, h);
+    Object.assign(ao.configuration, { aoRadius: .7, distanceFalloff: 1, intensity: 3.5, color: new THREE.Color(0, 0, 0), gammaCorrection: false, halfRes: (devicePixelRatio || 1) > 1.5 });
+    ao.setQualityMode('Medium'); c.addPass(ao); c.addPass(new m.OutputPass());
+    c.setPixelRatio(r.getPixelRatio()); c.setSize(w, h); this.composer = c; this.dirty = true;
+  }
+  // the character's own dumbbells follow the look
+  dressKit(rig) {
+    for (const d of rig.dumbbells || []) d.traverse(o => { if (!o.isMesh) return; o.userData.mat0 = o.userData.mat0 || o.material;
+      o.material = this.look === 'clay' ? (o.geometry.parameters && o.geometry.parameters.radiusTop < .03 ? clayMat(PAL.steel, .45) : clayMat(PAL.blue, .5)) : o.userData.mat0; });
+  }
   setBackground(c) {
     this.ground.material.color.set(c);
-    if (this.useRoom) { const h = {}; new THREE.Color(c).getHSL(h); this.mat.material.color.setHSL(h.h, Math.min(.3, h.s + .1), .6); } // mat takes the move's colour
+    if (this.useRoom) { const h = {}; new THREE.Color(c).getHSL(h); this.mat.material.color.setHSL(h.h, this.look === 'clay' ? Math.min(.45, h.s + .2) : Math.min(.3, h.s + .1), this.look === 'clay' ? .7 : .6); } // mat takes the move's colour
     this.dirty = true;
   }
   // light the room for an hour of the day (0–24); null follows the clock
@@ -690,17 +725,20 @@ export class Stage {
     this.sun.color.copy(L.key[0]); this.sun.intensity = L.key[1];
     this.win.color.copy(L.sun[0]); this.win.intensity = this.useRoom ? L.sun[1] * .8 : 0;
     this.top.intensity = .2 + L.hemi[2] * .08;
+    if (this.look === 'clay') { // studio light: the environment does most of the fill, the key stays soft
+      this.hemi.intensity *= .22; this.sun.intensity *= 1.05; this.scene.environmentIntensity = .12 + .26 * Math.min(1, L.hemi[2] / 1.6); }
     if (this.room) this.room.update(L);
     this.dirty = true;
   }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+    if (this.composer) this.composer.setSize(w, h);
     if (this.box) this.setView(this.view, true);
   }
   setCharacter(rig) {
     if (this.rig) this.actor.remove(this.rig.holder);
-    this.rig = rig; this.actor.add(rig.holder); this.prepare();
+    this.rig = rig; this.actor.add(rig.holder); this.dressKit(rig); this.prepare();
   }
   setExercise(id) { this.ex = EXERCISES[id]; this.time = 0; this.prepare(); }
   // per-side moves: a clip works one side (ex.side, 'L' unless it says 'R'); mirror it to show the other
@@ -739,8 +777,11 @@ export class Stage {
     this.box = box; this.scale = s;
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
     this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .003, 0);
-    if (this.room) { this.room.group.scale.setScalar(s); this.room.group.position.set(c.x, 0, c.z); }
-    const R = sz.length();
+    if (this.room) { const g = this.room.group; g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.useWall) { g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; }); }
+      const W = this.look === 'clay' && this.room.useWall && (this.propList || []).find(P => P.type === 'wall');
+      if (W) { this.room.useWall(W.obj.userData.x, W.side, s, c.z); W.obj.visible = false; }
+      if (this.room.hideDecor) this.room.hideDecor((this.propList || []).some(P => P.type === 'door')); } // the diorama's own wall stands in for the kit's
+    const R = this.look === 'clay' && this.room ? Math.max(sz.length(), this.room.size * s * .8) : sz.length(); // in the diorama, the sun's shadow covers the whole tile
     this.sun.position.set(c.x + R * .6, R * 2.2, c.z + R * 1.1); this.sun.target.position.copy(c);
     const sc = this.sun.shadow.camera; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = .01; sc.far = R * 6; sc.updateProjectionMatrix();
     this.win.position.set(c.x - R * 1.2, R * 1.6, c.z - R * 1.8); this.win.target.position.copy(c);
@@ -887,7 +928,7 @@ export class Stage {
     const fx = this.ex ? this.ex.frontDir : V(1, .15, 0);
     const dir = { angle: V(.95, .62, 1.35), side: V(0, .14, 1), front: fx.clone(), top: V(0, 1, .001) }[v].normalize();
     const vf = THREE.MathUtils.degToRad(this.camera.fov) / 2, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
-    const dist = r / Math.sin(Math.min(vf, hf)) * .92;
+    const dist = r / Math.sin(Math.min(vf, hf)) * .92 * (this.look === 'clay' ? 1.3 : 1); // the clay look stands back a little, to show the diorama
     const to = c.clone().add(dir.multiplyScalar(dist));
     this.controls.minDistance = dist * .35; this.controls.maxDistance = dist * 2.5;
     if (instant) { this.camera.position.copy(to); this.controls.target.copy(c); this.controls.update(); this.camAnim = null; }
@@ -916,7 +957,10 @@ export class Stage {
         if (mz < 0) { this.actor.scale.z = mz; this.actor.updateMatrixWorld(true); }
       }
     }
-    if (this.dirty) { this.renderer.render(this.scene, this.camera); this.dirty = false; this._frames++; }
+    if (this.dirty) {
+      if (this.room && this.room.tick) { this.room.group.updateMatrixWorld(true); this.room.tick(this.camera, this.controls.target); }
+      if (this.composer && this.ao && this.look === 'clay') this.composer.render(); else this.renderer.render(this.scene, this.camera);
+      this.dirty = false; this._frames++; }
     if (now - this._fpsT > 1000) { this.fps = Math.round(this._frames * 1000 / (now - this._fpsT)); this._frames = 0; this._fpsT = now; this.onfps && this.onfps(this.fps); }
   }
 }

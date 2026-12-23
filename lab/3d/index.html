@@ -55,6 +55,8 @@ details p,details li{color:var(--mut);font-size:.92rem}
 
   <div class="chips" id="exSeg"></div>
   <div class="row"><button class="chip" id="play">Pause</button><button class="chip" data-speed=".5">Slow</button><button class="chip on" data-speed="1">Normal</button></div>
+  <div class="lbl">Look</div>
+  <div class="row" id="looks"><button class="chip" data-look="classic">Classic room</button><button class="chip" data-look="clay">Clay diorama</button><button class="chip" id="ao">Soft shading</button></div>
   <div class="lbl">Time of day</div>
   <div class="row" id="tod" style="align-items:center;gap:10px"><span id="todv" style="min-width:44px">now</span><input type="range" id="todr" min="0" max="24" step=".25" style="flex:1"><button class="chip on" id="todnow">Now</button></div>
   <div class="lbl">View</div>
@@ -159,6 +161,15 @@ $('stage').addEventListener('pointerdown', () => $('hint').style.opacity = 0, { 
 renderEx(); stage.setExercise(st.ex); await renderChars(); useChar(st.char);
 navigator.storage && navigator.storage.persist && navigator.storage.persist();
 window.__lab = { stage };
+
+// look: the original room, or the clay diorama (soft shading is for the clay look)
+{ const paint = () => { document.querySelectorAll('#looks [data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === stage.look));
+    const a = document.getElementById('ao'); a.classList.toggle('on', stage.ao); a.disabled = stage.look !== 'clay'; a.style.opacity = stage.look === 'clay' ? '' : .45; };
+  document.getElementById('looks').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'ao') { if (stage.look !== 'clay') return; st.ao = !stage.ao; stage.setLook(stage.look, st.ao); }
+    else { st.look = b.dataset.look; stage.setLook(st.look, st.ao !== false); }
+    save(); paint(); });
+  stage.setLook(st.look || 'classic', st.ao !== false); paint(); }
 
 // time of day: drag to preview, Now follows the clock
 { const r = document.getElementById('todr'), v = document.getElementById('todv'), n = document.getElementById('todnow');
