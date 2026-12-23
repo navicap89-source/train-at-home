@@ -220,3 +220,20 @@ export function buildBand(s, color = 0x2e9b5f) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .05 * s, 40, 1, true), new THREE.MeshStandardMaterial({ color, roughness: .6, side: THREE.DoubleSide }));
   const g = new THREE.Group(); g.add(m); return shadowed(g);
 }
+
+// a kettlebell (about 10 kg): the grip of the handle sits at the origin along X, the bell hangs toward -Y
+export function buildKettlebell(s) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: .55, metalness: .25 }), g = new THREE.Group();
+  const r = .085 * s, hr = .05 * s;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(hr, .011 * s, 10, 24, Math.PI), mat); handle.position.y = -hr; g.add(handle);
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat); bell.scale.y = .92; bell.position.y = -hr - r * .92; g.add(bell);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(r * .55, r * .55, .012 * s, 20), mat); foot.position.y = -hr - r * 1.8; g.add(foot);
+  return shadowed(g);
+}
+// one dumbbell for a two-hand hold: the handle runs along Y
+export function buildDumbbell(s) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: .5, metalness: .3 }), g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(.016 * s, .016 * s, .2 * s, 12), mat));
+  for (const e of [-1, 1]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.05 * s, .05 * s, .045 * s, 18), mat); pl.position.y = e * .115 * s; g.add(pl); }
+  return shadowed(g);
+}

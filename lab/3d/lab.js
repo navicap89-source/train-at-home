@@ -1,9 +1,10 @@
 // 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
 import * as THREE from './vendor/three-lab.min.js';
 const { GLTFLoader, OrbitControls } = THREE;
-import { buildRoom, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand } from './room.js';
+import { buildRoom, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell } from './room.js';
 import { V, mirror, pose } from './kit.js';
 import FLOOR_BACK from './clips/floor-back.js';
+import KNEELING from './clips/kneeling.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -30,8 +31,8 @@ const bridgeUp = pose(bridgeDown, {
 // Bird dog: on hands and knees, head toward +X, face down. Character's left is -Z.
 const birdTable = {
   P: V(0, .53, 0), C: V(.5, .55, 0), H: V(.68, .61, 0), pL: V(0, 0, 1), pR: V(0, 0, -1), // palms face the midline: no forearm roll needed
-  sL: V(.5, .55, -.18), eL: V(.5, .29, -.17), wL: V(.5, .03, -.16), fL: V(.6, .01, -.16),
-  sR: V(.5, .55, .18), eR: V(.5, .29, .17), wR: V(.5, .03, .16), fR: V(.6, .01, .16),
+  sL: V(.5, .55, -.18), eL: V(.5, .33, -.17), wL: V(.5, .10, -.16), fL: V(.6, .095, -.16),
+  sR: V(.5, .55, .18), eR: V(.5, .33, .17), wR: V(.5, .10, .16), fR: V(.6, .095, .16),
   hL: V(0, .53, -.1), kL: V(0, .08, -.1), aL: V(-.45, .06, -.1), tL: V(-.6, .04, -.1),
   hR: V(0, .53, .1), kR: V(0, .08, .1), aR: V(-.45, .06, .1), tR: V(-.6, .04, .1),
 };
@@ -165,7 +166,7 @@ export const EXERCISES = {
   },
   catcow: {
     name: 'Cat-cow', cue: 'Inhale: belly drops, look forward. Exhale: round the back up.',
-    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 6.0, steady: true,
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 6.0, steady: true, contact: ['shinL', 'shinR', 'footL', 'footR', 'handL', 'handR'], hands: 'flat',
     keys: [[0, table], [.3, table], [2.3, cow], [3.1, cow], [5.6, cat], [6.4, cat], [8.4, table]],
   },
   twist: {
@@ -180,18 +181,23 @@ export const EXERCISES = {
   },
   birddog: {
     name: 'Bird dog', cue: 'Reach long through the opposite hand and heel – keep the hips level.',
-    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.6, steady: true,
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.6, steady: true, hands: 'flat',
     keys: [[0, birdTable], [.4, birdTable], [1.9, birdReach], [3.4, birdReach], [4.7, birdTable], [5.1, birdTable],
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK); // batch 1: moves lying on the back
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [t0, a] = K[i], [t1, b] = K[i + 1], f = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))));
   const o = {}; for (const k in a) o[k] = a[k].clone().lerp(b[k], f);
+  if (ex.adj) { // the clean-up's offsets for this body, blended straight between the times it measured
+    const A = ex.adj; let j = 0; while (j < A.length - 2 && t > A[j + 1][0]) j++;
+    const [u0, d0] = A[j], [u1, d1] = A[j + 1], g = Math.min(1, Math.max(0, (t - u0) / (u1 - u0 || 1)));
+    for (const k in d0) o[k].addScaledVector(d0[k], 1 - g); for (const k in d1) o[k].addScaledVector(d1[k], g);
+  }
   return o;
 }
 
@@ -215,11 +221,15 @@ export function fitPose(p0, D, pins) { // pins: joints held where the pose puts 
   const low = k => p0[k].y < LOW || !!(pins && pins.includes(k)), shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
   // legs: a kneeling knee sets the hip height; a planted foot bends the knee to reach it
   const dys = [];
-  for (const s of ['L', 'R']) if (low('k' + s) && dirTo(p['k' + s], p['h' + s]).y > .7) dys.push(p['k' + s].y + dirTo(p['k' + s], p['h' + s]).y * D.thigh - p['h' + s].y);
+  for (const s of ['L', 'R']) { // the hip sits a thigh's length from the knee, keeping its distance along the floor (upright, or sitting back toward the heels)
+    const k = p['k' + s], h = p['h' + s], d = dirTo(k, h); if (!low('k' + s) || d.y <= .2) continue;
+    const across = Math.hypot(h.x - k.x, h.z - k.z);
+    dys.push(k.y + (across < D.thigh * .98 ? Math.sqrt(D.thigh * D.thigh - across * across) : d.y * D.thigh) - h.y);
+  }
   if (dys.length) {
     const dy = dys.reduce((a, b) => a + b) / dys.length;
     shift(['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
-    for (const s of ['L', 'R']) if (!low('k' + s)) shift(['k' + s, 'a' + s, 't' + s], dy);
+    for (const s of ['L', 'R']) if (!low('k' + s)) shift(low('a' + s) ? ['k' + s] : ['k' + s, 'a' + s, 't' + s], dy); // a planted front foot stays put
   }
   for (const s of ['L', 'R']) {
     const h = p['h' + s], k = p['k' + s], a = p['a' + s], t = p['t' + s], ta = t.clone().sub(a);
@@ -515,7 +525,7 @@ export class Rig {
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.prop = true; } });
       g.position.copy(w0.clone().add(tip.clone().sub(w0).multiplyScalar(.5)));
       g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), across);
-      this.holder.add(g); g.updateMatrixWorld(true); hand.attach(g); g.visible = false; this.dumbbells.push(g);
+      this.holder.add(g); g.updateMatrixWorld(true); hand.attach(g); g.visible = false; g.userData.side = s; this.dumbbells.push(g);
     }
     // detached feet follow the tip of their lower leg
     for (const j of J) if (j.detachedFrom) { const lj = J.find(x => x.obj === j.detachedFrom); j.legTip = lj && lj.tipLocal; }
@@ -647,8 +657,8 @@ export class Stage {
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.002; this.scene.add(ground); this.ground = ground; // hides anything that pokes below the floor
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .16 })); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
     this.mat = new THREE.Mesh(new THREE.BoxGeometry(1, .006, 1), new THREE.MeshStandardMaterial({ color: 0x9db8a4, roughness: .9, map: matMap() })); this.mat.receiveShadow = true; this.scene.add(this.mat);
-    this.props = new THREE.Group(); this.scene.add(this.props);
-    this.actor = new THREE.Group(); this.scene.add(this.actor); // holds the character; mirrored to show the other side
+    this.actor = new THREE.Group(); this.scene.add(this.actor); // holds the character and the kit; mirrored to show the other side
+    this.props = new THREE.Group(); this.actor.add(this.props);
     if (this.useRoom) { this.room = buildRoom(); this.scene.add(this.room.group); this.ground.visible = false; this.floor.visible = false; }
     this.applyLight();
     this.time = 0; this.speed = 1; this.playing = true; this.view = 'angle'; this.dirty = true; this.fps = 0;
@@ -688,10 +698,10 @@ export class Stage {
   prepare() {
     const rig = this.rig; if (!rig || !this.ex) return;
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
+    const h0 = this.ex.hands; rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: 'relax', R: 'relax', ...(h0 || {}) }; // before the clean-up, which measures the hands
     const ex = this.run = rig.ok ? this.pinToMat(this.ex) : this.ex; // the clip as played on this body
     this.dur = ex.keys[ex.keys.length - 1][0];
-    if (rig.dumbbells) rig.dumbbells.forEach(d => d.visible = !!ex.db);
-    rig.hands = typeof ex.hands === 'string' ? { L: ex.hands, R: ex.hands } : { L: 'relax', R: 'relax', ...(ex.hands || {}) };
+    if (rig.dumbbells) rig.dumbbells.forEach(d => d.visible = ex.db === true || ex.db === d.userData.side); // db: true for both hands, 'L' or 'R' for one
     this.props.clear(); this.propList = [];
     const s = rig.height / 1.75, box = new THREE.Box3(); this.samples = [];
     if (rig.ok) {
@@ -706,7 +716,7 @@ export class Stage {
       // moves on hands and knees keep one steady height (no bobbing); lying moves rest each frame on the mat
       const lift = -Math.min(...this.samples.map(x => x[3]));
       const onMat = ex.mat ? .006 : 0;
-      for (const x of this.samples) x[1] += (ex.steady ? lift : -x[3]) + onMat;
+      for (const x of this.samples) x[1] += (ex.steady && !ex.contact ? lift : -x[3]) + onMat; // with contacts named, each frame rests on them
       for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims, ex.pin)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
     } else {
       rig.holder.position.set(0, 0, 0); rig.holder.updateMatrixWorld(true);
@@ -732,36 +742,48 @@ export class Stage {
   pinToMat(ex) {
     const rig = this.rig, C = ex.contact; if (!C || !C.length) return ex;
     const sc = (rig.dims.thigh + rig.dims.shin) / REF_LEG, done = new Map(), on = r => C.includes(r);
-    const SMALL = { head: ['H'], handL: ['wL', 'fL'], handR: ['wR', 'fR'], foreArmL: ['eL', 'wL', 'fL'], foreArmR: ['eR', 'wR', 'fR'] };
-    const down = (q, keys, g) => { for (const k of keys) if (q[k]) q[k] = q[k].clone().setY(q[k].y - g / sc); };
+    const PARTS = { head: ['H'], handL: ['wL', 'fL'], handR: ['wR', 'fR'], foreArmL: ['eL', 'wL', 'fL'], foreArmR: ['eR', 'wR', 'fR'], footL: ['aL', 'tL'], footR: ['aR', 'tR'] };
+    const Y0 = (R, r) => R[r] ? R[r].y : 0;
+    let adj, k0; // how far each joint has been moved, capped so a part that cannot reach the mat is left alone rather than chased
+    // a planted knee, foot, elbow or hand (below LOW) stays planted, and a raised one stays raised: fitPose treats the two differently
+    const move = (q, keys, g, cap = .06) => { for (const k of keys) if (q[k]) { const a = adj[k] || 0; let n = Math.max(-cap, Math.min(cap, a - g / sc));
+      if (/^[kawe][LR]$/.test(k)) n = k0[k].y < LOW ? Math.min(n, LOW - .002 - k0[k].y) : Math.max(n, LOW + .002 - k0[k].y);
+      q[k] = q[k].clone().setY(q[k].y + n - a); adj[k] = n; } };
+    // the pose's floor is y = 0: the holder puts the pelvis where the pose says, so each part's gap is its own height
     const fix = p0 => {
-      if (done.has(p0)) return done.get(p0);
-      const q = pose(p0, {}); let ref = 0;
-      for (let it = 0; it < 8; it++) {
+      const q = pose(p0, {}); adj = {}; k0 = p0;
+      for (let it = 0; it < 16; it++) {
         const p = fitPose(q, rig.dims, ex.pin); rig.apply(p); const hp = wpos(rig.pelvis);
         rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
-        const R = rig.floorByRegion(), Y = r => R[r] ? R[r].y : Infinity;
-        // the floor level is set by what carries the body: the back, the seat and the feet on the mat
-        ref = Math.min(on('torso') ? Y('torso') : Infinity, Y('pelvis'), on('footL') ? Y('footL') : Infinity, on('footR') ? Y('footR') : Infinity);
-        if (!isFinite(ref)) ref = Math.min(...C.map(Y));
-        let moved = false; const g = r => Y(r) - ref;
-        if (on('torso') && g('torso') > .003) { // tip the upper body down about the pelvis; arms with hands on the floor re-bend at the elbow
-          const d = g('torso'); moved = true; down(q, ['C', 'H', 'sL', 'sR'], d); if (q.M) q.M = q.M.clone().setY(q.M.y - d * .5 / sc);
-          for (const sd of ['L', 'R']) if (p0['w' + sd].y >= .12) down(q, ['e' + sd, 'w' + sd, 'f' + sd], d);
-        } else if (g('pelvis') > .003 && g('pelvis') < .04 * sc) { // a seat that is nearly down goes down (not a bridge, where it is high on purpose)
-          const d = g('pelvis'); moved = true; down(q, ['P', 'hL', 'hR'], d); if (q.M) q.M = q.M.clone().setY(q.M.y - d * .5 / sc);
+        const R = rig.floorByRegion(), legsUp = !ex.pin && !['shinL', 'shinR', 'footL', 'footR'].some(on), seat = legsUp && Y0(R, 'pelvis') < 0 ? Y0(R, 'pelvis') : 0;
+        const Y = r => R[r] ? R[r].y - (r === 'torso' ? seat : 0) : NaN, off = (r, d) => !isNaN(d) && (on(r) ? Math.abs(d) > .003 : d < -.003); // lying with the legs up, the back lies level with the seat
+        let moved = false;
+        if (on('torso') && off('torso', Y('torso'))) { // lying: tip the upper body about the pelvis; arms on the floor re-bend at the elbow
+          const d = Y('torso'); moved = true; move(q, ['C', 'H', 'sL', 'sR'], d); if (q.M) move(q, ['M'], d * .5);
+          for (const sd of ['L', 'R']) if (p0['w' + sd].y >= .12) move(q, ['e' + sd, 'w' + sd, 'f' + sd], d);
+        } else if (ex.pin && Y('pelvis') < -.003) { // feet held up on a chair: a seat in the floor comes up (the knees follow the held feet)
+          const d = Y('pelvis'); moved = true; move(q, ['P', 'hL', 'hR'], d); if (q.M) move(q, ['M'], d * .5);
+        } else if (Y('pelvis') > .003 && Y('pelvis') < .04 * sc && !on('shinL') && !on('shinR')) { // a seat that is nearly down goes down (a bridge is high on purpose)
+          const d = Y('pelvis'); moved = true; move(q, ['P', 'hL', 'hR'], d); if (q.M) move(q, ['M'], d * .5);
         }
-        for (const sd of ['L', 'R']) if (on('foot' + sd) && Math.abs(g('foot' + sd)) > .003) { moved = true; down(q, ['a' + sd, 't' + sd], g('foot' + sd)); }
-        if (!moved) for (const r in SMALL) { if (!R[r]) continue; const d = g(r);
-          if (on(r) ? Math.abs(d) > .003 : d < -.003) { moved = true; down(q, SMALL[r], d); } }
+        for (const sd of ['L', 'R']) { // a kneeling knee: move the knee, and the hips with it where the thigh is not upright (fitPose sets the hips from an upright one)
+          const d = Y('shin' + sd); if (!on('shin' + sd) || !off('shin' + sd, d)) continue; moved = true; move(q, ['k' + sd], d, .1);
+          const th = q['h' + sd].clone().sub(q['k' + sd]).normalize();
+          if (th.y < .7) move(q, ['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', ...['L', 'R'].flatMap(a => on('hand' + a) || on('foreArm' + a) ? [] : ['e' + a, 'w' + a, 'f' + a])], d * .5, .1);
+        }
+        for (const r in PARTS) { const d = Y(r); if (off(r, d)) { moved = true; move(q, PARTS[r], d, /^hand|^foreArm/.test(r) ? .08 : .06); } }
         if (!moved) break;
       }
-      const out = { q, ref }; done.set(p0, out); return out;
+      return q;
     };
-    const keys = ex.keys.map(([t, p]) => [t, fix(p)]), ref0 = keys[0][1].ref;
-    // pinned joints (heels on a chair) keep the same height above the floor, wherever the body rests on the mat
-    if (ex.pin) for (const [, o] of keys) if (!o.pinned) { o.pinned = true; for (const k of ex.pin) if (o.q[k]) o.q[k] = o.q[k].clone().setY(o.q[k].y + (o.ref - ref0) / sc); }
-    return { ...ex, keys: keys.map(([t, o]) => [t, o.q]) };
+    // measure at each key and halfway between keys (a hand can dip below the knees mid-move); play the raw keys plus these offsets
+    const K = ex.keys, T = K.flatMap(([t, p], i) => { if (!i || p === K[i - 1][1]) return [t]; // a hold needs no extra look
+      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / .5); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); });
+    const adjAt = t => { const p0 = poseAt(ex, t), key = K.find(k => Math.abs(k[0] - t) < 1e-6), id = key && key[1];
+      if (id && done.has(id)) return [t, done.get(id)];
+      const q = fix(p0), o = {}; for (const k in q) if (!/^p[LR]$/.test(k)) { const d = q[k].clone().sub(p0[k]); if (d.lengthSq() > 1e-10) o[k] = d; }
+      if (id) done.set(id, o); return [t, o]; };
+    return { ...ex, adj: T.map(adjAt) };
   }
   buildProps(box, s) { // kit the move uses, sized and placed against the body at the start of the move
     const ex = this.run, rig = this.rig;
@@ -773,21 +795,34 @@ export class Stage {
         P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(x + (pr.dx || .1) * s, 0, 0); P.obj.rotation.y = Math.PI; // seat faces the body
       } else if (pr.type === 'block') P.obj = buildBlock(s);
       else if (pr.type === 'band') P.obj = buildBand(s, pr.color);
+      else if (pr.type === 'kb') P.obj = buildKettlebell(s);
+      else if (pr.type === 'db') P.obj = buildDumbbell(s);
       if (!P.obj) continue;
       this.props.add(P.obj); this.propList.push(P);
       if (pr.type === 'chair') { P.obj.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(P.obj)); }
     }
     this.updateProps();
   }
-  updateProps() { // a block squeezed between the knees, a band round the thighs just above them
+  updateProps() { // a block squeezed between the knees, a band round the thighs just above them, weights in the hands
     if (!this.propList || !this.propList.length) return;
     const F = this.rig.info.found, s = this.scale || this.rig.height / 1.75; this.rig.holder.updateMatrixWorld(true);
+    // the middle of each palm, the line across it (index to little finger side) and the way the forearm points
+    const palm = sd => { const d = (this.rig.dumbbells || []).find(x => x.userData.side === sd); if (!d) return null;
+      const q = d.getWorldQuaternion(new THREE.Quaternion()); return { c: wpos(d), across: V(0, 1, 0).applyQuaternion(q), fore: wpos(F['hand' + sd]).sub(wpos(F['lowArm' + sd])).normalize() }; };
     const kL = wpos(F.lowLegL), kR = wpos(F.lowLegR), hL = wpos(F.upLegL), hR = wpos(F.upLegR);
     for (const P of this.propList) {
       if (P.type === 'block') {
         const across = kL.clone().sub(kR), w = Math.max(.04 * s, across.length() - .115 * s), thigh = hL.clone().sub(kL).add(hR).sub(kR).normalize();
         P.obj.scale.set(w / P.obj.userData.w, 1, 1); P.obj.position.copy(kL).add(kR).multiplyScalar(.5).add(thigh.clone().multiplyScalar(.06 * s));
         P.obj.quaternion.copy(frameQ(across.normalize(), thigh)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2));
+      } else if (P.type === 'kb' || P.type === 'db') {
+        const two = P.hand === 'both', A = palm(two ? 'L' : P.hand || 'R'), B = two ? palm('R') : null; if (!A) continue;
+        const c = B ? A.c.clone().add(B.c).multiplyScalar(.5) : A.c, fore = B ? A.fore.clone().add(B.fore).normalize() : A.fore;
+        let across = B && B.c.distanceTo(A.c) > .03 * s ? B.c.clone().sub(A.c).normalize() : A.across.clone();
+        across.sub(fore.clone().multiplyScalar(across.dot(fore))).normalize();
+        P.obj.position.copy(c);
+        if (P.type === 'kb') P.obj.quaternion.copy(frameQ(across, fore.clone().negate())); // upside down: the bell sits above the fist, along the forearm
+        else P.obj.quaternion.copy(frameQ(fore, across)); // handle across the palms
       } else if (P.type === 'band') {
         const f = P.at || .8, a = hL.clone().lerp(kL, f), b = hR.clone().lerp(kR, f), across = a.clone().sub(b), up = hL.clone().sub(kL).add(hR).sub(kR).normalize();
         P.obj.position.copy(a).add(b).multiplyScalar(.5); P.obj.scale.set(across.length() / 2 + .088 * s, 1, .092 * s);
@@ -822,10 +857,12 @@ export class Stage {
     if (rig && this.ex) {
       if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.dirty = true; }
       if (this.dirty && rig.ok) {
+        const mz = this.actor.scale.z; if (mz < 0) { this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); } // pose it unmirrored: bone angles come from world rotations, which a flip spoils
         rig.apply(fitPose(poseAt(this.run, this.time), rig.dims, this.run.pin));
         const u = this.time / this.dur * (this.samples.length - 1), i = Math.floor(u), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
         rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
         this.updateProps();
+        if (mz < 0) { this.actor.scale.z = mz; this.actor.updateMatrixWorld(true); }
       }
     }
     if (this.dirty) { this.renderer.render(this.scene, this.camera); this.dirty = false; this._frames++; }

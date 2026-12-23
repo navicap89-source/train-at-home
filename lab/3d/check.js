@@ -72,7 +72,8 @@ export function checkClip(stage, id) {
     if (sl > .05 * s && r !== 'torso' && !(ex.slideOk || []).includes(r)) add('slide ' + r, `moves ${Math.round(sl * 100)} cm along the mat`); }
   for (const k in over) add('overlap ' + k, `${Math.round(over[k] * 100)} cm`);
   const lim = (k, lo, hi, what) => { const j = joints[k]; if (j && (j[0] < lo || j[1] > hi)) add(k, `${what} ${Math.round(j[0])}–${Math.round(j[1])}° (allowed ${lo}–${hi})`); };
-  for (const sd of ['L', 'R']) { lim('knee' + sd, 25, 181, 'inner angle'); lim('elbow' + sd, 25, 181, 'inner angle'); lim('hip' + sd, -30, 150, 'bend'); lim('hipOut' + sd, 0, 85, 'out to the side'); }
+  const L = ex.limits || {}; // a clip can widen a limit where the move really goes there (sitting back on the heels)
+  for (const sd of ['L', 'R']) { lim('knee' + sd, ...(L.knee || [25, 181]), 'inner angle'); lim('elbow' + sd, ...(L.elbow || [25, 181]), 'inner angle'); lim('hip' + sd, ...(L.hip || [-30, 150]), 'bend'); lim('hipOut' + sd, ...(L.hipOut || [0, 85]), 'out to the side'); }
   lim('neck', 0, 70, 'bend');
   if (chair && seatGap > .025 * s) add('chair', `heels sit ${Math.round(seatGap * 100)} cm off the seat`);
   out.stats = { joints: Object.fromEntries(Object.entries(joints).map(([k, v]) => [k, v.map(Math.round)])), gaps: Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, v.map(x => +(x * 100).toFixed(1))])) };
