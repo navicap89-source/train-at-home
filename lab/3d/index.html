@@ -55,6 +55,8 @@ details p,details li{color:var(--mut);font-size:.92rem}
 
   <div class="chips" id="exSeg"></div>
   <div class="row"><button class="chip" id="play">Pause</button><button class="chip" data-speed=".5">Slow</button><button class="chip on" data-speed="1">Normal</button></div>
+  <div class="lbl">Time of day</div>
+  <div class="row" id="tod" style="align-items:center;gap:10px"><span id="todv" style="min-width:44px">now</span><input type="range" id="todr" min="0" max="24" step=".25" style="flex:1"><button class="chip on" id="todnow">Now</button></div>
   <div class="lbl">View</div>
   <div class="row" id="views"><button class="chip on" data-v="angle">3/4</button><button class="chip" data-v="side">Side</button><button class="chip" data-v="front">Front</button><button class="chip" data-v="top">Top</button></div>
 
@@ -157,6 +159,13 @@ $('stage').addEventListener('pointerdown', () => $('hint').style.opacity = 0, { 
 renderEx(); stage.setExercise(st.ex); await renderChars(); useChar(st.char);
 navigator.storage && navigator.storage.persist && navigator.storage.persist();
 window.__lab = { stage };
+
+// time of day: drag to preview, Now follows the clock
+{ const r = document.getElementById('todr'), v = document.getElementById('todv'), n = document.getElementById('todnow');
+  const fmt = h => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.round(h % 1 * 60)).padStart(2, '0');
+  const d = new Date(); r.value = d.getHours() + d.getMinutes() / 60;
+  r.addEventListener('input', () => { stage.setHour(+r.value); v.textContent = fmt(+r.value); n.classList.remove('on'); });
+  n.addEventListener('click', () => { stage.setHour(null); v.textContent = 'now'; n.classList.add('on'); const d = new Date(); r.value = d.getHours() + d.getMinutes() / 60; }); }
 </script>
 </body>
 </html>

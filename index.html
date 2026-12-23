@@ -676,7 +676,7 @@ function tickHO(){
   if(sec!==HO.last&&sec>0&&sec<=3)beep(s.kind==='work'?660:520,.08);
   HO.last=sec;if(rem<=0){if(s.rec!=null)recSet(s);nextSeg()}
 }
-const PREP=10; // seconds to get into position, switch side or start the next round
+const PREP=5; // seconds to get into position, switch side or start the next round
 /* strength: the sets still to do today, one screen per set, rest timer in between */
 function segsStr(ex){
   const d=DRAFT.ex[ex.id],n=d.sets.length,todo=d.sets.map((x,i)=>x?-1:i).filter(i=>i>=0),out=[],c=ex.cues&&ex.cues[0]||'';

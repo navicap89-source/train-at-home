@@ -1,6 +1,7 @@
 // 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
 import * as THREE from './vendor/three-lab.min.js';
 const { GLTFLoader, OrbitControls } = THREE;
+import { buildRoom, lightAt, nowHour, dress, OUTFITS } from './room.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -445,6 +446,7 @@ export class Rig {
     if (!has) { const r = autoRig(model); if (r) { model = r; gltf = null; this.autoRigged = true; } }
     this.model = model; this.holder = new THREE.Group(); this.holder.add(model);
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    model.traverse(o => { const n = o.isSkinnedMesh && o.material && o.material.name || ''; if (/Superhero_(Fe)?male/i.test(n)) dress(o, /Female/i.test(n) ? OUTFITS.woman : OUTFITS.man); });
     this.info = findBones(model, gltf);
     this.ok = !this.info.missing.length;
     this.holder.updateMatrixWorld(true);
@@ -596,8 +598,8 @@ export class Rig {
  * Stage: renderer, camera, lights, floor, playback
  * ------------------------------------------------------------------ */
 export class Stage {
-  constructor(canvas) {
-    this.canvas = canvas;
+  constructor(canvas, opts = {}) {
+    this.canvas = canvas; this.useRoom = opts.room !== false; this.hour = null;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
@@ -606,20 +608,41 @@ export class Stage {
     Object.assign(this.controls, { enableDamping: true, dampingFactor: .08, enablePan: false, rotateSpeed: .8, maxPolarAngle: Math.PI * .495 });
     this.controls.addEventListener('change', () => this.dirty = true);
     this.controls.addEventListener('start', () => { this.camAnim = null; });
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 1.6));
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 1.6); this.scene.add(this.hemi);
+    this.win = new THREE.DirectionalLight(0xffffff, 0); this.scene.add(this.win, this.win.target); // daylight from the window
+    // a soft light from straight above: its shadow sits right under the body, so contact with the floor reads clearly
+    const top = this.top = new THREE.DirectionalLight(0xffffff, .22); top.castShadow = true; top.shadow.mapSize.set(512, 512); top.shadow.radius = 9; top.shadow.blurSamples = 16; top.shadow.bias = -.001;
+    this.scene.add(top, top.target);
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
     this.scene.add(sun, sun.target);
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--stage').trim() || '#efe9df';
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(bg) }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.002; this.scene.add(ground); this.ground = ground; // hides anything that pokes below the floor
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .16 })); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
-    this.mat = new THREE.Mesh(new THREE.BoxGeometry(1, .008, 1), new THREE.MeshStandardMaterial({ color: 0x9db8a4, roughness: .95 })); this.mat.receiveShadow = true; this.scene.add(this.mat);
+    this.mat = new THREE.Mesh(new THREE.BoxGeometry(1, .006, 1), new THREE.MeshStandardMaterial({ color: 0x9db8a4, roughness: .9, map: matMap() })); this.mat.receiveShadow = true; this.scene.add(this.mat);
+    if (this.useRoom) { this.room = buildRoom(); this.scene.add(this.room.group); this.ground.visible = false; this.floor.visible = false; }
+    this.applyLight();
     this.time = 0; this.speed = 1; this.playing = true; this.view = 'angle'; this.dirty = true; this.fps = 0;
     this.last = performance.now(); this._frames = 0; this._fpsT = this.last;
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     const loop = now => { requestAnimationFrame(loop); this.tick(now); }; requestAnimationFrame(loop);
   }
-  setBackground(c) { this.ground.material.color.set(c); this.dirty = true; }
+  setBackground(c) {
+    this.ground.material.color.set(c);
+    if (this.useRoom) { const h = {}; new THREE.Color(c).getHSL(h); this.mat.material.color.setHSL(h.h, Math.min(.3, h.s + .1), .6); } // mat takes the move's colour
+    this.dirty = true;
+  }
+  // light the room for an hour of the day (0–24); null follows the clock
+  setHour(h) { this.hour = h; this.applyLight(); }
+  applyLight() {
+    const L = lightAt(this.hour == null ? nowHour() : this.hour); this._lightAt = performance.now();
+    this.hemi.color.copy(L.hemi[0]); this.hemi.groundColor.copy(L.hemi[1]); this.hemi.intensity = L.hemi[2];
+    this.sun.color.copy(L.key[0]); this.sun.intensity = L.key[1];
+    this.win.color.copy(L.sun[0]); this.win.intensity = this.useRoom ? L.sun[1] * .8 : 0;
+    this.top.intensity = .2 + L.hemi[2] * .08;
+    if (this.room) this.room.update(L);
+    this.dirty = true;
+  }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
@@ -645,7 +668,8 @@ export class Stage {
       }
       // moves on hands and knees keep one steady height (no bobbing); lying moves rest each frame on the mat
       const lift = -Math.min(...this.samples.map(x => x[3]));
-      for (const x of this.samples) x[1] += ex.steady ? lift : -x[3];
+      const onMat = ex.mat ? .006 : 0;
+      for (const x of this.samples) x[1] += (ex.steady ? lift : -x[3]) + onMat;
       for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
     } else {
       rig.holder.position.set(0, 0, 0); rig.holder.updateMatrixWorld(true);
@@ -654,10 +678,14 @@ export class Stage {
     }
     this.box = box; this.scale = s;
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-    this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .004, 0);
+    this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .003, 0);
+    if (this.room) { this.room.group.scale.setScalar(s); this.room.group.position.set(c.x, 0, c.z); }
     const R = sz.length();
     this.sun.position.set(c.x + R * .6, R * 2.2, c.z + R * 1.1); this.sun.target.position.copy(c);
     const sc = this.sun.shadow.camera; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = .01; sc.far = R * 6; sc.updateProjectionMatrix();
+    this.win.position.set(c.x - R * 1.2, R * 1.6, c.z - R * 1.8); this.win.target.position.copy(c);
+    this.top.position.set(c.x, R * 2, c.z + .001); this.top.target.position.set(c.x, 0, c.z);
+    const tc = this.top.shadow.camera, hx = sz.x / 2 + .25 * s, hz = Math.max(sz.z / 2, .2 * s) + .25 * s; tc.left = -hx; tc.right = hx; tc.bottom = -hz; tc.top = hz; tc.near = .01; tc.far = R * 3; tc.updateProjectionMatrix();
     this.setView(this.view, true); this.dirty = true;
   }
   setView(v, instant) {
@@ -682,6 +710,7 @@ export class Stage {
       if (f >= 1) this.camAnim = null; this.dirty = true;
     }
     this.controls.update();
+    if (this.hour == null && now - this._lightAt > 60000) this.applyLight(); // follow the clock
     const rig = this.rig;
     if (rig && this.ex) {
       if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.dirty = true; }
@@ -700,6 +729,13 @@ export class Stage {
  * Loading models
  * ------------------------------------------------------------------ */
 const loader = new GLTFLoader();
+function matMap() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .06})`; g.fillRect(Math.random() * 256, Math.random() * 128, 1.5, 1.5); }
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.strokeRect(5, 5, 246, 118);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export function loadGLB(src) {
   return new Promise((res, rej) => {
     const done = g => res({ model: g.scene, gltf: g });

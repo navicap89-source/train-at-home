@@ -1,7 +1,7 @@
 <!doctype html><html><body style="margin:0;background:transparent"><canvas id="c" style="width:360px;height:360px;display:block"></canvas>
 <script type="module">
 import { Stage, Rig, loadGLB, EXERCISES } from './lab.js';
-const stage = new Stage(document.getElementById('c'));
+const stage = new Stage(document.getElementById("c"), { room: false });
 stage.ground.visible = false;
 window.go = async (file) => { const { model, gltf } = await loadGLB('models/' + file); stage.setCharacter(new Rig(model, gltf)); };
 window.shot = (ex) => { const e = EXERCISES[ex]; stage.setExercise(ex); stage.view = e.view || 'angle'; stage.setView(stage.view, true); stage.playing = false; stage.time = e.thumbT || 0; stage.dirty = true; };
