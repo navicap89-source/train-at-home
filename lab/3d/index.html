@@ -53,10 +53,11 @@ details p,details li{color:var(--mut);font-size:.92rem}
     <div class="hint" id="hint">Drag to turn · pinch to zoom</div><div class="load" id="load">Loading 3D…</div></div>
   <p class="cue" id="cue"></p>
 
+  <input id="exq" type="search" placeholder="Find a move" autocomplete="off" style="width:100%;min-height:44px;margin:12px 0 0;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit">
   <div class="chips" id="exSeg"></div>
   <div class="row"><button class="chip" id="play">Pause</button><button class="chip" data-speed=".5">Slow</button><button class="chip on" data-speed="1">Normal</button></div>
   <div class="lbl">Look</div>
-  <div class="row" id="looks"><button class="chip" data-look="classic">Classic room</button><button class="chip" data-look="clay">Clay diorama</button><button class="chip" id="ao">Soft shading</button></div>
+  <div class="row" id="looks"><button class="chip" data-look="classic">Classic room</button><button class="chip" data-look="clay">Clay diorama</button><button class="chip" data-look="lodge">Clay lodge</button><button class="chip" id="ao">Soft shading</button></div>
   <div class="lbl">Time of day</div>
   <div class="row" id="tod" style="align-items:center;gap:10px"><span id="todv" style="min-width:44px">now</span><input type="range" id="todr" min="0" max="24" step=".25" style="flex:1"><button class="chip on" id="todnow">Now</button></div>
   <div class="lbl">View</div>
@@ -129,8 +130,15 @@ async function useChar(id) {
 }
 const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c]);
 
+// the moves: five at a time (the current one always shown), all of them on asking, or those matching the search
+let exAll = false;
 function renderEx() {
-  $('exSeg').innerHTML = Object.entries(EXERCISES).map(([k, e]) => `<button class="chip ${k === st.ex ? 'on' : ''}" data-ex="${k}">${e.name}</button>`).join('');
+  const q = $('exq').value.trim().toLowerCase(), all = Object.entries(EXERCISES);
+  let list = q ? all.filter(([k, e]) => (e.name + ' ' + k).toLowerCase().includes(q)) : all;
+  const many = !q && !exAll && list.length > 5;
+  if (many) { const i = Math.max(0, list.findIndex(([k]) => k === st.ex)); list = [list[i], ...list.filter((_, j) => j !== i).slice(0, 4)]; }
+  $('exSeg').innerHTML = list.map(([k, e]) => `<button class="chip ${k === st.ex ? 'on' : ''}" data-ex="${k}">${e.name}</button>`).join('')
+    + (q ? (list.length ? '' : '<span class="lbl">No move matches</span>') : `<button class="chip add" id="exmore">${exAll ? 'Show fewer' : `Show all ${all.length} moves`}</button>`);
   $('cue').textContent = EXERCISES[st.ex].cue;
 }
 
@@ -139,6 +147,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.ex) { st.ex = b.dataset.ex; save(); renderEx(); stage.setExercise(st.ex); }
   else if (b.dataset.c) { if (b.dataset.c !== st.char) useChar(b.dataset.c); }
   else if (b.id === 'imp') $('file').click();
+  else if (b.id === 'exmore') { exAll = !exAll; renderEx(); }
   else if (b.id === 'play') { stage.playing = !stage.playing; b.textContent = stage.playing ? 'Pause' : 'Play'; }
   else if (b.dataset.speed) { stage.speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b)); }
   else if (b.dataset.v) { stage.setView(b.dataset.v); document.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); }
@@ -156,6 +165,7 @@ $('file').addEventListener('change', async e => {
     await renderChars(); useChar(id);
   } catch (err) { $('load').classList.add('off'); $('status').innerHTML = `<span class="warn">Couldn’t open ${esc(f.name)}:</span> ${esc(err.message || String(err))}`; }
 });
+$('exq').addEventListener('input', renderEx);
 $('stage').addEventListener('pointerdown', () => $('hint').style.opacity = 0, { once: true });
 
 renderEx(); stage.setExercise(st.ex); await renderChars(); useChar(st.char);
@@ -163,13 +173,14 @@ navigator.storage && navigator.storage.persist && navigator.storage.persist();
 window.__lab = { stage };
 
 // look: the original room, or the clay diorama (soft shading is for the clay look)
-{ const paint = () => { document.querySelectorAll('#looks [data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === stage.look));
+{ const cur = () => stage.look === 'clay' && stage.roomKind === 'lodge' ? 'lodge' : stage.look, use = (k, ao) => stage.setLook(k === 'classic' ? 'classic' : 'clay', ao, k === 'lodge' ? 'lodge' : 'diorama');
+  const paint = () => { document.querySelectorAll('#looks [data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === cur()));
     const a = document.getElementById('ao'); a.classList.toggle('on', stage.ao); a.disabled = stage.look !== 'clay'; a.style.opacity = stage.look === 'clay' ? '' : .45; };
   document.getElementById('looks').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'ao') { if (stage.look !== 'clay') return; st.ao = !stage.ao; stage.setLook(stage.look, st.ao); }
-    else { st.look = b.dataset.look; stage.setLook(st.look, st.ao !== false); }
+    if (b.id === 'ao') { if (stage.look !== 'clay') return; st.ao = !stage.ao; use(cur(), st.ao); }
+    else { st.look = b.dataset.look; use(st.look, st.ao !== false); }
     save(); paint(); });
-  stage.setLook(st.look || 'classic', st.ao !== false); paint(); }
+  use(st.look || 'classic', st.ao !== false); paint(); }
 
 // time of day: drag to preview, Now follows the clock
 { const r = document.getElementById('todr'), v = document.getElementById('todv'), n = document.getElementById('todnow');

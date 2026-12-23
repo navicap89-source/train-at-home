@@ -1,7 +1,7 @@
 // 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
 import * as THREE from './vendor/three-lab.min.js';
 const { GLTFLoader, OrbitControls } = THREE;
-import { buildRoom, buildDiorama, setLookMode, PAL, clayMat, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell, buildWall, buildDoor } from './room.js';
+import { buildRoom, buildDiorama, buildLodge, setLookMode, PAL, clayMat, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell, buildWall, buildDoor } from './room.js';
 import { RoomEnvironment } from './vendor/three-extras.min.js';
 import { V, mirror, pose } from './kit.js';
 import FLOOR_BACK from './clips/floor-back.js';
@@ -681,13 +681,15 @@ export class Stage {
   }
   // the look: 'classic' (the original room) or 'clay' (soft matte plastic on a floating diorama, studio light);
   // ao: soft shading where things meet (screen-space ambient occlusion), clay look only, loaded when first asked for
-  setLook(look, ao = this.ao) {
-    const was = this.look; this.look = look; this.ao = !!ao; setLookMode(look);
+  // roomKind: for the clay look, 'diorama' (a floating tile, seen from anywhere) or 'lodge' (a big A-frame room the camera stays inside)
+  setLook(look, ao = this.ao, roomKind = this.roomKind || 'diorama') {
+    const was = this.look + this.roomKind; this.look = look; this.ao = !!ao; this.roomKind = roomKind; setLookMode(look);
     const r = this.renderer, clay = look === 'clay';
-    if (was !== look && this.useRoom) {
+    if (was !== look + roomKind && this.useRoom) {
       if (this.room) this.scene.remove(this.room.group);
-      this.room = clay ? buildDiorama() : buildRoom(); this.scene.add(this.room.group);
+      this.room = clay ? (roomKind === 'lodge' ? buildLodge() : buildDiorama()) : buildRoom(); this.scene.add(this.room.group);
     }
+    this.camera.fov = this.room && this.room.inside ? 42 : 35; this.camera.updateProjectionMatrix(); // inside the lodge the camera stays closer, so it sees wider
     r.toneMapping = clay ? THREE.NeutralToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 1;
     if (clay && !this.envTex) { const pm = new THREE.PMREMGenerator(r); this.envTex = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); }
     this.scene.environment = clay ? this.envTex : null;
@@ -706,6 +708,15 @@ export class Stage {
     Object.assign(ao.configuration, { aoRadius: .7, distanceFalloff: 1, intensity: 3.5, color: new THREE.Color(0, 0, 0), gammaCorrection: false, halfRes: (devicePixelRatio || 1) > 1.5 });
     ao.setQualityMode('Medium'); c.addPass(ao); c.addPass(new m.OutputPass());
     c.setPixelRatio(r.getPixelRatio()); c.setSize(w, h); this.composer = c; this.dirty = true;
+  }
+  // inside a room (the lodge), the camera can turn all the way round but never zoom out through a wall or the roof
+  keepInside() {
+    const B = this.room && this.room.bounds; if (!B || !this.rig) return;
+    const t = this.controls.target, cam = this.camera.position, dir = cam.clone().sub(t), d = dir.length(); if (d < 1e-4) return; dir.divideScalar(d);
+    this.room.group.updateMatrixWorld(true); let tmax = Infinity;
+    for (const pl of B()) { const rate = -pl.normal.dot(dir); if (rate > 1e-6) tmax = Math.min(tmax, pl.distanceToPoint(t) / rate); }
+    const lim = Math.max(.3, tmax - .3 * (this.scale || 1));
+    if (d > lim + 1e-3) { cam.copy(t).addScaledVector(dir, lim); this.dirty = true; }
   }
   // the character's own dumbbells follow the look
   dressKit(rig) {
@@ -777,7 +788,7 @@ export class Stage {
     this.box = box; this.scale = s;
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
     this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .003, 0);
-    if (this.room) { const g = this.room.group; g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.useWall) { g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; }); }
+    if (this.room) { const g = this.room.group; g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.useWall) { g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; }); if (this.room.reset) this.room.reset(); }
       const W = this.look === 'clay' && this.room.useWall && (this.propList || []).find(P => P.type === 'wall');
       if (W) { this.room.useWall(W.obj.userData.x, W.side, s, c.z); W.obj.visible = false; }
       if (this.room.hideDecor) this.room.hideDecor((this.propList || []).some(P => P.type === 'door')); } // the diorama's own wall stands in for the kit's
@@ -926,9 +937,10 @@ export class Stage {
     this.view = v; if (!this.box) return;
     const c = this.box.getCenter(new THREE.Vector3()), r = this.box.getBoundingSphere(new THREE.Sphere()).radius;
     const fx = this.ex ? this.ex.frontDir : V(1, .15, 0);
-    const dir = { angle: V(.95, .62, 1.35), side: V(0, .14, 1), front: fx.clone(), top: V(0, 1, .001) }[v].normalize();
+    const ins = this.room && this.room.inside; // inside the lodge, the 3/4 view sits lower, so the roof shows
+    const dir = { angle: V(.95, ins ? .4 : .62, 1.35), side: V(0, .14, 1), front: fx.clone(), top: V(0, 1, .001) }[v].normalize();
     const vf = THREE.MathUtils.degToRad(this.camera.fov) / 2, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
-    const dist = r / Math.sin(Math.min(vf, hf)) * .92 * (this.look === 'clay' ? 1.3 : 1); // the clay look stands back a little, to show the diorama
+    const dist = r / Math.sin(Math.min(vf, hf)) * .92 * (this.look === 'clay' ? (this.room && this.room.inside ? 1.1 : 1.3) : 1); // the clay diorama stands back a little, to show it
     const to = c.clone().add(dir.multiplyScalar(dist));
     this.controls.minDistance = dist * .35; this.controls.maxDistance = dist * 2.5;
     if (instant) { this.camera.position.copy(to); this.controls.target.copy(c); this.controls.update(); this.camAnim = null; }
@@ -943,7 +955,7 @@ export class Stage {
       this.camera.position.lerpVectors(a.p0, a.p1, f); this.controls.target.lerpVectors(a.t0, a.t1, f);
       if (f >= 1) this.camAnim = null; this.dirty = true;
     }
-    this.controls.update();
+    this.controls.update(); this.keepInside();
     if (this.hour == null && now - this._lightAt > 60000) this.applyLight(); // follow the clock
     const rig = this.rig;
     if (rig && this.ex) {
