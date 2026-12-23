@@ -6,6 +6,7 @@ import { V, mirror, pose } from './kit.js';
 import FLOOR_BACK from './clips/floor-back.js';
 import KNEELING from './clips/kneeling.js';
 import STANDING from './clips/standing.js';
+import UPPER from './clips/upper.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -187,7 +188,7 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;

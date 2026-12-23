@@ -177,3 +177,6 @@ export default {
   'curtsy-lunge': { ...base, side: 'L', name: 'Curtsy lunge', cue: 'Step back and across, chest facing forward, drive through the front foot.', thumbT: 2.0, contact: ['footL'], hands: 'relax',
     keys: [[0, cuStand], [.3, cuStand], [1.0, cuMid], [1.8, cuBottom], [2.2, cuBottom], [3.0, cuMid], [3.7, cuStand]] },
 };
+
+// the pose helpers, shared with the standing upper-body clips
+export { R, T, S, U, F, ik, dir, trunk, flat, toes, lifted, legs, arm, both, hang, chest, kbRack, mk, PALMS_IN, PALMS_DOWN };
