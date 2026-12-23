@@ -1319,7 +1319,7 @@ async function syncNow(){
     if(first)toast('Synced with your Google account ✓');
     if(ONB.open)onbSynced();
     if(changed&&!LAYERS.length&&!ONB.open)show(TAB,true);
-    if(!SY.role)loadPeople();
+    if(!SY.role||SY.role==='pending'||SY.role==='setup')loadPeople();
   }catch(e){if(String(e&&e.code).includes('permission-denied')&&await askAccess()){}else{SY.state=navigator.onLine?'error':'offline';SY.err=errMsg(e)}}
   SY.busy=false;updSyncUI();
   if(SY.again){SY.again=false;syncNow()}
@@ -1327,7 +1327,7 @@ async function syncNow(){
 /* ---------- who may sync: the owner approves each new person ----------
    requests/{uid}: a new person's ask (name + email only) · allowed/{uid}: approved people
    The owner never sees anyone's workouts – the database rules only let each person read their own. */
-async function askAccess(){const F=SY.fb,u=SY.user,ref=F.fs.doc(F.db,'requests',u.uid);
+async function askAccess(){SY.lastAsk=Date.now();const F=SY.fb,u=SY.user,ref=F.fs.doc(F.db,'requests',u.uid);
   try{const r=await F.fs.getDoc(ref);
     if(!r.exists())await F.fs.setDoc(ref,{name:String(u.displayName||'').slice(0,80),email:String(u.email||'').slice(0,120),at:F.fs.serverTimestamp()});
     SY.state=r.exists()&&r.data().declined?'declined':'pending';SY.err='';SY.role='pending';return true}
@@ -1335,7 +1335,8 @@ async function askAccess(){const F=SY.fb,u=SY.user,ref=F.fs.doc(F.db,'requests',
 async function loadPeople(){const F=SY.fb;if(!F||!SY.user)return;
   try{const[rq,al]=await Promise.all([F.fs.getDocs(F.fs.collection(F.db,'requests')),F.fs.getDocs(F.fs.collection(F.db,'allowed'))]);
     const row=d=>({uid:d.id,name:String(d.data().name||'').slice(0,80),email:String(d.data().email||'').slice(0,120),declined:!!d.data().declined});
-    SY.role='owner';SY.reqs=rq.docs.map(row).filter(x=>!x.declined);SY.members=al.docs.map(row)}
+    const me=SY.user.uid;SY.role='owner';SY.reqs=rq.docs.map(row).filter(x=>!x.declined&&x.uid!==me);SY.members=al.docs.map(row).filter(x=>x.uid!==me);
+    if(rq.docs.some(d=>d.id===me))F.fs.deleteDoc(F.fs.doc(F.db,'requests',me)).catch(()=>{})}
   catch(e){try{const a=await F.fs.getDoc(F.fs.doc(F.db,'allowed',SY.user.uid));SY.role=a.exists()?'member':'setup'}catch(_){SY.role='setup'}}
   if(TAB==='settings'&&!LAYERS.length)show('settings',true);else if(TAB==='today'&&!LAYERS.length&&SY.reqs.length)show('today',true)}
 async function peopleAct(kind,uid){const F=SY.fb,p=SY.reqs.concat(SY.members).find(x=>x.uid===uid);if(!F||!p)return;
@@ -1360,7 +1361,7 @@ function syncCard(){
    ${SY.state==='pending'?'<div class="syncst syncing">Waiting for approval. Your workouts are saved on this phone and will sync once you’re approved.</div>'
     :SY.state==='declined'?'<div class="syncst error">Access wasn’t approved. Your workouts stay on this phone.</div>'
     :SY.state==='offline'||SY.state==='error'?`<div class="syncst ${SY.state}">${esc(st)}</div>`:''}
-   ${SY.role==='setup'?'<button class="link" data-a="copyuid" style="margin-top:4px">Copy account ID</button>':''}
+   ${SY.role==='setup'||SY.state==='pending'?'<button class="link" data-a="copyuid" style="margin-top:4px">Copy account ID</button>':''}
    <button class="pill ghost block" style="margin-top:12px" data-a="signout">Sign out</button>
    <button class="link" data-a="export" style="margin-top:4px">Download your data</button>`
   :SET.syncUid&&!SY.fb?`<div class="sub">Connecting…</div>`
@@ -1372,7 +1373,7 @@ function updSyncUI(){if(ONB.open&&ONB.step===0)renderOnb();const c=$('syncCard')
 function syncDot(){if(SY.user&&SY.state==='pending')return '<span id="syncDot" class="syncdot offline"> · Waiting for approval to sync</span>';const bad=SY.user&&(SY.state==='offline'||SY.state==='error');return `<span id="syncDot" class="syncdot ${bad?SY.state:'none'}">${bad?(SY.state==='offline'?' · Offline – will sync later':' · Sync issue – see Settings'):''}</span>`}
 addEventListener('online',()=>syncNow());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
-setInterval(()=>{if(document.visibilityState==='visible'&&SY.user&&SY.role!=='pending'&&Date.now()-(SET.lastSync||0)>60000)syncNow()},30000);
+setInterval(()=>{if(document.visibilityState==='visible'&&SY.user&&(SY.role!=='pending'||Date.now()-(SY.lastAsk||0)>12e4)&&Date.now()-(SET.lastSync||0)>60000)syncNow()},30000);
 
 /* ---------- navigation ---------- */
 let TAB='today';
