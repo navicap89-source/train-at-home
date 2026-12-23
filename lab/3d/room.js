@@ -31,7 +31,7 @@ export function lightAt(hour) {
     hemi: [col(a.hemi[0], b.hemi[0]), col(a.hemi[1], b.hemi[1]), num(a.hemi[2], b.hemi[2])],
     key: [col(a.key[0], b.key[0]), num(a.key[1], b.key[1])],
     sun: [col(a.sun[0], b.sun[0]), num(a.sun[1], b.sun[1])],
-    lamp: num(a.lamp, b.lamp), exp: num(a.exp, b.exp),
+    lamp: num(a.lamp, b.lamp), exp: num(a.exp, b.exp), h,
   };
 }
 export const nowHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
@@ -171,7 +171,7 @@ export function buildDiorama() {
 }
 
 /* ------------------------------------------------------------------ *
- * The lodge: a larger clay room (7.5 m square) under a tall A-frame
+ * The lodge: a larger clay room (8.5 m square) under a tall A-frame
  * wooden roof that comes down to low side walls, with exposed beams, a huge window in the back gable looking
  * out on clay hills, trees and mountains, two pendant lamps, a floor lamp,
  * two plants and a shelf. The camera stays inside it (see bounds).
@@ -216,7 +216,7 @@ function clayFloorLamp() {
   return { obj: l, shadeM, bulb };
 }
 export function buildLodge() {
-  const g = new THREE.Group(), half = 3.75, eave = 1.5, ridge = 6.2, th = .2, k = (ridge - eave) / half;
+  const g = new THREE.Group(), half = 4.25, eave = 1.5, ridge = 6.2, th = .2, k = (ridge - eave) / half;
   const yr = x => ridge - k * Math.abs(x); // the roof's inside, over x
   const wallM = clayMat(PAL.wall, .82), beamM = clayMat('#c99466', .6), frameM = clayMat('#d6a777', .55), shell = [], decor = [];
   // floor: honey planks on a rounded slab
@@ -230,7 +230,7 @@ export function buildLodge() {
     sh.moveTo(-W, 0); sh.lineTo(W, 0); sh.lineTo(W, eave - k * th); sh.lineTo(0, ridge + .05); sh.lineTo(-W, eave - k * th); sh.closePath();
     if (hole) { const h = new THREE.Path(); hole.forEach(([x, y], i) => i ? h.lineTo(x, y) : h.moveTo(x, y)); h.closePath(); sh.holes.push(h); }
     return new THREE.ExtrudeGeometry(sh, { depth: th - .04, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 2, curveSegments: 4 }); };
-  const wx = 2.1, wb = .45, wTop = yr(wx) - .45, wPeak = ridge - .8;
+  const wx = 2.4, wb = .45, wTop = yr(wx) - .45, wPeak = ridge - .8;
   const HOLE = [[-wx, wb], [wx, wb], [wx, wTop], [0, wPeak], [-wx, wTop]];
   const back = new THREE.Mesh(gable(HOLE), wallM); back.position.z = -half - th + .02; g.add(back); shell.push(back);
   const front = new THREE.Mesh(gable(null), wallM); front.position.z = half + .02; g.add(front); shell.push(front);
@@ -238,7 +238,7 @@ export function buildLodge() {
   const bar = (x1, y1, x2, y2, w = .1) => { const len = Math.hypot(x2 - x1, y2 - y1), m = rbox(len + w, w, th + .06, .03, frameM);
     m.position.set((x1 + x2) / 2, (y1 + y2) / 2, -half - th / 2); m.rotation.z = Math.atan2(y2 - y1, x2 - x1); g.add(m); };
   bar(-wx, wb, wx, wb, .14); bar(wx, wb, wx, wTop); bar(-wx, wb, -wx, wTop); bar(wx, wTop, 0, wPeak); bar(-wx, wTop, 0, wPeak);
-  for (const x of [-1.05, 0, 1.05]) bar(x, wb, x, x ? Math.min(wTop + (wPeak - wTop) * (1 - Math.abs(x) / wx), wPeak) : wPeak, .07);
+  for (const x of [-1.2, 0, 1.2]) bar(x, wb, x, x ? Math.min(wTop + (wPeak - wTop) * (1 - Math.abs(x) / wx), wPeak) : wPeak, .07);
   bar(-wx, 2.55, wx, 2.55, .07);
   // a deep sill to sit things on, inside
   g.add(at(rbox(2 * wx + .5, .07, .4, .03, frameM), 0, wb - .04, -half + .12));
@@ -260,9 +260,11 @@ export function buildLodge() {
     const bulb = new THREE.PointLight(0xffc489, 0, 9, 1.4); bulb.position.y = 2.95; p.add(cord, shade, bulb); p.position.z = z; g.add(p);
     pend.push({ sm, bulb }); decor.push({ obj: p, c: new THREE.Vector3(0, 3.2, 0), r: .35, hang: true }); }
   // furniture: a floor lamp, two plants, a shelf with books on the right wall, a bench under the window
-  const lamp = clayFloorLamp(); lamp.obj.position.set(-half + .45, 0, half - .5); g.add(lamp.obj); decor.push({ obj: lamp.obj, c: new THREE.Vector3(0, .75, 0), r: .3 });
-  const p1 = clayPlant(1.25); p1.position.set(half - .5, 0, -half + .55); g.add(p1); decor.push({ obj: p1, c: new THREE.Vector3(0, .8, 0), r: .6 });
-  const p2 = clayFan(1.1); p2.position.set(-half + .5, 0, -half + .55); g.add(p2); decor.push({ obj: p2, c: new THREE.Vector3(0, .6, 0), r: .75 });
+  // floor lamps in both corners away from the window, well clear of the walls, so the far side of the room has warm light too
+  const lamps = [[-1, 1], [1, 1]].map(([sx, sz]) => { const l = clayFloorLamp(); l.obj.position.set(sx * (half - .85), 0, sz * (half - .9)); g.add(l.obj); decor.push({ obj: l.obj, c: new THREE.Vector3(0, .75, 0), r: .3 }); return l; });
+  const p1 = clayPlant(1.25); p1.position.set(half - 1.0, 0, -half + .95); g.add(p1); decor.push({ obj: p1, c: new THREE.Vector3(0, .8, 0), r: .6 });
+  const p3 = clayPlant(.72, PAL.mint); p3.rotation.y = 1.3; p3.position.set(half - 1.75, 0, -half + .6); g.add(p3); decor.push({ obj: p3, c: new THREE.Vector3(0, .5, 0), r: .4 }); // a smaller one beside the big plant
+  const p2 = clayFan(1.1); p2.position.set(-half + .95, 0, -half + .95); g.add(p2); decor.push({ obj: p2, c: new THREE.Vector3(0, .6, 0), r: .75 });
   const shelf = new THREE.Group(); shelf.add(at(rbox(.26, .05, 1.2, .02, frameM), -.13, 0, 0));
   [['#a995ea', .26], ['#7f96e4', .22], ['#f0957d', .25], ['#9ccfae', .2], ['#ffd36b', .23]].forEach(([c, h], i) => shelf.add(at(rbox(.18, h, .05, .012, clayMat(c, .6)), -.12, .025 + h / 2, -.45 + i * .06)));
   shelf.add(at(clayPlant(.3, PAL.lilac), -.13, .025, .35));
@@ -276,23 +278,46 @@ export function buildLodge() {
   out.add(at(new THREE.Mesh(new THREE.PlaneGeometry(260, 110), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false, fog: false })), 0, 30, -70));
   const meadow = new THREE.Mesh(new THREE.CircleGeometry(80, 48), clayMat('#b5d98f', .8)); meadow.rotation.x = -Math.PI / 2; meadow.position.y = -.3; out.add(meadow);
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  [[-30, -52, 13, 17], [-8, -58, 16, 22], [18, -55, 14, 18], [40, -50, 12, 15]].forEach(([x, z, r, h]) => {
+  [[-42, -52, 13, 17], [-24, -58, 15, 21], [25, -56, 14, 19], [45, -50, 12, 15]].forEach(([x, z, r, h]) => {
     out.add(at(new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), clayMat('#a9b6d6', .8)), x, h / 2 - .3, z));
     out.add(at(new THREE.Mesh(new THREE.ConeGeometry(r * .33, h * .33, 7), clayMat('#ffffff', .7)), x, h - h * .165 - .3 + .02, z)); });
   [[-22, -30, 11], [6, -34, 14], [30, -28, 10], [-6, -22, 8]].forEach(([x, z, r]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), clayMat('#9fcf7c', .8)); m.scale.y = .35; m.position.set(x, -.3, z); out.add(m); });
-  for (let i = 0; i < 34; i++) { const x = (rnd() - .5) * 46, z = -6 - rnd() * 18, sc = .7 + rnd() * .8, t = new THREE.Group();
+  for (let i = 0; i < 60; i++) { const x = (rnd() - .5) * 56, z = -5.5 - rnd() * 22, sc = .7 + rnd() * .8, t = new THREE.Group();
     if (i % 3) { t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, .7, 8), clayMat('#a8795a', .7)), 0, .35, 0));
       for (let j = 0; j < 3; j++) t.add(at(new THREE.Mesh(new THREE.ConeGeometry(.9 - j * .22, 1.1, 10), clayMat(j % 2 ? PAL.leafDark : '#5ea24c', .72)), 0, .9 + j * .55, 0)); }
     else { t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.1, .13, 1, 8), clayMat('#a8795a', .7)), 0, .5, 0)); t.add(at(new THREE.Mesh(new THREE.SphereGeometry(.75, 20, 14), clayMat(PAL.leaf, .72)), 0, 1.5, 0)); }
     t.scale.setScalar(sc); t.position.set(x, -.3, z); out.add(t); }
+  // the sun crosses the sky from sunrise (left) to sunset (right), low enough to be seen through the window near the ends of the day;
+  // at night a moon and stars come out
+  const disc = (r, c) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(c), toneMapped: false, fog: false, transparent: true }));
+  const glowTex = canvasTex(128, 128, (c, w) => { const gr = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.25, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, w); });
+  const glow = (r) => new THREE.Mesh(new THREE.PlaneGeometry(r, r), new THREE.MeshBasicMaterial({ map: glowTex, toneMapped: false, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const sun = new THREE.Group(), sunD = disc(3.2, '#fff2c8'), sunG = glow(22); sunG.position.z = -.1; sun.add(sunG, sunD); out.add(sun);
+  const moon = new THREE.Group(), moonD = disc(2.2, '#fff6dc'), moonG = glow(12); moonG.position.z = -.1; moon.add(moonG, moonD); moon.position.set(-6, 21, -67); out.add(moon);
+  const dot = canvasTex(32, 32, (c, w) => { const gr = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, w); });
+  const stars = [];
+  for (const [n, size] of [[260, 3], [40, 5.5]]) { const pos = []; for (let i = 0; i < n; i++) pos.push((rnd() - .5) * 240, 4 + rnd() * 75, -68.5);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const st = new THREE.Points(geo, new THREE.PointsMaterial({ size, sizeAttenuation: false, map: dot, transparent: true, depthWrite: false, toneMapped: false, fog: false })); out.add(st); stars.push(st); }
   g.add(out);
+  // the outdoors darkens and cools at night (the sky, sun, moon and stars keep their own colours)
+  const outMats = []; out.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !outMats.some(m => m.m === o.material)) outMats.push({ m: o.material, c: o.material.color.clone() }); });
+  const NIGHT = new THREE.Color('#41507e');
   g.traverse(o => { if (o.isMesh) { o.castShadow = !shell.includes(o) && !out.children.includes(o); o.receiveShadow = true; } });
   out.traverse(o => { if (o.isMesh) o.castShadow = false; });
   g.traverse(o => { if (o.isMesh && o.material === beamM) o.castShadow = false; }); // the sun comes in through the roof: no stripes of beam shadow
   decor.filter(d => d.hang).forEach(d => d.obj.traverse(o => { o.castShadow = false; })); // nor a round pendant shadow, which reads as a hole
   const Wc = new THREE.Color('#ffffff');
-  const update = L => { paintSky(sky, L.sky[0].clone().lerp(Wc, .3), L.sky[1].clone().lerp(Wc, .4));
-    lamp.shadeM.emissiveIntensity = L.lamp * 1.2; lamp.bulb.intensity = L.lamp * 3;
+  const update = L => {
+    const day = 1 - Math.min(1, L.lamp), night = THREE.MathUtils.smoothstep(L.lamp, .55, .95); // pastel by day, properly dark at night
+    paintSky(sky, L.sky[0].clone().lerp(Wc, .3 * day).multiplyScalar(1 - .35 * night), L.sky[1].clone().lerp(Wc, .4 * day).multiplyScalar(1 - .3 * night));
+    for (const st of stars) st.material.opacity = night;
+    for (const { m, c } of outMats) m.color.copy(c).lerp(NIGHT, .35 * night).multiplyScalar(1 - .55 * night);
+    moon.visible = night > .01; moonD.material.opacity = night; moonG.material.opacity = night * .6;
+    const t = (L.h - 5.6) / (20.3 - 5.6); sun.visible = t > 0 && t < 1; // 0 at sunrise, 1 at sunset
+    if (sun.visible) { const low = 1 - Math.sin(Math.PI * t); sun.position.set(-11 + 22 * t, 3 + 42 * Math.sin(Math.PI * t) ** 1.5, -67); // it lingers near the horizon at the ends of the day
+      sunD.material.color.set('#fff4d2').lerp(new THREE.Color('#ff9a4d').lerp(L.sun[0], .4), Math.min(1, low * 1.4)); sunG.material.color.copy(sunD.material.color); sunG.material.opacity = .75; }
+    for (const l of lamps) { l.shadeM.emissiveIntensity = L.lamp * 1.2; l.bulb.intensity = L.lamp * 3; }
     for (const p of pend) { p.sm.emissiveIntensity = .15 + L.lamp * 1.1; p.bulb.intensity = .6 + L.lamp * 5; } };
   // the inside, as planes facing in: the camera stays within them
   const nr = Math.hypot(k, 1), PL = [[0, 1, 0, 0], [1, 0, 0, half], [-1, 0, 0, half], [0, 0, 1, half], [0, 0, -1, half], [-k / nr, -1 / nr, 0, ridge / nr], [k / nr, -1 / nr, 0, ridge / nr]]

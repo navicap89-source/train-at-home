@@ -689,7 +689,7 @@ export class Stage {
       if (this.room) this.scene.remove(this.room.group);
       this.room = clay ? (roomKind === 'lodge' ? buildLodge() : buildDiorama()) : buildRoom(); this.scene.add(this.room.group);
     }
-    this.camera.fov = this.room && this.room.inside ? 42 : 35; this.camera.updateProjectionMatrix(); // inside the lodge the camera stays closer, so it sees wider
+    this.camera.fov = this.room && this.room.inside ? 46 : 35; this.camera.updateProjectionMatrix(); // inside the lodge the camera stays closer, so it sees wider
     r.toneMapping = clay ? THREE.NeutralToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 1;
     if (clay && !this.envTex) { const pm = new THREE.PMREMGenerator(r); this.envTex = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); }
     this.scene.environment = clay ? this.envTex : null;
@@ -705,7 +705,7 @@ export class Stage {
   makeComposer(m) {
     const r = this.renderer, w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300, c = new m.EffectComposer(r);
     const ao = this.aoPass = new m.N8AOPass(this.scene, this.camera, w, h);
-    Object.assign(ao.configuration, { aoRadius: .7, distanceFalloff: 1, intensity: 3.5, color: new THREE.Color(0, 0, 0), gammaCorrection: false, halfRes: (devicePixelRatio || 1) > 1.5 });
+    Object.assign(ao.configuration, { aoRadius: 1, distanceFalloff: 1, intensity: 2.6, color: new THREE.Color(0, 0, 0), gammaCorrection: false, halfRes: (devicePixelRatio || 1) > 1.5 });
     ao.setQualityMode('Medium'); c.addPass(ao); c.addPass(new m.OutputPass());
     c.setPixelRatio(r.getPixelRatio()); c.setSize(w, h); this.composer = c; this.dirty = true;
   }
@@ -715,7 +715,7 @@ export class Stage {
     const t = this.controls.target, cam = this.camera.position, dir = cam.clone().sub(t), d = dir.length(); if (d < 1e-4) return; dir.divideScalar(d);
     this.room.group.updateMatrixWorld(true); let tmax = Infinity;
     for (const pl of B()) { const rate = -pl.normal.dot(dir); if (rate > 1e-6) tmax = Math.min(tmax, pl.distanceToPoint(t) / rate); }
-    const lim = Math.max(.3, tmax - .3 * (this.scale || 1));
+    const lim = Math.max(.3, tmax - .16 * (this.scale || 1));
     if (d > lim + 1e-3) { cam.copy(t).addScaledVector(dir, lim); this.dirty = true; }
   }
   // the character's own dumbbells follow the look
