@@ -8,6 +8,7 @@ import KNEELING from './clips/kneeling.js';
 import STANDING from './clips/standing.js';
 import UPPER from './clips/upper.js';
 import PLANKS from './clips/planks.js';
+import FLOOR2 from './clips/floor2.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -189,7 +190,7 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
@@ -747,11 +748,15 @@ export class Stage {
     const rig = this.rig, C = ex.contact; if (!C || !C.length) return ex;
     const sc = (rig.dims.thigh + rig.dims.shin) / REF_LEG, done = new Map(), on = r => C.includes(r);
     const PARTS = { head: ['H'], handL: ['wL', 'fL'], handR: ['wR', 'fR'], foreArmL: ['eL', 'wL', 'fL'], foreArmR: ['eR', 'wR', 'fR'], footL: ['aL', 'tL'], footR: ['aR', 'tR'] };
+    // lying on the side, only when named as contacts: the bottom arm tips the whole upper body (the arm hangs from the chest, and the
+    // head rests on it); the bottom thigh moves the whole lower body
+    const UPPER = ['C', 'H', 'sL', 'sR', 'eL', 'wL', 'fL', 'eR', 'wR', 'fR'], LOWER = ['P', 'M', 'hL', 'hR', 'kL', 'kR', 'aL', 'aR', 'tL', 'tR'];
+    const SIDE_PARTS = { upArmL: UPPER, upArmR: UPPER, thighL: LOWER, thighR: LOWER };
     const Y0 = (R, r) => R[r] ? R[r].y : 0;
     let adj, k0; // how far each joint has been moved, capped so a part that cannot reach the mat is left alone rather than chased
     // a planted knee, foot, elbow or hand (below LOW) stays planted, and a raised one stays raised: fitPose treats the two differently
-    const move = (q, keys, g, cap = .06) => { for (const k of keys) if (q[k]) { const a = adj[k] || 0; let n = Math.max(-cap, Math.min(cap, a - g / sc));
-      if (/^[kawe][LR]$/.test(k)) n = k0[k].y < LOW ? Math.min(n, LOW - .002 - k0[k].y) : Math.max(n, LOW + .002 - k0[k].y);
+    const move = (q, keys, g, cap = .06, free) => { for (const k of keys) if (q[k]) { const a = adj[k] || 0; let n = Math.max(-cap, Math.min(cap, a - g / sc));
+      if (!free && /^[kawe][LR]$/.test(k)) n = k0[k].y < LOW ? Math.min(n, LOW - .002 - k0[k].y) : Math.max(n, LOW + .002 - k0[k].y);
       q[k] = q[k].clone().setY(q[k].y + n - a); adj[k] = n; } };
     // the pose's floor is y = 0: the holder puts the pelvis where the pose says, so each part's gap is its own height
     const fix = p0 => {
@@ -776,6 +781,7 @@ export class Stage {
           if (th.y < .7) move(q, ['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', ...['L', 'R'].flatMap(a => on('hand' + a) || on('foreArm' + a) ? [] : ['e' + a, 'w' + a, 'f' + a])], d * .5, .1);
         }
         for (const r in PARTS) { const d = Y(r); if (off(r, d)) { moved = true; move(q, PARTS[r], d, /^hand|^foreArm/.test(r) ? .08 : .06); } }
+        for (const r in SIDE_PARTS) { const d = Y(r); if (on(r) && off(r, d)) { moved = true; move(q, SIDE_PARTS[r], d, .15, r.startsWith('upArm')); } } // the arm moves as one piece
         if (!moved) break;
       }
       return q;
@@ -797,6 +803,11 @@ export class Stage {
         rig.apply(fitPose(poseAt(ex, 0), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[0].slice(0, 3)); rig.holder.updateMatrixWorld(true);
         const r = rig.floorByRegion(), heels = [r.footL, r.footR].filter(Boolean), y = Math.min(...heels.map(v => v.y)), x = heels.reduce((a, v) => a + v.x, 0) / heels.length;
         P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(x + (pr.dx || .1) * s, 0, 0); P.obj.rotation.y = Math.PI; // seat faces the body
+      } else if (pr.type === 'block' && pr.under) { // lying flat (10 cm high) or on its side (15 cm), across the body, under the chest or the head as the move starts
+        rig.apply(fitPose(poseAt(ex, 0), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[0].slice(0, 3)); rig.holder.updateMatrixWorld(true);
+        const F = rig.info.found, at = pr.under === 'head' ? wpos(F.head) : wpos(F.neck).lerp(wpos(rig.pelvis), .25);
+        P.obj = buildBlock(s); P.obj.position.set(at.x, (pr.tall ? .075 : .05) * s, at.z);
+        if (pr.tall) P.obj.rotation.set(Math.PI / 2, 0, 0); else P.obj.rotation.set(0, Math.PI / 2, Math.PI / 2);
       } else if (pr.type === 'block') P.obj = buildBlock(s);
       else if (pr.type === 'band') P.obj = buildBand(s, pr.color);
       else if (pr.type === 'kb') P.obj = buildKettlebell(s);
@@ -815,6 +826,13 @@ export class Stage {
       const q = d.getWorldQuaternion(new THREE.Quaternion()); return { c: wpos(d), across: V(0, 1, 0).applyQuaternion(q), fore: wpos(F['hand' + sd]).sub(wpos(F['lowArm' + sd])).normalize() }; };
     const kL = wpos(F.lowLegL), kR = wpos(F.lowLegR), hL = wpos(F.upLegL), hR = wpos(F.upLegR);
     for (const P of this.propList) {
+      if (P.type === 'block' && P.under) continue; // it stays where it was put
+      if (P.type === 'block' && P.hold === 'hands') { // pressed between the palms, its long side along the forearms
+        const a = wpos(F.handL), b = wpos(F.handR), across = b.clone().sub(a), fore = a.clone().sub(wpos(F.lowArmL)).add(b).sub(wpos(F.lowArmR)).normalize();
+        P.obj.position.copy(a).add(b).multiplyScalar(.5).addScaledVector(fore, .07 * s);
+        P.obj.quaternion.copy(frameQ(across.clone().cross(fore), fore));
+        continue;
+      }
       if (P.type === 'block') {
         const across = kL.clone().sub(kR), w = Math.max(.04 * s, across.length() - .115 * s), thigh = hL.clone().sub(kL).add(hR).sub(kR).normalize();
         P.obj.scale.set(w / P.obj.userData.w, 1, 1); P.obj.position.copy(kL).add(kR).multiplyScalar(.5).add(thigh.clone().multiplyScalar(.06 * s));
