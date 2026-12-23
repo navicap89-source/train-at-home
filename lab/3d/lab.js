@@ -7,6 +7,7 @@ import FLOOR_BACK from './clips/floor-back.js';
 import KNEELING from './clips/kneeling.js';
 import STANDING from './clips/standing.js';
 import UPPER from './clips/upper.js';
+import PLANKS from './clips/planks.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -188,7 +189,7 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
@@ -217,7 +218,8 @@ function ik2(root, end, l1, l2, poleAt) { // knee/elbow position for a two-bone 
   if (pole.lengthSq() < 1e-10) pole.set(0, 1, 0).sub(u.clone().multiplyScalar(u.y));
   return root.clone().add(u.clone().multiplyScalar(a)).add(pole.normalize().multiplyScalar(h));
 }
-export function fitPose(p0, D, pins) { // pins: joints held where the pose puts them (a heel on a chair), like those on the floor
+export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the pose puts them (a heel on a chair), like those on the floor;
+  // bendArms: planted hands keep the elbows as posed (push-ups), rather than straightening the arm under the shoulder
   const sc = (D.thigh + D.shin) / REF_LEG, p = {};
   for (const k in p0) p[k] = /^p[LR]$/.test(k) ? p0[k].clone() : p0[k].clone().multiplyScalar(sc);
   const low = k => p0[k].y < LOW || !!(pins && pins.includes(k)), shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
@@ -244,7 +246,7 @@ export function fitPose(p0, D, pins) { // pins: joints held where the pose puts 
   const onElbow = s => low('e' + s) && dirTo(p['e' + s], p['s' + s]).y > .7; // forearm on the floor (side plank)
   for (const s of ['L', 'R']) {
     if (onElbow(s)) ady.push(p['e' + s].y + dirTo(p['e' + s], p['s' + s]).y * D.upArm - p['s' + s].y);
-    else if (low('w' + s) && dirTo(p['w' + s], p['s' + s]).y > .7) ady.push(p['w' + s].y + dirTo(p['w' + s], p['s' + s]).y * arm * .985 - p['s' + s].y);
+    else if (low('w' + s) && dirTo(p['w' + s], p['s' + s]).y > .7 && !bendArms) ady.push(p['w' + s].y + dirTo(p['w' + s], p['s' + s]).y * arm * .985 - p['s' + s].y);
   }
   if (ady.length) {
     const dy = ady.reduce((a, b) => a + b) / ady.length;
@@ -709,7 +711,7 @@ export class Stage {
     if (rig.ok) {
       const N = 48;
       for (let i = 0; i <= N; i++) {
-        const t = this.dur * i / N, p = fitPose(poseAt(ex, t), rig.dims, ex.pin);
+        const t = this.dur * i / N, p = fitPose(poseAt(ex, t), rig.dims, ex.pin, ex.bendArms);
         rig.apply(p); const hp = rig.pelvis.getWorldPosition(new THREE.Vector3());
         rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
         const low = rig.floorY(), R = ex.contact ? rig.floorByRegion() : null, cm = R ? Math.min(...ex.contact.map(r => R[r] ? R[r].y : Infinity)) : Infinity;
@@ -719,7 +721,7 @@ export class Stage {
       const lift = -Math.min(...this.samples.map(x => x[3]));
       const onMat = ex.mat ? .006 : 0;
       for (const x of this.samples) x[1] += (ex.steady && !ex.contact ? lift : -x[3]) + onMat; // with contacts named, each frame rests on them
-      for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims, ex.pin)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
+      for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
     } else {
       rig.holder.position.set(0, 0, 0); rig.holder.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(rig.holder, true), c = b.getCenter(new THREE.Vector3());
@@ -755,7 +757,7 @@ export class Stage {
     const fix = p0 => {
       const q = pose(p0, {}); adj = {}; k0 = p0;
       for (let it = 0; it < 16; it++) {
-        const p = fitPose(q, rig.dims, ex.pin); rig.apply(p); const hp = wpos(rig.pelvis);
+        const p = fitPose(q, rig.dims, ex.pin, ex.bendArms); rig.apply(p); const hp = wpos(rig.pelvis);
         rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
         const R = rig.floorByRegion(), legsUp = !ex.pin && !['shinL', 'shinR', 'footL', 'footR'].some(on), seat = legsUp && Y0(R, 'pelvis') < 0 ? Y0(R, 'pelvis') : 0;
         const Y = r => R[r] ? R[r].y - (r === 'torso' ? seat : 0) : NaN, off = (r, d) => !isNaN(d) && (on(r) ? Math.abs(d) > .003 : d < -.003); // lying with the legs up, the back lies level with the seat
@@ -792,7 +794,7 @@ export class Stage {
     for (const pr of ex.props || []) {
       const P = { ...pr };
       if (pr.type === 'chair') {
-        rig.apply(fitPose(poseAt(ex, 0), rig.dims, ex.pin)); rig.holder.position.set(...this.samples[0].slice(0, 3)); rig.holder.updateMatrixWorld(true);
+        rig.apply(fitPose(poseAt(ex, 0), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[0].slice(0, 3)); rig.holder.updateMatrixWorld(true);
         const r = rig.floorByRegion(), heels = [r.footL, r.footR].filter(Boolean), y = Math.min(...heels.map(v => v.y)), x = heels.reduce((a, v) => a + v.x, 0) / heels.length;
         P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(x + (pr.dx || .1) * s, 0, 0); P.obj.rotation.y = Math.PI; // seat faces the body
       } else if (pr.type === 'block') P.obj = buildBlock(s);
@@ -864,7 +866,7 @@ export class Stage {
       if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.dirty = true; }
       if (this.dirty && rig.ok) {
         const mz = this.actor.scale.z; if (mz < 0) { this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); } // pose it unmirrored: bone angles come from world rotations, which a flip spoils
-        rig.apply(fitPose(poseAt(this.run, this.time), rig.dims, this.run.pin));
+        rig.apply(fitPose(poseAt(this.run, this.time), rig.dims, this.run.pin, this.run.bendArms));
         const u = this.time / this.dur * (this.samples.length - 1), i = Math.floor(u), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
         rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
         this.updateProps();

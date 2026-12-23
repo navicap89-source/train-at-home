@@ -33,7 +33,7 @@ export function checkClip(stage, id) {
   const gaps = {}, slide = {}, over = {}, joints = {}, N = stage.samples.length - 1, chair = stage.propList && stage.propList.find(p => p.type === 'chair');
   let seatGap = 0;
   for (let i = 0; i <= N; i++) {
-    const t = stage.dur * i / N, p = fitPose(poseAt(run, t), rig.dims, ex.pin);
+    const t = stage.dur * i / N, p = fitPose(poseAt(run, t), rig.dims, ex.pin, ex.bendArms);
     rig.apply(p); rig.holder.position.set(...stage.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true);
     const R = rig.floorByRegion();
     for (const r of contact) { const v = R[r]; if (!v) continue; const g = v.y - matTop; gaps[r] = gaps[r] || [1e9, -1e9]; gaps[r][0] = Math.min(gaps[r][0], g); gaps[r][1] = Math.max(gaps[r][1], g);
