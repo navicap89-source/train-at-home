@@ -181,7 +181,10 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 2px;text-align:left;font-weight:var(--w-ui);font-size:1rem}
 .hrow:last-child{border-bottom:0}
 .syncst{font-weight:var(--w-ui);font-size:.92rem;margin:8px 0 2px;color:var(--good)}
-.syncst.error{color:var(--sore)}.syncst.offline,.syncst.syncing{color:var(--mut)}
+.syncst.error{color:var(--sore)}
+.pp-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.pp-row:first-of-type{border-top:0}
+.pp-who{flex:1;min-width:0;display:flex;flex-direction:column}.pp-who b,.pp-who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pp-who span{color:var(--mut);font-size:.85rem}
+.pp-ban{display:flex;align-items:center;gap:12px;margin-bottom:14px}.pp-ban>div{flex:1}.syncst.offline,.syncst.syncing{color:var(--mut)}
 .syncdot{font-size:inherit}
 .today-date{margin:-2px 0 0}
 .hero.done .hero-txt{padding:22px}
@@ -927,7 +930,7 @@ function renderToday(){
   const hr=new Date().getHours(),greet=(hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+(PROF.name?', '+esc(PROF.name):'');
   const day=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}),sd=syncDot();
   v.innerHTML=`<h1>${greet}</h1>${sd?`<div class="sub today-date">${sd.replace(/^ · /,'')}</div>`:''}
-  ${staleBanner()}${backupBanner()}
+  ${peopleBanner()}${staleBanner()}${backupBanner()}
   ${sg.done?`<div class="hero done t2"><div class="hero-txt"><div class="eyebrow">${day}</div><h2>All done for today</h2></div></div>`
    :`<div class="daylbl">${day}</div>${sg.strDay?strCard():''}${mobCard()}${sg.strDay?'':`<p class="mut restline">Rest day for strength · next session ${sg.gap===1?'tomorrow':'soon'}</p>`}`}
   ${habitsCard()}
@@ -1210,7 +1213,7 @@ function renderSettings(){
   $('v-settings').innerHTML=`<h1>Settings</h1><div class="rowh" style="margin-top:22px"><h3>Your profile</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
   ${PROF_EDIT?`${profileCard()}${listCard('habits')}${listCard('areas')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
    <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div><div class="prow"><div class="k">Body areas to keep an eye on</div>${tags(PROF.areas)}</div></div>`}
-  ${charCard()}${themeCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}
+  ${charCard()}${themeCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}${peopleCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
@@ -1251,7 +1254,7 @@ async function doBackup(){
 const FB_CFG={apiKey:"AIzaSyBM_nZ_5QFSh8KxnBrRr6xxWJjs-AIfsxI",authDomain:"train-at-home-c4400.firebaseapp.com",projectId:"train-at-home-c4400",
   storageBucket:"train-at-home-c4400.firebasestorage.app",messagingSenderId:"924806932986",appId:"1:924806932986:web:62e1e81d4ce1b282e91c43"};
 const K_SH='hr.sync.base.v1';
-const SY={fb:null,user:null,state:'off',err:'',timer:null,busy:false,again:false};
+const SY={fb:null,user:null,state:'off',err:'',timer:null,busy:false,again:false,role:'',reqs:[],members:[]};
 const _rawSet=store.set;
 store.set=(k,v)=>{_rawSet(k,v);if(k===K.log||k===K_H||k===K_P)markDirty()};
 function markDirty(){if(!SY.user)return;clearTimeout(SY.timer);SY.timer=setTimeout(syncNow,1200)}
@@ -1281,7 +1284,7 @@ async function signIn(){
       throw e}
   }catch(e){SY.state='error';SY.err=errMsg(e);updSyncUI()}
 }
-async function signOutNow(){if(!SY.fb)return;await SY.fb.auth.signOut(SY.fb.au);SY.state='off';SET.syncUid=null;_rawSet(K.set,SET);if(TAB==='settings')show('settings',true);else updSyncUI();toast('Signed out · your data stays on this device')}
+async function signOutNow(){if(!SY.fb)return;await SY.fb.auth.signOut(SY.fb.au);SY.state='off';SY.role='';SY.reqs=[];SY.members=[];SET.syncUid=null;_rawSet(K.set,SET);if(TAB==='settings')show('settings',true);else updSyncUI();toast('Signed out · your data stays on this device')}
 /* three-way merge: what changed on this device since the last sync wins over the cloud copy, and vice versa; deletions carry over */
 const byKey=a=>{const m={};(a||[]).forEach(e=>{if(e&&e.id!=null)m[String(e.id)]=e});return m};
 function merge3(base,loc,rem){const out={};
@@ -1316,16 +1319,48 @@ async function syncNow(){
     if(first)toast('Synced with your Google account ✓');
     if(ONB.open)onbSynced();
     if(changed&&!LAYERS.length&&!ONB.open)show(TAB,true);
-  }catch(e){SY.state=navigator.onLine?'error':'offline';SY.err=errMsg(e)}
+    if(!SY.role)loadPeople();
+  }catch(e){if(String(e&&e.code).includes('permission-denied')&&await askAccess()){}else{SY.state=navigator.onLine?'error':'offline';SY.err=errMsg(e)}}
   SY.busy=false;updSyncUI();
   if(SY.again){SY.again=false;syncNow()}
 }
+/* ---------- who may sync: the owner approves each new person ----------
+   requests/{uid}: a new person's ask (name + email only) · allowed/{uid}: approved people
+   The owner never sees anyone's workouts – the database rules only let each person read their own. */
+async function askAccess(){const F=SY.fb,u=SY.user,ref=F.fs.doc(F.db,'requests',u.uid);
+  try{const r=await F.fs.getDoc(ref);
+    if(!r.exists())await F.fs.setDoc(ref,{name:String(u.displayName||'').slice(0,80),email:String(u.email||'').slice(0,120),at:F.fs.serverTimestamp()});
+    SY.state=r.exists()&&r.data().declined?'declined':'pending';SY.err='';SY.role='pending';return true}
+  catch(e){return false}}
+async function loadPeople(){const F=SY.fb;if(!F||!SY.user)return;
+  try{const[rq,al]=await Promise.all([F.fs.getDocs(F.fs.collection(F.db,'requests')),F.fs.getDocs(F.fs.collection(F.db,'allowed'))]);
+    const row=d=>({uid:d.id,name:String(d.data().name||'').slice(0,80),email:String(d.data().email||'').slice(0,120),declined:!!d.data().declined});
+    SY.role='owner';SY.reqs=rq.docs.map(row).filter(x=>!x.declined);SY.members=al.docs.map(row)}
+  catch(e){try{const a=await F.fs.getDoc(F.fs.doc(F.db,'allowed',SY.user.uid));SY.role=a.exists()?'member':'setup'}catch(_){SY.role='setup'}}
+  if(TAB==='settings'&&!LAYERS.length)show('settings',true);else if(TAB==='today'&&!LAYERS.length&&SY.reqs.length)show('today',true)}
+async function peopleAct(kind,uid){const F=SY.fb,p=SY.reqs.concat(SY.members).find(x=>x.uid===uid);if(!F||!p)return;
+  try{const req=F.fs.doc(F.db,'requests',uid),al=F.fs.doc(F.db,'allowed',uid);
+    if(kind==='approve'){await F.fs.setDoc(al,{name:p.name,email:p.email,at:F.fs.serverTimestamp()});await F.fs.deleteDoc(req);toast(`${p.name||'They'} can now sync ✓`)}
+    else{await F.fs.setDoc(req,{name:p.name,email:p.email,at:F.fs.serverTimestamp(),declined:true});if(kind==='remove')await F.fs.deleteDoc(al);toast(kind==='remove'?'Access removed':'Declined')}
+  }catch(e){toast('Couldn’t update – check your connection')}
+  SY.role='';await loadPeople()}
+function peopleCard(){if(SY.role!=='owner')return '';
+  const who=p=>`<div class="pp-who"><b>${esc(p.name||'Someone')}</b><span>${esc(p.email)}</span></div>`;
+  return `<div class="card" style="margin-top:22px"><h3>People</h3>
+  ${SY.reqs.length?`<div class="sub">Waiting for you</div>${SY.reqs.map(p=>`<div class="pp-row">${who(p)}<button class="pill ghost sm" data-a="ppdecline" data-u="${esc(p.uid)}">Decline</button><button class="pill sm" data-a="ppapprove" data-u="${esc(p.uid)}">Approve</button></div>`).join('')}`:''}
+  ${SY.members.length?`<div class="sub" style="margin-top:${SY.reqs.length?14:0}px">Can sync</div>${SY.members.map(p=>`<div class="pp-row">${who(p)}<button class="link" data-a="ppremove" data-u="${esc(p.uid)}">Remove</button></div>`).join('')}`:''}
+  ${SY.reqs.length||SY.members.length?'':'<div class="sub">When someone signs in with Google, they’ll appear here for you to approve. You only ever see their name and email, never their workouts.</div>'}</div>`}
+function peopleBanner(){if(SY.role!=='owner'||!SY.reqs.length)return '';const n=SY.reqs.length,p=SY.reqs[0];
+  return `<div class="card pp-ban"><div><b>${n>1?`${n} people want`:`${esc(p.name||p.email||'Someone')} wants`} to join</b><div class="sub">Approve them to let their workouts sync.</div></div><button class="pill sm" data-a="tab" data-t="settings">Review</button></div>`}
 function timeAgo(ms){const m=Math.round((Date.now()-ms)/6e4);return m<1?'just now':m<60?m+' min ago':new Date(ms).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'})}
 function syncCard(){
   const u=SY.user,st=SY.state==='syncing'?'Syncing…':SY.state==='offline'?'Offline – will sync when you’re back online':SY.state==='error'?'⚠ '+SY.err:'✓ Synced'+(SET.lastSync?' · '+timeAgo(SET.lastSync):'');
   return `<div class="card" id="syncCard" style="margin-top:22px"><h3>Your account</h3>
   ${u?`<div class="sub">Signed in as <b>${esc(u.email||u.displayName||'you')}</b></div>
-   ${SY.state==='offline'||SY.state==='error'?`<div class="syncst ${SY.state}">${esc(st)}</div>`:''}
+   ${SY.state==='pending'?'<div class="syncst syncing">Waiting for approval. Your workouts are saved on this phone and will sync once you’re approved.</div>'
+    :SY.state==='declined'?'<div class="syncst error">Access wasn’t approved. Your workouts stay on this phone.</div>'
+    :SY.state==='offline'||SY.state==='error'?`<div class="syncst ${SY.state}">${esc(st)}</div>`:''}
+   ${SY.role==='setup'?'<button class="link" data-a="copyuid" style="margin-top:4px">Copy account ID</button>':''}
    <button class="pill ghost block" style="margin-top:12px" data-a="signout">Sign out</button>
    <button class="link" data-a="export" style="margin-top:4px">Download your data</button>`
   :SET.syncUid&&!SY.fb?`<div class="sub">Connecting…</div>`
@@ -1334,10 +1369,10 @@ function syncCard(){
    <button class="pill block" data-a="signin" ${SY.state==='signing'?'disabled':''}>${SY.state==='signing'?'Opening Google…':'Sign in with Google'}</button>`}</div>`;
 }
 function updSyncUI(){if(ONB.open&&ONB.step===0)renderOnb();const c=$('syncCard');if(c)c.outerHTML=syncCard();const t=$('syncDot');if(t)t.outerHTML=syncDot()}
-function syncDot(){const bad=SY.user&&(SY.state==='offline'||SY.state==='error');return `<span id="syncDot" class="syncdot ${bad?SY.state:'none'}">${bad?(SY.state==='offline'?' · Offline – will sync later':' · Sync issue – see Settings'):''}</span>`}
+function syncDot(){if(SY.user&&SY.state==='pending')return '<span id="syncDot" class="syncdot offline"> · Waiting for approval to sync</span>';const bad=SY.user&&(SY.state==='offline'||SY.state==='error');return `<span id="syncDot" class="syncdot ${bad?SY.state:'none'}">${bad?(SY.state==='offline'?' · Offline – will sync later':' · Sync issue – see Settings'):''}</span>`}
 addEventListener('online',()=>syncNow());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
-setInterval(()=>{if(document.visibilityState==='visible'&&SY.user&&Date.now()-(SET.lastSync||0)>60000)syncNow()},30000);
+setInterval(()=>{if(document.visibilityState==='visible'&&SY.user&&SY.role!=='pending'&&Date.now()-(SET.lastSync||0)>60000)syncNow()},30000);
 
 /* ---------- navigation ---------- */
 let TAB='today';
@@ -1449,6 +1484,10 @@ document.addEventListener('click',ev=>{
   case 'shno':closeTop();break;
   case 'export':doBackup();break;
   case 'signin':signIn();break;
+  case 'ppapprove':peopleAct('approve',b.dataset.u);break;
+  case 'ppdecline':peopleAct('decline',b.dataset.u);break;
+  case 'ppremove':{const p=SY.members.find(x=>x.uid===b.dataset.u);ask(`Remove ${p&&p.name||'this person'}?`,'','Remove',()=>peopleAct('remove',b.dataset.u),true);break}
+  case 'copyuid':navigator.clipboard.writeText(SY.user.uid).then(()=>toast('Account ID copied')).catch(()=>askInput('Your account ID',SY.user.uid,'Done',()=>{}));break;
   case 'signout':ask('Sign out?','Your data stays on this phone; it just stops syncing.','Sign out',signOutNow);break;
   case 'syncnow':syncNow();break;
   case 'snooze':SET.backupSnooze=dstr(addDays(new Date(),7));store.set(K.set,SET);show(TAB,true);break;
