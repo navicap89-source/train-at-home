@@ -192,3 +192,31 @@ varying vec3 vRest; uniform vec3 uTop, uBot, uShoe, uSole; uniform vec4 uCut;`)
   m.customProgramCacheKey = () => 'dressed';
   m.needsUpdate = true; body.userData.dressed = true;
 }
+
+/* ------------------------------------------------------------------ *
+ * Kit used by some moves, made in code. Sizes are for a 1.75 m person
+ * and scale with the character (s).
+ * ------------------------------------------------------------------ */
+const shadowed = g => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.prop = true; } }); return g; };
+// a plain wooden dining chair; the seat top sits at seatY, seat centre at the origin, backrest on the -X side
+export function buildChair(s, seatY = .45 * s) {
+  const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: .65 });
+  const box = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * s, h, d * s), wood); m.position.set(x * s, y, z * s); g.add(m); return m; };
+  const t = .035 * s, legH = seatY - t, half = .2;
+  box(.44, t, .44, 0, seatY - t / 2, 0);
+  for (const x of [-half, half]) for (const z of [-half, half]) box(.035, legH, .035, x, legH / 2, z);
+  for (const z of [-half, half]) box(.035, .42 * s, .035, -half, seatY + .21 * s, z);
+  box(.025, .14 * s, .44, -half, seatY + .34 * s, 0);
+  box(.025, .04 * s, .4, -half, seatY + .16 * s, 0);
+  return shadowed(g);
+}
+// a foam yoga block, 23 × 15 × 10 cm; its width (X) is stretched to fit the gap it is squeezed into
+export function buildBlock(s) {
+  const w = .10 * s, m = new THREE.Mesh(new THREE.BoxGeometry(w, .23 * s, .15 * s), new THREE.MeshStandardMaterial({ color: 0x8e7cc3, roughness: .95 }));
+  const g = new THREE.Group(); g.add(m); g.userData.w = w; return shadowed(g);
+}
+// a flat mini band, 5 cm wide: an open loop round the Y axis, scaled to the thighs it goes round
+export function buildBand(s, color = 0x2e9b5f) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .05 * s, 40, 1, true), new THREE.MeshStandardMaterial({ color, roughness: .6, side: THREE.DoubleSide }));
+  const g = new THREE.Group(); g.add(m); return shadowed(g);
+}

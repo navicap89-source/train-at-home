@@ -1,0 +1,13 @@
+<!doctype html><html><body style="margin:0;background:#efe9df"><canvas id="c" style="width:420px;height:420px;display:block"></canvas>
+<script type="module">
+// development page: run the clip checks and take stills for a contact sheet
+import { Stage, Rig, loadGLB, EXERCISES } from './lab.js';
+import { checkClip } from './check.js';
+const stage = new Stage(document.getElementById('c'), { room: false });
+window.go = async file => { const { model, gltf } = await loadGLB('models/' + file); stage.setCharacter(new Rig(model, gltf)); };
+window.ids = () => Object.keys(EXERCISES);
+window.check = id => checkClip(stage, id);
+window.keyTimes = id => EXERCISES[id].keys.map(k => k[0]);
+window.shot = (id, t, view) => { if (!stage.ex || stage.ex !== EXERCISES[id]) stage.setExercise(id); stage.playing = false; stage.time = t; stage.setView(view || EXERCISES[id].view || 'angle', true); stage.dirty = true; stage.tick(performance.now()); };
+window.stage = stage; window.ready = true;
+</script></body></html>

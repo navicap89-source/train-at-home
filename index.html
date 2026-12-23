@@ -598,6 +598,9 @@ requestAnimationFrame(loop);
 
 /* ---------- 3D characters (one shared view, moved to whichever screen is on top) ---------- */
 const CHAR3={man:'hero-man.glb',woman:'hero-woman.glb'};
+// moves with a 3D demo (clips in lab/3d, thumbnails in lab/3d/thumbs); the original ten have 2D poses too
+const A3D=new Set(['single-leg-bridge','feet-elevated-bridge','frog-pump','block-squeeze-bridge','band-glute-bridge','dead-bug','dead-bug-heel-tap','reverse-crunch','hollow-body-hold','supine-pelvic-tilt','figure-4-stretch','lying-glute-hug','knees-to-chest-rock','floor-angel','supine-hamstring-stretch','db-floor-press']);
+const has3d=ex=>!!ex&&(!!ex.poses||A3D.has(ex.id));
 const S3={mod:null,stage:null,canvas:null,rigs:{},loading:null,failed:!window.WebGLRenderingContext,host:null,ex:null};
 function s3init(){
   if(!S3.loading)S3.loading=import('./lab/3d/lab.js').then(m=>{S3.mod=m;S3.canvas=document.createElement('canvas');S3.canvas.className='s3';S3.stage=new m.Stage(S3.canvas)}).catch(e=>{S3.failed=true;console.warn('3D unavailable',e)});
@@ -623,6 +626,7 @@ async function s3mount(){
   const sg=host.id==='ovStage'&&HO.segs[HO.i],still=!!sg&&(sg.kind==='prep'||sg.kind==='rest');
   st.playing=!(host.id==='ovStage'&&(HO.paused||still));
   if(still&&HO.s3seg!==HO.i){HO.s3seg=HO.i;st.time=0;st.dirty=true} // hold the start position until the timer runs
+  st.setSide&&st.setSide(sg&&/right side/i.test(sg.label)?'R':sg&&/left side/i.test(sg.label)?'L':null); // show the side the timer is on
   const bg=getComputedStyle(host).backgroundColor;if(bg&&!/rgba\(0, 0, 0, 0\)|transparent/.test(bg))st.setBackground(bg);
   if(S3.canvas.parentNode!==host){host.appendChild(S3.canvas);host.classList.add('has3d');st.resize();st.setView(E.view||'angle',true)}
   S3.host=host;S3.tries=0;
@@ -675,7 +679,7 @@ function nextSeg(){
   $('ovEx').textContent=s.ex.name;$('ovStage').className='pg-img t'+s.ex.t;$('ovStage').dataset.ex=s.ex.id;$('ovLbl').textContent=s.label;$('ovCue').textContent=s.cue||'';
   const n=HO.segs.slice(HO.i+1).find(x=>x.kind==='work'||x.kind==='set');
   $('ovNx').textContent='';
-  const ph=$('ovPh'),an=!!s.ex.poses;ph.hidden=!an;$('ovIc').hidden=an;if(!an){$('ovIc').innerHTML=icon(s.ex,72);delete $('ovStage').dataset.ex}
+  const ph=$('ovPh'),an=has3d(s.ex);ph.hidden=!an;$('ovIc').hidden=an;if(!an){$('ovIc').innerHTML=icon(s.ex,72);delete $('ovStage').dataset.ex}
   else{const src=thumbSrc(s.ex);if(ph.getAttribute('src')!==src)ph.src=src}
   s3mount();tickHO();
 }
@@ -882,7 +886,7 @@ function figKit(ex,still){
     svg:`<svg viewBox="0 0 200 115" id="${key}" data-fex="${ex.id}"${still?' data-still="1"':''} role="img" aria-label="${esc(ex.name)} – ${esc(ex.labels.join(' to '))}"></svg>`,
     chips:`<div class="pchips">${ex.labels.map((l,i)=>`<button class="chip pchip" data-a="pose" data-k="${key}" data-i="${i}">${esc(l)}</button>`).join('')}<button class="chip" data-a="play" data-k="${key}" id="pp-${key}">Pause</button></div>`};
 }
-function thumb(ex){if(!ex.poses)return `<span class="ic">${icon(ex)}</span>`;return `<img class="th3" src="lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.webp" alt="" loading="lazy" decoding="async">`}
+function thumb(ex){if(!has3d(ex))return `<span class="ic">${icon(ex)}</span>`;return `<img class="th3" src="lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.webp" alt="" loading="lazy" decoding="async">`}
 function hookFigs(root){
   root.querySelectorAll('svg[data-fex]').forEach(svg=>{
     if(FIGS.has(svg.id))return;
@@ -1034,7 +1038,7 @@ const progsOf=ex=>Object.values(PROGS).filter(P=>P.moves().includes(ex));
 const thumbSrc=ex=>`lab/3d/thumbs/${SET.char==='woman'?'woman':'man'}-${ex.id}.webp`;
 function progLabel(P){if(progBtn(P)!=='Continue')return 'Start';const M=P.moves(),i=M.findIndex(x=>!wDone(x));return `Continue${sup(`${i<0?M.length:i+1} of ${M.length}`)}`}
 function progBtn(P){if(P.kind!=='s'){const k=MOBX.filter(x=>MOB.done[x.id]).length;return k&&k<MOBX.length&&!MOB.ended?'Continue':'Start'}const k=nDoneEx();return setsDone()>0&&DRAFT.date===today()&&!strDoneToday()?'Continue':'Start'}
-const ph3=ex=>ex.poses?`<div class="stbox"><img class="ph3" src="${thumbSrc(ex)}" alt=""></div>`:`<div class="stbox noanim"><span class="bigic">${icon(ex,64)}</span><span class="soon">3D demo coming soon</span></div>`;
+const ph3=ex=>has3d(ex)?`<div class="stbox"><img class="ph3" src="${thumbSrc(ex)}" alt=""></div>`:`<div class="stbox noanim"><span class="bigic">${icon(ex,64)}</span><span class="soon">3D demo coming soon</span></div>`;
 const ICO={dumbbell:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',kettlebell:'<circle cx="12" cy="14.5" r="5.5"/><path d="M8.6 10.3V8a3.4 3.4 0 0 1 6.8 0v2.3"/>',
   barbell:'<path d="M2.5 12h19M6 7.5v9M8.5 9v6M18 7.5v9M15.5 9v6"/>',miniband:'<ellipse cx="12" cy="12" rx="8.5" ry="4.5"/><ellipse cx="12" cy="12" rx="5.5" ry="2.2"/>',
   block:'<path d="M4 9.5l8-4 8 4v5l-8 4-8-4zM4 9.5l8 4 8-4M12 13.5v5"/>',body:'<circle cx="12" cy="4.8" r="2"/><path d="M6 9.5l6 1 6-1M12 10.5v4.5M8.5 20.5l3.5-5.5 3.5 5.5"/>',
@@ -1125,7 +1129,7 @@ function drawEx(id,inProg){
   const ex=byId(id),i=STR.indexOf(ex);if(ex.kind==='s')dx(id);
   const doneNow=ex.kind==='s'?(exDone(id)&&DRAFT.date===today())||doneInLog(id):!!MOB.done[id];
   $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div><button class="donepill pg-done" id="pgdone-${id}" data-a="undoex" data-ex="${id}" ${doneNow?'':'hidden'}>Done today</button>
-  <div class="scroll"><div class="pg-img t${ex.t}"${ex.poses?` data-ex="${ex.id}"`:''}>${ph3(ex)}</div>
+  <div class="scroll"><div class="pg-img t${ex.t}"${has3d(ex)?` data-ex="${ex.id}"`:''}>${ph3(ex)}</div>
   <div class="pg-body"><h1>${esc(ex.name)}</h1>${factsHTML(ex)}
   ${progsOf(ex).length&&!inProg?`<div class="usedin">In ${progsOf(ex).map(P=>`<button data-a="prog" data-p="${P.id}">${P.name}</button>`).join('')}</div>`:''}
   ${stepsHTML(ex)}${ex.kind==='s'?`<div id="hint-${id}">${hintHTML(id)}</div>`:''}<div class="trk" id="trk-${id}"></div>

@@ -1,7 +1,9 @@
 // 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
 import * as THREE from './vendor/three-lab.min.js';
 const { GLTFLoader, OrbitControls } = THREE;
-import { buildRoom, lightAt, nowHour, dress, OUTFITS } from './room.js';
+import { buildRoom, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand } from './room.js';
+import { V, mirror, pose } from './kit.js';
+import FLOOR_BACK from './clips/floor-back.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -10,17 +12,6 @@ import { buildRoom, lightAt, nowHour, dress, OUTFITS } from './room.js';
  * Keys: P pelvis, C chest top, H head, s/e/w shoulder/elbow/wrist,
  * h/k/a/t hip/knee/ankle/toe, with L or R (the character's own side).
  * ------------------------------------------------------------------ */
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-function mirror(p) {
-  const o = {};
-  for (const k in p) {
-    const m = k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k;
-    o[m] = V(p[k].x, p[k].y, -p[k].z);
-  }
-  return o;
-}
-function pose(base, over) { const o = {}; for (const k in base) o[k] = base[k].clone(); for (const k in over) o[k] = over[k]; return o; }
-
 // Glute bridge: lying on the back, head toward -X, face up. Character's left is -Z.
 const bridgeDown = {
   P: V(0, .10, 0), C: V(-.5, .10, 0), H: V(-.72, .12, 0),
@@ -154,7 +145,7 @@ export const EXERCISES = {
   },
   plank: {
     name: 'Side plank', cue: 'Elbow under the shoulder, hips up, one straight line.',
-    frontDir: V(0, .15, 1), mat: true, view: 'angle', thumbT: 3.0,
+    frontDir: V(0, .15, 1), mat: true, view: 'angle', thumbT: 3.0, side: 'R',
     keys: [[0, plankDown], [.6, plankDown], [1.8, plankUp], [5.0, plankUp], [6.2, plankDown]],
   },
   split: {
@@ -164,7 +155,7 @@ export const EXERCISES = {
   },
   hipflex: {
     name: 'Hip flexor stretch', cue: 'Tuck the tailbone, squeeze the back glute, shift forward a little.',
-    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 4.0, steady: true,
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 4.0, steady: true, side: 'R',
     keys: [[0, hipKneel], [.8, hipKneel], [2.6, hipStretch], [6.0, hipStretch], [7.6, hipKneel]],
   },
   hips9090: {
@@ -194,8 +185,9 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
+Object.assign(EXERCISES, FLOOR_BACK); // batch 1: moves lying on the back
 const ease = t => t * t * (3 - 2 * t);
-function poseAt(ex, time) {
+export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [t0, a] = K[i], [t1, b] = K[i + 1], f = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))));
@@ -217,10 +209,10 @@ function ik2(root, end, l1, l2, poleAt) { // knee/elbow position for a two-bone 
   if (pole.lengthSq() < 1e-10) pole.set(0, 1, 0).sub(u.clone().multiplyScalar(u.y));
   return root.clone().add(u.clone().multiplyScalar(a)).add(pole.normalize().multiplyScalar(h));
 }
-export function fitPose(p0, D) {
+export function fitPose(p0, D, pins) { // pins: joints held where the pose puts them (a heel on a chair), like those on the floor
   const sc = (D.thigh + D.shin) / REF_LEG, p = {};
   for (const k in p0) p[k] = /^p[LR]$/.test(k) ? p0[k].clone() : p0[k].clone().multiplyScalar(sc);
-  const low = k => p0[k].y < LOW, shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
+  const low = k => p0[k].y < LOW || !!(pins && pins.includes(k)), shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
   // legs: a kneeling knee sets the hip height; a planted foot bends the knee to reach it
   const dys = [];
   for (const s of ['L', 'R']) if (low('k' + s) && dirTo(p['k' + s], p['h' + s]).y > .7) dys.push(p['k' + s].y + dirTo(p['k' + s], p['h' + s]).y * D.thigh - p['h' + s].y);
@@ -546,6 +538,29 @@ export class Rig {
       } else if (allowed.has(nearestBone(o))) for (let i = 0; i < n; i += step) idx.push(i);
       if (idx.length) this.floorPts.push({ mesh: o, idx });
     });
+    // body region of every bone (for contact checks and props)
+    const region = new Map(), mark = (o, r) => o && o.traverse(x => region.set(x, r));
+    model.traverse(x => region.set(x, 'torso')); mark(this.pelvis, 'pelvis'); mark(chain[0] || F.neck, 'torso');
+    for (const s of ['L', 'R']) { mark(F['upLeg' + s], 'thigh' + s); mark(F['lowLeg' + s], 'shin' + s); mark(F['foot' + s], 'foot' + s);
+      mark(F['upArm' + s], 'upArm' + s); mark(F['lowArm' + s], 'foreArm' + s); mark(F['hand' + s], 'hand' + s); }
+    mark(F.head || F.neck, 'head');
+    for (const fp of this.floorPts) fp.reg = fp.idx.map(i => { const m = fp.mesh; if (!m.isSkinnedMesh) return region.get(nearestBone(m)) || 'torso';
+      const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight; let bi = 0, bw = -1; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bi = si.getComponent(i, c); } } return region.get(m.skeleton.bones[bi]) || 'torso'; });
+    // finger chains, so hands can be flat, relaxed or gripping
+    this.fingers = { L: [], R: [] };
+    for (const s of ['L', 'R']) {
+      const hand = F['hand' + s], lj = J.find(x => x.obj === F['lowArm' + s]); if (!hand || !lj || !lj.palmN0) continue;
+      const pick = {}; const size = o => { let n = 0; o.traverse(() => n++); return n; };
+      hand.traverse(o => { const m = /(thumb|index|middle|ring|pinky)_0([123])/i.exec(o.name); if (!m || o === hand) return; const key = m[1].toLowerCase() + m[2]; if (!pick[key] || size(o) > size(pick[key])) pick[key] = o; });
+      for (const key in pick) {
+        const o = pick[key], nxt = pick[key.slice(0, -1) + (+key.slice(-1) + 1)] || farthestChild(o); if (!nxt) continue;
+        const d = wpos(nxt).sub(wpos(o)); if (d.length() < 1e-6) continue;
+        const axisW = new THREE.Vector3().crossVectors(d.normalize(), lj.palmN0).normalize();
+        const axis = axisW.applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()).invert());
+        this.fingers[s].push({ o, axis, thumb: key.startsWith('thumb'), n: +key.slice(-1) });
+      }
+    }
+    this.hands = { L: 'relax', R: 'relax' };
     this.restFrame = frameQ(wpos(PL).sub(wpos(PR)), wpos(F.neck).sub(wpos(PL).add(wpos(PR)).multiplyScalar(.5)));
     this.restPelvis = this.pelvis.getWorldPosition(new THREE.Vector3());
   }
@@ -554,6 +569,17 @@ export class Rig {
     let m = Infinity; const v = new THREE.Vector3();
     for (const { mesh, idx } of this.floorPts) for (const i of idx) { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); if (v.y < m) m = v.y; }
     return m;
+  }
+  floorByRegion() { // lowest point of each body region, in world space
+    const out = {}, v = new THREE.Vector3();
+    for (const { mesh, idx, reg } of this.floorPts) idx.forEach((i, n) => { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const r = reg[n], c = out[r]; if (!c || v.y < c.y) out[r] = v.clone(); });
+    return out;
+  }
+  shapeHands() { // flat: palm on the floor; relax: soft curl; grip: round a handle or a shin; fist
+    const A = { flat: [3, 2], relax: [16, 10], grip: [62, 30], fist: [85, 40] };
+    for (const s of ['L', 'R']) { const [f, t] = A[this.hands[s]] || A.relax;
+      for (const g of this.fingers[s]) { const deg = g.thumb ? t * (g.n === 1 ? .4 : 1) : f * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
+    }
   }
   reset() { this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
   apply(p) {
@@ -591,6 +617,7 @@ export class Rig {
       if (j.legTip) { o.updateWorldMatrix(true, false); const lt = j.detachedFrom.localToWorld(j.legTip.clone()); o.position.copy(o.parent.worldToLocal(lt)); }
       o.updateMatrixWorld(true);
     }
+    if (this.fingers) { this.shapeHands(); this.model.updateMatrixWorld(true); }
   }
 }
 
@@ -620,6 +647,8 @@ export class Stage {
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.002; this.scene.add(ground); this.ground = ground; // hides anything that pokes below the floor
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .16 })); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
     this.mat = new THREE.Mesh(new THREE.BoxGeometry(1, .006, 1), new THREE.MeshStandardMaterial({ color: 0x9db8a4, roughness: .9, map: matMap() })); this.mat.receiveShadow = true; this.scene.add(this.mat);
+    this.props = new THREE.Group(); this.scene.add(this.props);
+    this.actor = new THREE.Group(); this.scene.add(this.actor); // holds the character; mirrored to show the other side
     if (this.useRoom) { this.room = buildRoom(); this.scene.add(this.room.group); this.ground.visible = false; this.floor.visible = false; }
     this.applyLight();
     this.time = 0; this.speed = 1; this.playing = true; this.view = 'angle'; this.dirty = true; this.fps = 0;
@@ -649,33 +678,43 @@ export class Stage {
     if (this.box) this.setView(this.view, true);
   }
   setCharacter(rig) {
-    if (this.rig) this.scene.remove(this.rig.holder);
-    this.rig = rig; this.scene.add(rig.holder); this.prepare();
+    if (this.rig) this.actor.remove(this.rig.holder);
+    this.rig = rig; this.actor.add(rig.holder); this.prepare();
   }
   setExercise(id) { this.ex = EXERCISES[id]; this.time = 0; this.prepare(); }
+  // per-side moves: a clip works one side (ex.side, 'L' unless it says 'R'); mirror it to show the other
+  setSide(side) { const m = !!side && !!this.ex && side !== (this.ex.side || 'L'); if (m !== this.actor.scale.z < 0) { this.actor.scale.z = m ? -1 : 1; this.dirty = true;
+    if (this.box) { const b = this.box; [b.min.z, b.max.z] = [-b.max.z, -b.min.z]; this.setView(this.view, true); } } }
   prepare() {
-    const rig = this.rig, ex = this.ex; if (!rig || !ex) return;
+    const rig = this.rig; if (!rig || !this.ex) return;
+    const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
+    const ex = this.run = rig.ok ? this.pinToMat(this.ex) : this.ex; // the clip as played on this body
     this.dur = ex.keys[ex.keys.length - 1][0];
     if (rig.dumbbells) rig.dumbbells.forEach(d => d.visible = !!ex.db);
+    rig.hands = typeof ex.hands === 'string' ? { L: ex.hands, R: ex.hands } : { L: 'relax', R: 'relax', ...(ex.hands || {}) };
+    this.props.clear(); this.propList = [];
     const s = rig.height / 1.75, box = new THREE.Box3(); this.samples = [];
     if (rig.ok) {
       const N = 48;
       for (let i = 0; i <= N; i++) {
-        const t = this.dur * i / N, p = fitPose(poseAt(ex, t), rig.dims);
+        const t = this.dur * i / N, p = fitPose(poseAt(ex, t), rig.dims, ex.pin);
         rig.apply(p); const hp = rig.pelvis.getWorldPosition(new THREE.Vector3());
         rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
-        this.samples.push([rig.holder.position.x, rig.holder.position.y, rig.holder.position.z, rig.floorY()]);
+        const low = rig.floorY(), R = ex.contact ? rig.floorByRegion() : null, cm = R ? Math.min(...ex.contact.map(r => R[r] ? R[r].y : Infinity)) : Infinity;
+        this.samples.push([rig.holder.position.x, rig.holder.position.y, rig.holder.position.z, isFinite(cm) ? Math.min(cm, low + .008 * s) : low]);
       }
       // moves on hands and knees keep one steady height (no bobbing); lying moves rest each frame on the mat
       const lift = -Math.min(...this.samples.map(x => x[3]));
       const onMat = ex.mat ? .006 : 0;
       for (const x of this.samples) x[1] += (ex.steady ? lift : -x[3]) + onMat;
-      for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
+      for (let i = 0; i <= N; i += 4) { rig.apply(fitPose(poseAt(ex, this.dur * i / N), rig.dims, ex.pin)); rig.holder.position.set(...this.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(rig.holder, true)); }
     } else {
       rig.holder.position.set(0, 0, 0); rig.holder.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(rig.holder, true), c = b.getCenter(new THREE.Vector3());
       rig.holder.position.set(-c.x, -b.min.y, -c.z); box.copy(b).translate(rig.holder.position);
     }
+    if (rig.ok) this.buildProps(box, s);
+    this.actor.scale.z = mz; if (mz < 0) [box.min.z, box.max.z] = [-box.max.z, -box.min.z];
     this.box = box; this.scale = s;
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
     this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .003, 0);
@@ -687,6 +726,74 @@ export class Stage {
     this.top.position.set(c.x, R * 2, c.z + .001); this.top.target.position.set(c.x, 0, c.z);
     const tc = this.top.shadow.camera, hx = sz.x / 2 + .25 * s, hz = Math.max(sz.z / 2, .2 * s) + .25 * s; tc.left = -hx; tc.right = hx; tc.bottom = -hz; tc.top = hz; tc.near = .01; tc.far = R * 3; tc.updateProjectionMatrix();
     this.setView(this.view, true); this.dirty = true;
+  }
+  // floor pinning: on this body, move each key's hands, feet and head so the parts meant to rest on the mat
+  // (ex.contact) touch it at the same level as the back, and nothing else sinks below it
+  pinToMat(ex) {
+    const rig = this.rig, C = ex.contact; if (!C || !C.length) return ex;
+    const sc = (rig.dims.thigh + rig.dims.shin) / REF_LEG, done = new Map(), on = r => C.includes(r);
+    const SMALL = { head: ['H'], handL: ['wL', 'fL'], handR: ['wR', 'fR'], foreArmL: ['eL', 'wL', 'fL'], foreArmR: ['eR', 'wR', 'fR'] };
+    const down = (q, keys, g) => { for (const k of keys) if (q[k]) q[k] = q[k].clone().setY(q[k].y - g / sc); };
+    const fix = p0 => {
+      if (done.has(p0)) return done.get(p0);
+      const q = pose(p0, {}); let ref = 0;
+      for (let it = 0; it < 8; it++) {
+        const p = fitPose(q, rig.dims, ex.pin); rig.apply(p); const hp = wpos(rig.pelvis);
+        rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
+        const R = rig.floorByRegion(), Y = r => R[r] ? R[r].y : Infinity;
+        // the floor level is set by what carries the body: the back, the seat and the feet on the mat
+        ref = Math.min(on('torso') ? Y('torso') : Infinity, Y('pelvis'), on('footL') ? Y('footL') : Infinity, on('footR') ? Y('footR') : Infinity);
+        if (!isFinite(ref)) ref = Math.min(...C.map(Y));
+        let moved = false; const g = r => Y(r) - ref;
+        if (on('torso') && g('torso') > .003) { // tip the upper body down about the pelvis; arms with hands on the floor re-bend at the elbow
+          const d = g('torso'); moved = true; down(q, ['C', 'H', 'sL', 'sR'], d); if (q.M) q.M = q.M.clone().setY(q.M.y - d * .5 / sc);
+          for (const sd of ['L', 'R']) if (p0['w' + sd].y >= .12) down(q, ['e' + sd, 'w' + sd, 'f' + sd], d);
+        } else if (g('pelvis') > .003 && g('pelvis') < .04 * sc) { // a seat that is nearly down goes down (not a bridge, where it is high on purpose)
+          const d = g('pelvis'); moved = true; down(q, ['P', 'hL', 'hR'], d); if (q.M) q.M = q.M.clone().setY(q.M.y - d * .5 / sc);
+        }
+        for (const sd of ['L', 'R']) if (on('foot' + sd) && Math.abs(g('foot' + sd)) > .003) { moved = true; down(q, ['a' + sd, 't' + sd], g('foot' + sd)); }
+        if (!moved) for (const r in SMALL) { if (!R[r]) continue; const d = g(r);
+          if (on(r) ? Math.abs(d) > .003 : d < -.003) { moved = true; down(q, SMALL[r], d); } }
+        if (!moved) break;
+      }
+      const out = { q, ref }; done.set(p0, out); return out;
+    };
+    const keys = ex.keys.map(([t, p]) => [t, fix(p)]), ref0 = keys[0][1].ref;
+    // pinned joints (heels on a chair) keep the same height above the floor, wherever the body rests on the mat
+    if (ex.pin) for (const [, o] of keys) if (!o.pinned) { o.pinned = true; for (const k of ex.pin) if (o.q[k]) o.q[k] = o.q[k].clone().setY(o.q[k].y + (o.ref - ref0) / sc); }
+    return { ...ex, keys: keys.map(([t, o]) => [t, o.q]) };
+  }
+  buildProps(box, s) { // kit the move uses, sized and placed against the body at the start of the move
+    const ex = this.run, rig = this.rig;
+    for (const pr of ex.props || []) {
+      const P = { ...pr };
+      if (pr.type === 'chair') {
+        rig.apply(fitPose(poseAt(ex, 0), rig.dims, ex.pin)); rig.holder.position.set(...this.samples[0].slice(0, 3)); rig.holder.updateMatrixWorld(true);
+        const r = rig.floorByRegion(), heels = [r.footL, r.footR].filter(Boolean), y = Math.min(...heels.map(v => v.y)), x = heels.reduce((a, v) => a + v.x, 0) / heels.length;
+        P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(x + (pr.dx || .1) * s, 0, 0); P.obj.rotation.y = Math.PI; // seat faces the body
+      } else if (pr.type === 'block') P.obj = buildBlock(s);
+      else if (pr.type === 'band') P.obj = buildBand(s, pr.color);
+      if (!P.obj) continue;
+      this.props.add(P.obj); this.propList.push(P);
+      if (pr.type === 'chair') { P.obj.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(P.obj)); }
+    }
+    this.updateProps();
+  }
+  updateProps() { // a block squeezed between the knees, a band round the thighs just above them
+    if (!this.propList || !this.propList.length) return;
+    const F = this.rig.info.found, s = this.scale || this.rig.height / 1.75; this.rig.holder.updateMatrixWorld(true);
+    const kL = wpos(F.lowLegL), kR = wpos(F.lowLegR), hL = wpos(F.upLegL), hR = wpos(F.upLegR);
+    for (const P of this.propList) {
+      if (P.type === 'block') {
+        const across = kL.clone().sub(kR), w = Math.max(.04 * s, across.length() - .115 * s), thigh = hL.clone().sub(kL).add(hR).sub(kR).normalize();
+        P.obj.scale.set(w / P.obj.userData.w, 1, 1); P.obj.position.copy(kL).add(kR).multiplyScalar(.5).add(thigh.clone().multiplyScalar(.06 * s));
+        P.obj.quaternion.copy(frameQ(across.normalize(), thigh)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2));
+      } else if (P.type === 'band') {
+        const f = P.at || .8, a = hL.clone().lerp(kL, f), b = hR.clone().lerp(kR, f), across = a.clone().sub(b), up = hL.clone().sub(kL).add(hR).sub(kR).normalize();
+        P.obj.position.copy(a).add(b).multiplyScalar(.5); P.obj.scale.set(across.length() / 2 + .088 * s, 1, .092 * s);
+        P.obj.quaternion.copy(frameQ(across.normalize(), up));
+      }
+    }
   }
   setView(v, instant) {
     this.view = v; if (!this.box) return;
@@ -715,9 +822,10 @@ export class Stage {
     if (rig && this.ex) {
       if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.dirty = true; }
       if (this.dirty && rig.ok) {
-        rig.apply(fitPose(poseAt(this.ex, this.time), rig.dims));
+        rig.apply(fitPose(poseAt(this.run, this.time), rig.dims, this.run.pin));
         const u = this.time / this.dur * (this.samples.length - 1), i = Math.floor(u), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
         rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+        this.updateProps();
       }
     }
     if (this.dirty) { this.renderer.render(this.scene, this.camera); this.dirty = false; this._frames++; }
