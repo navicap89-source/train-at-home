@@ -820,7 +820,61 @@ export class Stage {
     if (this.rig) this.actor.remove(this.rig.holder);
     this.rig = rig; this.actor.add(rig.holder); this.dressKit(rig); this.prepare();
   }
-  setExercise(id) { this.ex = EXERCISES[id]; this.time = 0; this.prepare(); }
+  setExercise(id) { this.ex = EXERCISES[id]; this.exId = id; this.time = 0; this.prepare(); }
+  /* Life: the small motions a real body makes that the key poses leave out, added on top of the clip.
+   * Breathing lifts the chest; standing, the body sways over planted feet (seated or kneeling, only the trunk);
+   * the head leads a movement a little and free hands trail it; the head never quite stops. Holds stay holds,
+   * and nothing planted moves. clock runs on while playing, so the breath and sway don't restart with each rep. */
+  livePose(t, clock = t) {
+    const ex = this.run, q = poseAt(ex, t), rig = this.rig, sc = (rig.dims.thigh + rig.dims.shin) / REF_LEG;
+    if (this.life === false || ex.life === false || !q.P || !q.C || !q.H || !q.sL || !q.sR) return { p: fitPose(q, rig.dims, ex.pin, ex.bendArms), v: null };
+    const off = this.lifeOff || {}, V3 = THREE.Vector3, TAU = Math.PI * 2, pins = ex.pin || [], low = k => !!q[k] && (q[k].y < LOW || pins.includes(k));
+    const add = (keys, d, k = 1) => { for (const n of keys) if (q[n]) q[n].addScaledVector(d, k); };
+    const up = q.C.clone().sub(q.P).normalize(), left = q.sL.clone().sub(q.sR); left.sub(up.clone().multiplyScalar(left.dot(up))).normalize();
+    const fwd = new V3().crossVectors(left, up), lying = up.y < .5 && q.C.y < .5; // trunk along the floor (on the back, front or side, on all fours)
+    const props = ex.props || [], walled = props.some(pr => pr.type === 'wall' || pr.type === 'door'), handsBusy = props.some(pr => pr.type === 'chair' && (pr.on || []).some(r => /hand|foreArm/.test(r)));
+    const free = s => !low('w' + s) && !low('e' + s), armKeys = s => ['e' + s, 'w' + s, 'f' + s];
+    const planted = !free('L') || !free('R') || handsBusy;
+    // timing: the head arrives a little early, free hands a little late (relative to the chest and shoulders)
+    const dur = this.dur, at = d => poseAt(ex, ((t + d) % dur + dur) % dur), ahead = at(.09), behind = at(-.08);
+    if (!off.lead && !lying && ahead.H && ahead.C) q.H.addScaledVector(ahead.H.clone().sub(ahead.C).sub(q.H.clone().sub(q.C)), .6);
+    const held = props.some(pr => /^(db|kb|bar|band)$/.test(pr.type)); // a weight or band in the hands moves with them, as one
+    const trails = s => !off.trail && free(s) && !pins.includes('w' + s) && !held && !walled && q['w' + s].y > .2 && behind['w' + s] && behind['w' + s].y > .2; // not near the floor: a hand coming down lands where the pose puts it
+    for (const s of ['L', 'R']) if (trails(s)) for (const n of armKeys(s)) if (behind[n] && behind['s' + s])
+      q[n].addScaledVector(behind[n].clone().sub(behind['s' + s]).sub(q[n].clone().sub(q['s' + s])), .5);
+    // breathing: about 14 breaths a minute; the breathing drills move the chest themselves
+    if (!off.breath && !/breath/.test(this.exId || '')) {
+      const b = Math.sin(TAU * clock / 4.3) * (walled ? .25 : planted || held ? 0 : 1); // lighter against a wall; none with the hands planted, or under a weight (the trunk is braced)
+      if (lying) { add(['C', 'sL', 'sR'], fwd, .0015 * b); for (const s of ['L', 'R']) if (free(s)) add(armKeys(s), fwd, .0015 * b); } // lying down: only the rib cage rises; the back and head stay on the floor
+      else { // breathing in, the chest lifts (the upper back straightens a touch) and the shoulders rise on the collarbones
+        const dC = fwd.clone().multiplyScalar(-.003 * b);
+        add(['C', 'H', 'sL', 'sR'], dC); if (q.M) add(['M'], dC, .4);
+        for (const s of ['L', 'R']) if (free(s)) add(armKeys(s), dC);
+        for (const s of ['L', 'R']) { const k = 'q' + s; q[k] = (q[k] ? q[k].clone() : new V3()).add(new V3(.8 * b, 0, 0)); } }
+    }
+    // the head never quite stops
+    if (!off.head && !lying) add(['H'], fwd.clone().multiplyScalar(Math.sin(TAU * clock / 5.3) * .0025).addScaledVector(left, Math.sin(TAU * clock / 6.9 + 1) * .003));
+    // sway, slow and uneven, never on a wall or with hands planted
+    let v = null;
+    if (!off.sway && !lying && !walled && !planted) {
+      const sw = new V3(Math.sin(TAU * clock / 7.3) * .0055 + Math.sin(TAU * clock / 3.1 + 1) * .0015, 0, Math.sin(TAU * clock / 9.7 + 2) * .006 + Math.sin(TAU * clock / 4.3 + .5) * .0015);
+      const standing = low('aL') && low('aR') && q.P.y > .7 && !low('kL') && !low('kR');
+      if (standing) { // the whole body over the feet: everything above the ankles moves, the knees re-bend to keep the feet down
+        for (const n in q) if (!/^[atpqkG][LR]?$/.test(n) || n === 'P') q[n].add(sw);
+        v = sw.clone().multiplyScalar(sc);
+      } else if (!held) { // seated or kneeling: the trunk alone, from the hips up (not with a weight held against the body)
+        add(['C', 'H', 'sL', 'sR'], sw, .6); add([...armKeys('L'), ...armKeys('R')], sw, .45); if (q.M) add(['M'], sw, .3); // arms held in front move with the middle of the trunk
+      }
+    }
+    return { p: fitPose(q, rig.dims, ex.pin, ex.bendArms), v };
+  }
+  // pose the character for time t: the clip, the life on top, and the floor placement worked out for the clip
+  frame(t, clock = t) {
+    const rig = this.rig, { p, v } = this.livePose(t, clock); rig.apply(p);
+    const u = t / this.dur * (this.samples.length - 1), i = Math.min(Math.floor(u), this.samples.length - 1), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
+    rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); if (v) rig.holder.position.add(v);
+    rig.holder.updateMatrixWorld(true); return p;
+  }
   // per-side moves: a clip works one side (ex.side, 'L' unless it says 'R'); mirror it to show the other
   setSide(side) { const m = !!side && !!this.ex && side !== (this.ex.side || 'L'); if (m !== this.actor.scale.z < 0) { this.actor.scale.z = m ? -1 : 1; this.dirty = true;
     if (this.box) { const b = this.box; [b.min.z, b.max.z] = [-b.max.z, -b.min.z]; this.placeRoom(); this.setView(this.view, true); } } }
@@ -1061,12 +1115,10 @@ export class Stage {
     if (this.hour == null && now - this._lightAt > 60000) this.applyLight(); // follow the clock
     const rig = this.rig;
     if (rig && this.ex) {
-      if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.dirty = true; }
+      if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.clock = (this.clock || 0) + dt; this.dirty = true; }
       if (this.dirty && rig.ok) {
         const mz = this.actor.scale.z; if (mz < 0) { this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); } // pose it unmirrored: bone angles come from world rotations, which a flip spoils
-        rig.apply(fitPose(poseAt(this.run, this.time), rig.dims, this.run.pin, this.run.bendArms));
-        const u = this.time / this.dur * (this.samples.length - 1), i = Math.floor(u), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
-        rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+        this.frame(this.time, this.clock || 0);
         this.updateProps();
         // a clip that travels (a walking lunge) fades out at the end of its loop and back in, rather than jumping back
         const fd = this.run.fade; this.setFade(fd && this.playing ? Math.min(1, Math.min(this.time, this.dur - this.time) / fd) : 1);

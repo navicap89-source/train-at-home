@@ -37,8 +37,7 @@ export function checkClip(stage, id) {
   const walls = (stage.propList || []).filter(p => p.type === 'wall' || p.type === 'door'), wallGap = {}, wallIn = {};
   const bar = (stage.propList || []).find(p => p.type === 'bar'), barIn = {}, W = o => o.getWorldPosition(new V3()); let barLow = 1e9;
   for (let i = 0; i <= N; i++) {
-    const t = stage.dur * i / N, p = fitPose(poseAt(run, t), rig.dims, ex.pin, ex.bendArms);
-    rig.apply(p); rig.holder.position.set(...stage.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true);
+    const t = stage.dur * i / N, p = stage.frame(t, t * 1.37 + 1.1); // with the life layer on, at an uneven point of the breath and sway
     const R = rig.floorByRegion();
     for (const r of contact) { const v = R[r]; if (!v) continue; const g = v.y - matTop; gaps[r] = gaps[r] || [1e9, -1e9]; gaps[r][0] = Math.min(gaps[r][0], g); gaps[r][1] = Math.max(gaps[r][1], g);
       const j = JOINT[r]; if (j && p[j]) { slide[r] = slide[r] || []; slide[r].push(p[j].clone()); } }
