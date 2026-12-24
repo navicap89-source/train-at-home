@@ -624,29 +624,22 @@ export class Rig {
   apply(p) {
     if (!this.ok) return;
     this.holder.position.set(0, 0, 0); this.reset(); this.holder.updateMatrixWorld(true);
-    const plant = p.plant || {}; p = Object.assign({}, p); // a copy: planted arms are re-aimed below
+    const plant = p.plant || {};
     const delta = new Map();
     for (const j of this.J) {
       const o = j.obj, pd = j.logical ? delta.get(j.logical) || new THREE.Quaternion() : new THREE.Quaternion();
       let d;
-      if (j.clav && j.restDir && plant[j.clav] === 'elbow') d = pd.clone(); // a forearm flat on the floor or a wall: the shoulder stays as it is
+      if (j.clav && j.restDir && plant[j.clav]) d = pd.clone(); // an arm bearing weight (hand or forearm on the floor, a wall, a seat): the shoulder blade stays; the torso moves
       else if (j.clav && j.restDir) { // the collarbone follows the arm: up as it rises past the shoulder, forward as it reaches, back as it rows
         const s = j.clav, up = p.C.clone().sub(p.P).normalize(), left = p.sL.clone().sub(p.sR); left.sub(up.clone().multiplyScalar(left.dot(up))).normalize();
         const fwd = new THREE.Vector3().crossVectors(left, up), lat = j.restDir.clone().applyQuaternion(pd), u = p['e' + s].clone().sub(p['s' + s]).normalize();
         const elev = Math.acos(THREE.MathUtils.clamp(-u.dot(up), -1, 1)) * 180 / Math.PI, f = u.dot(fwd), q = p['q' + s];
-        // an arm hanging straight down, or bearing weight (on the floor, a wall or a seat), leaves the shoulder blade at rest; a clip can still set it (q)
-        const g = plant[s] || (q && q.z >= 1) ? 0 : THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1) * (q ? 1 - q.z : 1), away = THREE.MathUtils.clamp((elev - 25) / 45, 0, 1);
+        // an arm hanging straight down leaves the shoulder blade at rest; a clip can add to it or keep it still (q: degrees up, forward; z = 1 for rest)
+        const g = q && q.z >= 1 ? 0 : THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1) * (q ? 1 - q.z : 1), away = THREE.MathUtils.clamp((elev - 25) / 45, 0, 1);
         const eDeg = THREE.MathUtils.clamp((elev - 30) / 150, 0, 1) * 24 * g + (q ? q.x : 0), pDeg = (f > 0 ? f * 12 : f * 16) * g * away + (q ? q.y : 0);
         const aE = new THREE.Vector3().crossVectors(lat, up).normalize(), aP = new THREE.Vector3().crossVectors(lat, fwd).normalize(), R = Math.PI / 180;
         const rot = k => new THREE.Quaternion().setFromAxisAngle(aP, pDeg * k * R).multiply(new THREE.Quaternion().setFromAxisAngle(aE, eDeg * k * R));
-        let qC = rot(1);
-        if (plant[s] && Math.abs(eDeg) + Math.abs(pDeg) > .05) { // keep the hand where it was: the shoulder moved by D, so the elbow re-bends to reach the same spot
-          const v0 = j.tipLocal ? wpos(j.tip).sub(wpos(o)) : lat.clone(), S0 = p['s' + s], E = p['e' + s], W = p['w' + s], l1 = E.distanceTo(S0), l2 = W.distanceTo(E);
-          const shoulder = k => S0.clone().add(v0.clone().applyQuaternion(rot(k)).sub(v0));
-          let k = 1; while (k > .01 && shoulder(k).distanceTo(W) > (l1 + l2) * .998 && shoulder(k).distanceTo(W) > S0.distanceTo(W)) k *= .7; // a locked arm can't reach further: the blade moves only as far as it allows
-          qC = rot(k); const S = shoulder(k), bend = E.clone().sub(S0.clone().add(W).multiplyScalar(.5)).multiplyScalar(4).addScaledVector(up, -.05); // the elbow bends the way it was bent (back, if straight)
-          p['s' + s] = S; p['e' + s] = ik2(S, W, l1, l2, E.clone().add(bend));
-        }
+        const qC = rot(1);
         d = qC.clone().multiply(pd);
       } else if (j.frame) {
         d = frameQ(p.hL.clone().sub(p.hR), p.C.clone().sub(p.P)).multiply(this.restFrame.clone().invert());

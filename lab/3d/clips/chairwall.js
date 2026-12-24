@@ -71,7 +71,7 @@ const waB = trunk(V(0, .94, 0), 0, 0), waFeet = { ...flat('L', .15, -.1, 8), ...
 const waArms = (up) => { const o = {}; for (const s of ['L', 'R']) { const z = sd(s);
   const e = up ? add(waB['s' + s], -.05, .16, z * .19) : add(waB['s' + s], -.05, 0, z * .255), w = up ? add(e, 0, .245, z * .07) : add(e, 0, .255, 0);
   Object.assign(o, { ['e' + s]: e, ['w' + s]: w, ['f' + s]: add(w, 0, .1, up ? z * .02 : 0) }); } return { ...o, ...FLAT_ON }; };
-const waLow = mk(waB, waFeet, waArms(false)), waUp = mk(waB, waFeet, waArms(true));
+const waLow = { ...mk(waB, waFeet, waArms(false)), qL: V(0, 4, 0), qR: V(0, 4, 0) }, waUp = { ...mk(waB, waFeet, waArms(true)), qL: V(0, 7, 0), qR: V(0, 7, 0) }; // qL/qR: the blades stay a little forward, so the backs of the hands just touch the wall
 
 // knee to wall: half-kneeling, front toes a few inches from the wall; the knee drives forward over the toes to touch it
 const kwLegs = (P, kL) => ({ hL: add(P, 0, 0, -.1), hR: add(P, 0, 0, .1), kL, aL: V(.46, .08, -.12), tL: V(.61, .02, -.12), kR: V(0, .08, .12), aR: V(-.46, .07, .12), tR: V(-.6, .03, .12) });
@@ -156,7 +156,7 @@ export default {
     contact: FEET, props: [{ type: 'wall', side: 'front', on: ['foreArmL', 'foreArmR'] }], keys: hold(szIn, szOut, .4, 1.4, 2.4) },
   'calf-wall-stretch': { ...base, side: 'R', name: 'Wall calf stretch', cue: 'Back leg straight, heel down, toes to the wall; ease the hips forward.', thumbT: 4.0, hands: 'flat', pin: ['wL', 'wR'],
     contact: FEET, props: [{ type: 'wall', side: 'front', on: ['handL', 'handR'] }], keys: hold(cwOff, cwOn, .6, 2.4, 6.4) },
-  'wall-angel': { ...base, view: 'front', pin: ['wL', 'wR'], name: 'Wall angel', cue: 'Low back softly on the wall; slide the arms up only as far as the ribs stay down.', thumbT: 2.4, hands: 'relax',
+  'wall-angel': { ...base, view: 'front', name: 'Wall angel', cue: 'Low back softly on the wall; slide the arms up only as far as the ribs stay down.', thumbT: 2.4, hands: 'relax',
     contact: FEET, props: [{ type: 'wall', side: 'back', place: ['torso', 'pelvis', 'head'], on: [] }], keys: hold(waLow, waUp, .4, 2.2, 2.8) },
   'knee-to-wall-ankle': { ...base, side: 'L', name: 'Knee-to-wall ankle mobility', cue: 'Heel stays down; drive the knee over the second toe to tap the wall, pause.', thumbT: 2.2, hands: 'relax', mat: true,
     limits: { hip: [-45, 150] }, contact: ['shinR', 'footR', 'footL'], props: [{ type: 'wall', side: 'front', t: 2.0, on: ['shinL'], when: [1.6, 3.6] }], keys: hold(kwBack, kwFwd, .4, 1.6, 3.6, 1.2) },

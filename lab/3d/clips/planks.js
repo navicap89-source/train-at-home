@@ -44,8 +44,7 @@ const AX = -.8, WX = .52;
 const flare = s => V(-.6, .5, sd(s) * .6); // elbows back and out about 45°
 const puArms = (P, x = WX, z = .22, pole = flare, fz) => ({ ...planted(P.b, 'L', x, z, pole('L'), fz && -fz), ...planted(P.b, 'R', x, z, pole('R'), fz) });
 const puTopB = onToes(AX, .55), puBotB = onToes(AX, .3);
-const puTop = { ...plankPose(puTopB, puArms(puTopB)), qL: V(0, 0, 0), qR: V(0, 0, 0) }, // qL/qR: collarbone degrees (up, forward); z = 1 keeps them at rest
-  puBot = { ...plankPose(puBotB, puArms(puBotB)), qL: V(0, 0, 0), qR: V(0, 0, 0) };
+const puTop = plankPose(puTopB, puArms(puTopB)), puBot = plankPose(puBotB, puArms(puBotB));
 // knee push-up: the body pivots about the knees
 const kpTopB = onKnees(-.25, .54), kpBotB = onKnees(-.25, .37);
 const kpTop = plankPose(kpTopB, puArms(kpTopB, .58)), kpBot0 = plankPose(kpBotB, puArms(kpBotB, .58));
@@ -56,7 +55,7 @@ const dpTopB = onToes(AX, .54), dpBotB = onToes(AX, .33);
 const dpTop = plankPose(dpTopB, puArms(dpTopB, .55, .05, tuck, -.07)), dpBot = plankPose(dpBotB, puArms(dpBotB, .55, .05, tuck, -.07));
 // scapular push-up: arms locked; the chest sinks between the shoulder blades, then pushes them apart
 const scSag = pose(puTop, { C: puTop.C.clone().add(V(0, -.035, 0)), H: puTop.H.clone().add(V(0, -.03, 0)), P: puTop.P.clone().add(V(0, -.02, 0)), hL: puTop.hL.clone().add(V(0, -.02, 0)), hR: puTop.hR.clone().add(V(0, -.02, 0)) });
-const scPush = pose(puTop, { qL: V(1, 11, 0), qR: V(1, 11, 0), C: puTop.C.clone().add(V(0, .02, 0)), H: puTop.H.clone().add(V(0, .015, 0)) });
+const scPush = pose(puTop, { C: puTop.C.clone().add(V(0, .02, 0)), H: puTop.H.clone().add(V(0, .015, 0)) });
 // pike push-up: hips high in an upside-down V; the head lowers toward the mat in front of the hands
 const pike = (P0, wx) => { const w = V(wx, .1, 0), u = w.clone().sub(P0).normalize(), C = P0.clone().add(u.clone().multiplyScalar(.5)), b = body(C, u, .1, -10);
   const f = {}; for (const s of ['L', 'R']) Object.assign(f, { ['a' + s]: V(-.73, .21, sd(s) * .1), ['t' + s]: V(-.69, .07, sd(s) * .1) });
