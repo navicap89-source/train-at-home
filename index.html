@@ -365,6 +365,9 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 .chart .hit{fill:transparent;cursor:pointer}
 .chiprail{display:flex;gap:6px;overflow-x:auto;margin:10px -18px 10px;padding:0 18px;scrollbar-width:none}
 .chiprail::-webkit-scrollbar{display:none}.chiprail .chip{flex:none}
+.secrail{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);margin:4px -18px 0;padding:8px 18px;transition:box-shadow .2s}
+.secrail.stuck{box-shadow:0 1px 0 var(--line),0 -80px 0 0 var(--bg)}
+.secrail .chip svg{width:15px;height:15px;margin:0 4px -2px -2px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
@@ -1074,7 +1077,7 @@ function renderStrength(){
   v.innerHTML=`<h1>Strength</h1>${staleBanner()}
   <div class="rowh"><h3>Programs</h3></div>${strCard()}
   ${libHTML('s')}`;
-  hookFigs(v);fitMvs(v);
+  hookFigs(v);fitMvs(v);libSpy();
 }
 
 /* ---------- Mobility ---------- */
@@ -1083,7 +1086,7 @@ function renderMobility(){
   v.innerHTML=`<h1>Mobility</h1>
   <div class="rowh"><h3>Programs</h3></div><div id="mobCard">${mobCard()}</div>
   ${libHTML('m')}`;
-  updMobCount();hookFigs(v);
+  updMobCount();hookFigs(v);libSpy();
 }
 function updMobCount(){
   libRefresh('m');
@@ -1101,23 +1104,47 @@ function libMatch(ex,f){const L=ex.lib||{};
   if(f.q){const hay=[ex.name,PAT[ex.pattern]||'',areaOf(ex)[1],kitTxt(ex),...(L.primaryMuscles||[]),L.level||''].join(' ').toLowerCase();
     if(!f.q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w)))return false}
   return true}
-const libAll=kind=>ALL.filter(e=>e.kind===kind);
+// archived for now: small neck and wrist moves (still known to the log and history, just not listed)
+const ARCHIVED=new Set(['neck-iso-flexion','neck-iso-extension','neck-iso-lateral','chin-tuck','upper-trap-stretch','levator-scapulae-stretch','neck-cars','wrist-circles','wrist-flexor-stretch','wrist-extensor-stretch','prayer-wrist-stretch','reverse-prayer-wrist']);
+const libAll=kind=>ALL.filter(e=>e.kind===kind&&!ARCHIVED.has(e.id));
 function libList(kind){const f=LIBF[kind],P=kind==='s'?STR:MOBX,lv=e=>LVL[e.lib&&e.lib.level]||0;
   const xs=libAll(kind).filter(e=>libMatch(e,f)).sort((a,b)=>(P.includes(b)-P.includes(a))||(lv(a)-lv(b))||a.name.localeCompare(b.name));
   if(!xs.length)return '<p class="mut libnone">No moves match. Try fewer filters.</p>';
-  if(f.q||f.a)return xs.map(e=>moveRow(e,0,1)).join('');
-  return AREAS[kind].concat([['other','Other']]).map(([id,lbl])=>{const g=xs.filter(e=>areaOf(e)[0]===id);
-    return g.length?`<div class="lgh">${lbl}<span>${g.length}</span></div>`+g.map(e=>moveRow(e,0,1)).join(''):''}).join('')}
+  return libSecs(kind,xs).map(([id,lbl,g])=>`<div class="lgh" data-sec="${id}">${lbl}<span>${g.length}</span></div>`+g.map(e=>moveRow(e,0,1)).join('')).join('')}
+// the sections of the moves list that have moves in them: [id, label, moves]
+const libSecs=(kind,xs)=>AREAS[kind].concat([['other','Other']]).map(([id,lbl])=>[id,lbl,xs.filter(e=>areaOf(e)[0]===id)]).filter(x=>x[2].length);
+const libXs=kind=>libAll(kind).filter(e=>libMatch(e,LIBF[kind]));
+// sticky pills: Top, then one per section; tapping jumps, scrolling moves the highlight along
+function libRail(kind){const xs=libXs(kind);if(!xs.length)return '';
+  const c=(v,l)=>`<button class="chip" data-a="libjump" data-kd="${kind}" data-v="${v}">${l}</button>`;
+  return c('top','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Top')+libSecs(kind,xs).map(([id,l])=>c(id,esc(l))).join('')}
 function libChips(kind){const f=LIBF[kind],c=(k,v,l,on)=>`<button class="chip${on?' on':''}" data-a="libf" data-kd="${kind}" data-fk="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
-  return `<div class="chiprail">${c('a','','All',!f.a)}${AREAS[kind].map(([id,l])=>c('a',id,l,f.a===id)).join('')}</div>
-  <div class="chiprail">${c('k','','Any kit',!f.k)}${KIT.filter(([k])=>libAll(kind).some(e=>e.lib&&e.lib.equipment.includes(k))).map(([k,l])=>c('k',k,l,f.k===k)).join('')}${c('w',f.w?0:1,'No wrist load',f.w)}</div>`}
+  return `<div class="chiprail">${c('k','','Any kit',!f.k)}${KIT.filter(([k])=>libAll(kind).some(e=>e.lib&&e.lib.equipment.includes(k))).map(([k,l])=>c('k',k,l,f.k===k)).join('')}${c('w',f.w?0:1,'No wrist load',f.w)}</div>`}
 function libCount(kind){const f=LIBF[kind],n=libAll(kind).length;return f.q||f.a||f.k||f.w?`${libAll(kind).filter(e=>libMatch(e,f)).length} of ${n}`:n}
 function libHTML(kind){
   return `<div class="rowh"><h3>Moves</h3><span class="mut" id="libn-${kind}">${libCount(kind)}</span></div>
   <input class="libq" type="search" id="libq-${kind}" data-lib="${kind}" placeholder="Search moves, muscles, kit" value="${esc(LIBF[kind].q)}" autocomplete="off" enterkeyhint="search" aria-label="Search moves">
-  <div id="libc-${kind}">${libChips(kind)}</div><div class="list" id="lib-${kind}" style="margin-top:4px">${libList(kind)}</div>`}
+  <div id="libc-${kind}">${libChips(kind)}</div><div class="chiprail secrail" id="secr-${kind}" role="navigation" aria-label="Move sections">${libRail(kind)}</div><div class="list" id="lib-${kind}" style="margin-top:4px">${libList(kind)}</div>`}
 function libRefresh(kind,chips){const L=$('lib-'+kind);if(!L)return;
-  if(chips)$('libc-'+kind).innerHTML=libChips(kind);L.innerHTML=libList(kind);$('libn-'+kind).textContent=libCount(kind);pruneFigs();hookFigs(L)}
+  if(chips)$('libc-'+kind).innerHTML=libChips(kind);L.innerHTML=libList(kind);$('secr-'+kind).innerHTML=libRail(kind);$('libn-'+kind).textContent=libCount(kind);pruneFigs();hookFigs(L);libSpy()}
+// which section is under the pills: the last header that has passed them (or the one just tapped, until you scroll yourself)
+const SPY={hold:null,raf:0};
+function libSpy(){const v=document.querySelector('section.on'),R=v&&v.querySelector('.secrail');if(!R)return;
+  const rb=R.getBoundingClientRect(),stuck=rb.top<=parseFloat(getComputedStyle(R).top)+.5&&scrollY>0;R.classList.toggle('stuck',stuck);
+  let cur='top';if(SPY.hold&&R.querySelector(`[data-v="${SPY.hold}"]`))cur=SPY.hold;
+  else if(stuck){const hs=v.querySelectorAll('.lgh[data-sec]');hs.forEach(h=>{if(h.getBoundingClientRect().top<=rb.bottom+40)cur=h.dataset.sec});
+    if(hs.length&&innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=hs[hs.length-1].dataset.sec} // at the very bottom, the last section
+  const on=R.querySelector('.chip.on');if(on&&on.dataset.v===cur)return;if(on){on.classList.remove('on');on.removeAttribute('aria-current')}
+  const b=R.querySelector(`[data-v="${cur}"]`);if(!b)return;b.classList.add('on');b.setAttribute('aria-current','true');
+  R.scrollTo({left:Math.max(0,b.offsetLeft-R.clientWidth/2+b.offsetWidth/2),behavior:'smooth'})}
+addEventListener('scroll',()=>{if(!SPY.raf)SPY.raf=requestAnimationFrame(()=>{SPY.raf=0;libSpy()})},{passive:true});
+for(const ev of ['touchstart','wheel','keydown'])addEventListener(ev,e=>{if(SPY.hold&&!(e.target.closest&&e.target.closest('.secrail'))){SPY.hold=null;libSpy()}},{passive:true});
+function libJump(kind,id){const v=$('v-'+(kind==='s'?'strength':'mobility')),R=$('secr-'+kind);if(!v||!R)return;
+  SPY.hold=id==='top'?null:id;
+  if(id==='top'){scrollTo({top:0,behavior:'smooth'});return}
+  const h=v.querySelector(`.lgh[data-sec="${id}"]`);if(!h)return;
+  const top=parseFloat(getComputedStyle(R).top)||0;
+  scrollTo({top:Math.max(0,h.getBoundingClientRect().top+scrollY-top-R.offsetHeight-6),behavior:'smooth'});libSpy()}
 
 /* ---------- Exercise page ---------- */
 const openEx=(id,inProg)=>pgOpen(()=>drawEx(id,inProg));
@@ -1495,6 +1522,7 @@ document.addEventListener('click',ev=>{
   const a=b.dataset.a,id=b.dataset.ex,ex=id&&byId(id),d=id&&dx(id);
   switch(a){
   case 'tab':show(b.dataset.t);break;
+  case 'libjump':libJump(b.dataset.kd,b.dataset.v);break;
   case 'libf':{const k=b.dataset.kd,f=LIBF[k],fk=b.dataset.fk;f[fk]=fk==='w'?+b.dataset.v:b.dataset.v;libRefresh(k,1);break}
   case 'habday':HDAY=+b.dataset.d;$('habCard').outerHTML=habitsCard();break;
   case 'habit':{const ds=habDate(),h=HAB[ds]=HAB[ds]||{};h[b.dataset.h]=!h[b.dataset.h];if(!h[b.dataset.h])delete h[b.dataset.h];if(!Object.keys(h).length)delete HAB[ds];
