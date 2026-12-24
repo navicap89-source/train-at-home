@@ -6,7 +6,7 @@ export function mirror(p) {
   const o = {};
   for (const k in p) {
     const m = k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k;
-    o[m] = V(p[k].x, p[k].y, -p[k].z);
+    o[m] = /^q[LR]$/.test(k) ? p[k].clone() : V(p[k].x, p[k].y, -p[k].z); // q: collarbone angles, the same on either side
   }
   return o;
 }
@@ -15,7 +15,7 @@ export function pose(base, over) { const o = {}; for (const k in base) o[k] = ba
 // roll a whole pose about the X axis (head-to-toe when lying down), around height y; palm directions turn too
 export function rollX(p, deg, y = .1) {
   const q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), deg * Math.PI / 180), o = {};
-  for (const k in p) o[k] = /^p[LR]$/.test(k) ? p[k].clone().applyQuaternion(q) : p[k].clone().sub(V(0, y, 0)).applyQuaternion(q).add(V(0, y, 0));
+  for (const k in p) o[k] = /^q[LR]$/.test(k) ? p[k].clone() : /^p[LR]$/.test(k) ? p[k].clone().applyQuaternion(q) : p[k].clone().sub(V(0, y, 0)).applyQuaternion(q).add(V(0, y, 0));
   return o;
 }
 // a point along a limb: from a to b by f (0..1), then nudged by d

@@ -202,7 +202,7 @@ export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [t0, a] = K[i], [t1, b] = K[i + 1], f = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))));
-  const o = {}; for (const k in a) o[k] = a[k].clone().lerp(b[k], f);
+  const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
   if (ex.adj) { // the clean-up's offsets for this body, blended straight between the times it measured
     const A = ex.adj; let j = 0; while (j < A.length - 2 && t > A[j + 1][0]) j++;
     const [u0, d0] = A[j], [u1, d1] = A[j + 1], g = Math.min(1, Math.max(0, (t - u0) / (u1 - u0 || 1)));
@@ -635,7 +635,7 @@ export class Rig {
         const fwd = new THREE.Vector3().crossVectors(left, up), lat = j.restDir.clone().applyQuaternion(pd), u = p['e' + s].clone().sub(p['s' + s]).normalize();
         const elev = Math.acos(THREE.MathUtils.clamp(-u.dot(up), -1, 1)) * 180 / Math.PI, f = u.dot(fwd), q = p['q' + s];
         // an arm hanging straight down, or bearing weight (on the floor, a wall or a seat), leaves the shoulder blade at rest; a clip can still set it (q)
-        const g = plant[s] ? 0 : THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1), away = THREE.MathUtils.clamp((elev - 25) / 45, 0, 1);
+        const g = plant[s] || (q && q.z >= 1) ? 0 : THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1) * (q ? 1 - q.z : 1), away = THREE.MathUtils.clamp((elev - 25) / 45, 0, 1);
         const eDeg = THREE.MathUtils.clamp((elev - 30) / 150, 0, 1) * 24 * g + (q ? q.x : 0), pDeg = (f > 0 ? f * 12 : f * 16) * g * away + (q ? q.y : 0);
         const qE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, up).normalize(), eDeg * Math.PI / 180);
         const qP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, fwd).normalize(), pDeg * Math.PI / 180);
