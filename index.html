@@ -631,7 +631,7 @@ const A3D=new Set(['single-leg-bridge','feet-elevated-bridge','frog-pump','block
 const has3d=ex=>!!ex&&(!!ex.poses||A3D.has(ex.id));
 const S3={mod:null,stage:null,canvas:null,rigs:{},loading:null,failed:!window.WebGLRenderingContext,host:null,ex:null};
 function s3init(){
-  if(!S3.loading)S3.loading=import('./lab/3d/lab.js').then(m=>{S3.mod=m;S3.canvas=document.createElement('canvas');S3.canvas.className='s3';S3.stage=new m.Stage(S3.canvas)}).catch(e=>{S3.failed=true;console.warn('3D unavailable',e)});
+  if(!S3.loading)S3.loading=import('./lab/3d/lab.js').then(m=>{S3.mod=m;S3.canvas=document.createElement('canvas');S3.canvas.className='s3';S3.stage=new m.Stage(S3.canvas);S3.stage.setLook('clay',true,'lodge')}).catch(e=>{S3.failed=true;console.warn('3D unavailable',e)});
   return S3.loading;
 }
 function s3rig(ch){if(!S3.rigs[ch])S3.rigs[ch]=S3.mod.loadGLB('lab/3d/models/'+CHAR3[ch]).then(({model,gltf})=>new S3.mod.Rig(model,gltf)).catch(e=>{delete S3.rigs[ch];throw e});return S3.rigs[ch]}

@@ -721,6 +721,21 @@ export class Stage {
     const lim = Math.max(.3, tmax - .16 * (this.scale || 1));
     if (d > lim + 1e-3) { cam.copy(t).addScaledVector(dir, lim); this.dirty = true; }
   }
+  // the room round the move: a clay room's own wall stands in for the kit's wall, and in the lodge its front door for the door frame.
+  // Against a wall or in the doorway, the camera keeps to the room's side of it (it can't go all the way round)
+  placeRoom() {
+    const ctl = this.controls; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; this.wallN = 0; this.doorK = 0;
+    if (!this.room || !this.box) return;
+    const s = this.scale, c = this.box.getCenter(new THREE.Vector3()), g = this.room.group, mz = this.actor.scale.z, clay = this.look === 'clay', props = this.propList || [];
+    g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.shut) this.room.shut();
+    if (this.room.useWall) g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; });
+    const W = clay && this.room.useWall && props.find(P => P.type === 'wall'), D = clay && this.room.useDoor && props.find(P => P.type === 'door');
+    if (W) { this.room.useWall(W.obj.userData.x, W.side, s, c.z); W.obj.visible = false; }
+    if (D) { const u = D.obj.userData; this.room.useDoor(u.x, u.z0 * mz, u.k * mz, s); D.obj.visible = false; this.doorK = u.k * mz; }
+    if (this.room.hideDecor) this.room.hideDecor(!D && props.some(P => P.type === 'door')); // the diorama: nothing seen through the doorway
+    const n = W ? (W.side === 'back' ? 1 : -1) : D ? -1 : 0; // which way the camera's side of the wall lies (along x)
+    if (n && this.room.inside) { this.wallN = n; const a = Math.atan2(n, 0), LIM = 1.25; ctl.minAzimuthAngle = a - LIM; ctl.maxAzimuthAngle = a + LIM; }
+  }
   // the character's own dumbbells follow the look
   dressKit(rig) {
     for (const d of rig.dumbbells || []) d.traverse(o => { if (!o.isMesh) return; o.userData.mat0 = o.userData.mat0 || o.material;
@@ -757,7 +772,7 @@ export class Stage {
   setExercise(id) { this.ex = EXERCISES[id]; this.time = 0; this.prepare(); }
   // per-side moves: a clip works one side (ex.side, 'L' unless it says 'R'); mirror it to show the other
   setSide(side) { const m = !!side && !!this.ex && side !== (this.ex.side || 'L'); if (m !== this.actor.scale.z < 0) { this.actor.scale.z = m ? -1 : 1; this.dirty = true;
-    if (this.box) { const b = this.box; [b.min.z, b.max.z] = [-b.max.z, -b.min.z]; this.setView(this.view, true); } } }
+    if (this.box) { const b = this.box; [b.min.z, b.max.z] = [-b.max.z, -b.min.z]; this.placeRoom(); this.setView(this.view, true); } } }
   prepare() {
     const rig = this.rig; if (!rig || !this.ex) return;
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
@@ -791,10 +806,7 @@ export class Stage {
     this.box = box; this.scale = s;
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
     this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, (ex.matZ || .68) * s); this.mat.position.set(c.x, .003, 0); // matZ: a wider mat for a move that travels sideways
-    if (this.room) { const g = this.room.group; g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.useWall) { g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; }); }
-      const W = this.look === 'clay' && this.room.useWall && (this.propList || []).find(P => P.type === 'wall');
-      if (W) { this.room.useWall(W.obj.userData.x, W.side, s, c.z); W.obj.visible = false; }
-      if (this.room.hideDecor) this.room.hideDecor((this.propList || []).some(P => P.type === 'door')); } // the diorama's own wall stands in for the kit's
+    this.placeRoom();
     const R = this.look === 'clay' && this.room ? Math.max(sz.length(), this.room.size * s * .8) : sz.length(); // in the diorama, the sun's shadow covers the whole tile
     this.sun.position.set(c.x + R * .6, R * 2.2, c.z + R * 1.1); this.sun.target.position.copy(c);
     const sc = this.sun.shadow.camera; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = .01; sc.far = R * 6; sc.updateProjectionMatrix();
@@ -879,7 +891,7 @@ export class Stage {
       } else if (pr.type === 'door') { // a door frame with the forearm of arm on its casing at time t; the body stands in the opening
         atTime(pr.t); const F = rig.info.found, e = wpos(F['lowArm' + pr.arm]), k = Math.sign(e.z) || 1, open = .84;
         const x = rig.extremeByRegion('x', 1)['foreArm' + pr.arm].x, zin = e.z - k * .1 * s;
-        P.obj = buildDoor(s, open); P.obj.position.set(x, 0, zin - k * open / 2 * s); P.obj.userData.x = x;
+        P.obj = buildDoor(s, open); P.obj.position.set(x, 0, zin - k * open / 2 * s); Object.assign(P.obj.userData, { x, z0: zin, k });
         box.union(new THREE.Box3(V(x - .02 * s, 0, zin - k * .2 * s), V(x + .14 * s, 2.0 * s, zin + k * .2 * s)));
       } else if (pr.type === 'chair') {
         rig.apply(fitPose(poseAt(ex, 0), rig.dims, ex.pin, ex.bendArms)); rig.holder.position.set(...this.samples[0].slice(0, 3)); rig.holder.updateMatrixWorld(true);
@@ -970,6 +982,8 @@ export class Stage {
     const fx = this.ex ? this.ex.frontDir : V(1, .15, 0);
     const ins = this.room && this.room.inside; // inside the lodge, the 3/4 view sits lower, so the roof shows
     const dir = { angle: V(.95, ins ? .4 : .62, 1.35), side: V(0, .14, 1), front: fx.clone(), top: V(0, 1, .001) }[v].normalize();
+    if (this.wallN && dir.x * this.wallN < 0) dir.x = -dir.x; // against a wall: look from the room's side of it
+    if (this.doorK) dir.z = Math.abs(dir.z) * this.doorK; // in the doorway: from the side of the arm on the frame
     const vf = THREE.MathUtils.degToRad(this.camera.fov) / 2, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
     const dist = r / Math.sin(Math.min(vf, hf)) * .92 * (this.look === 'clay' ? (this.room && this.room.inside ? 1.1 : 1.3) : 1); // the clay diorama stands back a little, to show it
     const to = c.clone().add(dir.multiplyScalar(dist));

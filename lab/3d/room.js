@@ -230,8 +230,8 @@ export function buildLodge() {
     const sk = at(rbox(.03, .09, 2 * half, .012, trimM), sx * (half - .015), .045, 0); g.add(sk); }
   // gable walls (z = ±half), up to the ridge. The back one has the big window cut out of it; the front one a notch for the bookcases
   const W = half + th, eL = eaveL - kL * th, eR = eaveR - kR * th;
-  const gable = (hole, notch) => { const sh = new THREE.Shape(); sh.moveTo(-W, 0);
-    if (notch) { const [a, b, h] = notch; sh.lineTo(a, 0); sh.lineTo(a, h); sh.lineTo(b, h); sh.lineTo(b, 0); }
+  const gable = (hole, notches = []) => { const sh = new THREE.Shape(); sh.moveTo(-W, 0);
+    for (const [a, b, h] of notches) { sh.lineTo(a, 0); sh.lineTo(a, h); sh.lineTo(b, h); sh.lineTo(b, 0); }
     sh.lineTo(W, 0); sh.lineTo(W, eR); sh.lineTo(xr, ridge + .05); sh.lineTo(-W, eL); sh.closePath();
     if (hole) { const p = new THREE.Path(); hole.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); sh.holes.push(p); }
     return new THREE.ExtrudeGeometry(sh, { depth: th - .04, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 2, curveSegments: 4 }); };
@@ -239,7 +239,8 @@ export function buildLodge() {
   const xc = xr, wx = 2.4, wb = .45, tL = yr(xc - wx) - .45, tR = yr(xc + wx) - .45, wPeak = ridge - .8;
   const back = new THREE.Mesh(gable([[xc - wx, wb], [xc + wx, wb], [xc + wx, tR], [xc, wPeak], [xc - wx, tL]]), wallM); back.position.z = -half - th + .02; g.add(back); shell.push(back);
   const AL = [.6, 3.25, 2.6]; // the bookcase alcove: from x .6 to 3.25, 2.6 m high
-  const front = new THREE.Mesh(gable(null, AL), wallM); front.position.z = half + .02; g.add(front); shell.push(front);
+  const dx = -2.4, dw = .92, dh = 2.08; // the front door: a real doorway, its door opening outwards
+  const front = new THREE.Mesh(gable(null, [[dx - dw / 2, dx + dw / 2, dh], AL]), wallM); front.position.z = half + .02; g.add(front); shell.push(front);
   // the window's wooden frame and mullions
   const bar = (x1, y1, x2, y2, w = .1) => { const len = Math.hypot(x2 - x1, y2 - y1), m = rbox(len + w, w, th + .06, .03, frameM);
     m.position.set((x1 + x2) / 2, (y1 + y2) / 2, -half - th / 2); m.rotation.z = Math.atan2(y2 - y1, x2 - x1); g.add(m); };
@@ -296,12 +297,12 @@ export function buildLodge() {
   const art = new THREE.Mesh(new THREE.CircleGeometry(.35, 40), new THREE.MeshStandardMaterial({ map: picTex, roughness: .8 })); art.rotation.x = -Math.PI / 2; art.position.y = .03; pic.add(art);
   pic.rotation.set(0, 0, Math.PI / 2); pic.position.set(fx - .03, 2.35, fz); g.add(pic);
 
-  // the front wall: a closed door, and two tall bookcases sunk flush into an alcove
-  const dx = -2.4, dw = .92, dh = 2.08;
-  const door = new THREE.Group();
-  door.add(at(rbox(dw, dh, .06, .02, beamM), 0, dh / 2, 0));
-  for (const [y, h] of [[.55, .7], [1.45, .8]]) for (const s of [-1, 1]) door.add(at(rbox(.32, h, .03, .02, frameM), s * .2, y, -.035));
-  door.add(at(new THREE.Mesh(new THREE.SphereGeometry(.035, 16, 12), clayMat(PAL.yellow, .4)), .34, 1.0, -.07));
+  // the front wall: the door, and two tall bookcases sunk flush into an alcove
+  const door = new THREE.Group(), leaf = new THREE.Group(), hinge = new THREE.Group(); // the leaf turns on its hinge (the left jamb, at the wall's outside face)
+  leaf.add(at(rbox(dw - .02, dh - .01, .06, .02, beamM), 0, dh / 2, 0));
+  for (const [y, h] of [[.55, .7], [1.45, .8]]) for (const s of [-1, 1]) leaf.add(at(rbox(.32, h, .03, .02, frameM), s * .2, y, -.035));
+  leaf.add(at(new THREE.Mesh(new THREE.SphereGeometry(.035, 16, 12), clayMat(PAL.yellow, .4)), .34, 1.0, -.07));
+  leaf.position.set(dw / 2, 0, -.04); hinge.position.set(-dw / 2, 0, .2); hinge.add(leaf); door.add(hinge);
   for (const s of [-1, 1]) door.add(at(rbox(.1, dh + .1, .05, .02, frameM), s * (dw / 2 + .05), (dh + .1) / 2, -.01));
   door.add(at(rbox(dw + .3, .1, .05, .02, frameM), 0, dh + .1, -.01));
   door.position.set(dx, 0, half - .03); g.add(door);
@@ -369,6 +370,14 @@ export function buildLodge() {
   for (const [n, size] of [[260, 3], [40, 5.5]]) { const pos = []; for (let i = 0; i < n; i++) pos.push((rnd() - .5) * 240, 4 + rnd() * 75, -68.5);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     const st = new THREE.Points(geo, new THREE.PointsMaterial({ size, sizeAttenuation: false, map: dot, transparent: true, depthWrite: false, toneMapped: false, fog: false })); out.add(st); stars.push(st); }
+  // and seen through the open front door: the same sky behind, soft hills and a few trees
+  out.add(at(new THREE.Mesh(new THREE.PlaneGeometry(260, 110), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false, fog: false })), 0, 30, 70).rotateY(Math.PI));
+  [[-14, 32, 12], [10, 38, 15]].forEach(([x, z, r]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), clayMat('#9fcf7c', .8)); m.scale.y = .3; m.position.set(x, -.3, z); out.add(m); });
+  for (let i = 0; i < 14; i++) { const x = dx + (rnd() - .5) * 22, z = 8 + rnd() * 14, sc = .8 + rnd() * .7, t = new THREE.Group();
+    if (i % 3) { t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, .7, 8), clayMat('#a8795a', .7)), 0, .35, 0));
+      for (let j = 0; j < 3; j++) t.add(at(new THREE.Mesh(new THREE.ConeGeometry(.9 - j * .22, 1.1, 10), clayMat(j % 2 ? PAL.leafDark : '#5ea24c', .72)), 0, .9 + j * .55, 0)); }
+    else { t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.1, .13, 1, 8), clayMat('#a8795a', .7)), 0, .5, 0)); t.add(at(new THREE.Mesh(new THREE.SphereGeometry(.75, 20, 14), clayMat(PAL.leaf, .72)), 0, 1.5, 0)); }
+    t.scale.setScalar(sc); t.position.set(x, -.3, z); out.add(t); }
   g.add(out);
   // the outdoors darkens and cools at night (the sky, sun, moon and stars keep their own colours)
   const outMats = []; out.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !outMats.some(m => m.m === o.material)) outMats.push({ m: o.material, c: o.material.color.clone() }); });
@@ -410,8 +419,15 @@ export function buildLodge() {
   // turned to stand at x0: facing -X for a wall in front, +X behind
   const xw = -.67;
   const useWall = (x0, side, s, cz) => { const front = side === 'front'; g.rotation.y = front ? Math.PI / 2 : -Math.PI / 2; g.position.set(front ? x0 - half * s : x0 + half * s, 0, front ? cz + xw * s : cz - xw * s); };
+  // the doorway move: the casing's face at x0 (the forearm rests on it), its inner edge at z0, the opening reaching on towards -k; the door swings out
+  const casing = half - .065;
+  // The forearm always goes on the right-hand jamb (the open side of the room, where the camera has space): for a move whose opening
+  // reaches towards -z, the room is mirrored (nothing in it reads differently mirrored)
+  const useDoor = (x0, z0, k, s) => { const sx = k > 0 ? -1 : 1; g.rotation.y = Math.PI / 2; g.scale.set(sx * s, s, s);
+    g.position.set(x0 - casing * s, 0, z0 + sx * (dx + dw / 2) * s); hinge.rotation.y = -2.95; }; // the door folds right back against the outside wall
+  const shut = () => { hinge.rotation.y = 0; };
   const hideDecor = on => decor.forEach(d => { d.off = on && !d.hang; }); // what stands on the floor (e.g. nothing seen through a doorway)
-  return { group: g, update, tick, bounds, useWall, hideDecor, size: 2 * half, inside: true, back: -half, left: -half, H: eaveR };
+  return { group: g, update, tick, bounds, useWall, useDoor, shut, hideDecor, size: 2 * half, inside: true, back: -half, left: -half, H: eaveR };
 }
 
 /* ------------------------------------------------------------------ *
