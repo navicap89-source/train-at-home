@@ -614,7 +614,7 @@ export class Rig {
   shapeHands() { // each finger's curl (index, middle, ring, little) and the thumb's, in degrees at the middle joints
     // flat: palm on the floor; relax: soft curl, more toward the little finger; grip: round a handle or a shin; fist;
     // pinch: thumb and first two fingers holding something small; point: index straight
-    const A = { flat: [[2, 3, 4, 6], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
+    const A = { flat: [[3, 3, 3, 3], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
     const I = { index: 0, middle: 1, ring: 2, pinky: 3 };
     for (const s of ['L', 'R']) { const [f, t] = A[this.hands[s]] || A.relax;
       for (const g of this.fingers[s]) { const deg = g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
