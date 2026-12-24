@@ -634,8 +634,9 @@ export class Rig {
         const s = j.clav, up = p.C.clone().sub(p.P).normalize(), left = p.sL.clone().sub(p.sR); left.sub(up.clone().multiplyScalar(left.dot(up))).normalize();
         const fwd = new THREE.Vector3().crossVectors(left, up), lat = j.restDir.clone().applyQuaternion(pd), u = p['e' + s].clone().sub(p['s' + s]).normalize();
         const elev = Math.acos(THREE.MathUtils.clamp(-u.dot(up), -1, 1)) * 180 / Math.PI, f = u.dot(fwd), q = p['q' + s];
-        const g = THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1); // an arm hanging (or pushing) straight down lets the shoulder blade rest
-        const eDeg = THREE.MathUtils.clamp((elev - 30) / 150, 0, 1) * 24 * g + (q ? q.x : 0), pDeg = (f > 0 ? f * 12 * g : f * 16) * Math.min(1, elev / 45) + (q ? q.y : 0);
+        // an arm hanging straight down, or bearing weight (on the floor, a wall or a seat), leaves the shoulder blade at rest; a clip can still set it (q)
+        const g = plant[s] ? 0 : THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1), away = THREE.MathUtils.clamp((elev - 25) / 45, 0, 1);
+        const eDeg = THREE.MathUtils.clamp((elev - 30) / 150, 0, 1) * 24 * g + (q ? q.x : 0), pDeg = (f > 0 ? f * 12 : f * 16) * g * away + (q ? q.y : 0);
         const qE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, up).normalize(), eDeg * Math.PI / 180);
         const qP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, fwd).normalize(), pDeg * Math.PI / 180);
         const qC = qP.multiply(qE); d = qC.clone().multiply(pd);
@@ -677,7 +678,7 @@ export class Rig {
       const wq = new THREE.Quaternion().setFromUnitVectors(cur.normalize(), tgt.clone().normalize()).multiply(o.getWorldQuaternion(new THREE.Quaternion()));
       o.parent.getWorldQuaternion(_q); o.quaternion.copy(_q.invert().multiply(wq)); o.updateMatrixWorld(true); };
     for (const s of ['L', 'R']) {
-      const T = this.toes && this.toes[s], a = p['a' + s], t = p['t' + s]; if (!T || !a || !t || t.y > .07) continue;
+      const T = this.toes && this.toes[s], a = p['a' + s], t = p['t' + s]; if (!T || !a || !t || t.y > .07 || a.y - t.y < .075) continue; // only up on the toes
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
       const by = t.y + T.hb, Bn = a.clone().add(t.clone().sub(a).normalize().multiplyScalar(T.La)); if (Bn.y < by + .012) continue;
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
