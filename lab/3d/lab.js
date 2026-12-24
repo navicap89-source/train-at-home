@@ -634,13 +634,15 @@ export class Rig {
         const s = j.clav, up = p.C.clone().sub(p.P).normalize(), left = p.sL.clone().sub(p.sR); left.sub(up.clone().multiplyScalar(left.dot(up))).normalize();
         const fwd = new THREE.Vector3().crossVectors(left, up), lat = j.restDir.clone().applyQuaternion(pd), u = p['e' + s].clone().sub(p['s' + s]).normalize();
         const elev = Math.acos(THREE.MathUtils.clamp(-u.dot(up), -1, 1)) * 180 / Math.PI, f = u.dot(fwd), q = p['q' + s];
-        const eDeg = THREE.MathUtils.clamp((elev - 30) / 150, 0, 1) * 24 + (q ? q.x : 0), pDeg = (f > 0 ? f * 12 : f * 16) * Math.min(1, elev / 45) + (q ? q.y : 0);
+        const g = THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1); // an arm hanging (or pushing) straight down lets the shoulder blade rest
+        const eDeg = THREE.MathUtils.clamp((elev - 30) / 150, 0, 1) * 24 * g + (q ? q.x : 0), pDeg = (f > 0 ? f * 12 * g : f * 16) * Math.min(1, elev / 45) + (q ? q.y : 0);
         const qE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, up).normalize(), eDeg * Math.PI / 180);
         const qP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, fwd).normalize(), pDeg * Math.PI / 180);
         const qC = qP.multiply(qE); d = qC.clone().multiply(pd);
         if (plant[s]) { // keep the hand where it was: the shoulder moved by D, so the elbow re-bends to reach the same spot
           const v0 = j.tipLocal ? wpos(j.tip).sub(wpos(o)) : lat.clone(), D = v0.clone().applyQuaternion(qC).sub(v0), S = p['s' + s].clone().add(D), E = p['e' + s], W = p['w' + s];
-          p['s' + s] = S; p['e' + s] = ik2(S, W, E.distanceTo(p['s' + s].clone().sub(D)), W.distanceTo(E), E);
+          const S0 = p['s' + s], bend = E.clone().sub(S0.clone().add(W).multiplyScalar(.5)).multiplyScalar(4).addScaledVector(up, -.05); // the elbow bends the way it was bent (back, if straight)
+          p['s' + s] = S; p['e' + s] = ik2(S, W, E.distanceTo(S0), W.distanceTo(E), E.clone().add(bend));
         }
       } else if (j.frame) {
         d = frameQ(p.hL.clone().sub(p.hR), p.C.clone().sub(p.P)).multiply(this.restFrame.clone().invert());
@@ -648,7 +650,6 @@ export class Rig {
         let from = j.from, to = j.to;
         if (j.spineN && p.M) [from, to] = j.spineI < j.spineN / 2 ? ['P', 'M'] : ['M', 'C']; // curved back (cat-cow)
         const cur = j.restDir.clone().applyQuaternion(pd), tgt = p[to].clone().sub(p[from]);
-        if (j.neck) tgt.normalize().add(p.C.clone().sub(p.P).normalize()); // the neck takes about half of the head's tilt, the head the rest
         d = tgt.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(cur, tgt.normalize()).multiply(pd) : pd.clone();
         if (j.square) { // twist about the bone so the chest and head face the same way as the shoulders, feet as the hips
           const f = tgt, n = this.left0[j.square].clone().applyQuaternion(d), t = p[j.square + 'L'].clone().sub(p[j.square + 'R']);

@@ -121,7 +121,7 @@ export default {
     contact: FEET, props: [{ type: 'wall', side: 'front', on: ['handL', 'handR'] }], keys: hold(ssOff, ssOn, .6, 2.4, 6.4) },
   'wall-t-spine-extension': { ...base, view: 'side', name: 'Wall thoracic extension', cue: 'Hands on the wall, hips back; let the upper back melt down, low back neutral.', thumbT: 5.0, hands: 'flat', pin: ['wL', 'wR'],
     contact: FEET, props: [{ type: 'wall', side: 'front', t: 2.2, on: ['handL', 'handR'] }], keys: [[0, teUp], [.5, teUp], [2.2, teMid], [3.0, teDeep], [7.0, teDeep], [8.0, teMid], [9.6, teUp]] },
-  'wall-windmill': { ...base, view: 'front', frontDir: V(.75, .25, .65), side: 'R', name: 'Half-kneeling wall windmill', cue: 'Hips square; sweep the hand over the wall in a wide arc, eyes on the fingers.', thumbT: 5.3,
+  'wall-windmill': { ...base, view: 'front', frontDir: V(.75, .25, .65), side: 'R', pin: ['wR'], name: 'Half-kneeling wall windmill', cue: 'Hips square; sweep the hand over the wall in a wide arc, eyes on the fingers.', thumbT: 5.3,
     hands: { L: 'flat', R: 'flat' }, contact: ['shinR', 'footR', 'footL'], touch: ['handL-thighL', 'foreArmL-thighL', 'handL-shinL', 'foreArmL-shinL'],
     props: [{ type: 'wall', side: 'back', t: 2.9, place: ['pelvis', 'handR', 'thighR'], on: [] }], keys: wmKeys },
   'seated-ankle-circles': { ...base, mat: false, side: 'R', name: 'Seated ankle circles', cue: 'Lower leg still; trace slow, wide circles with the toes, then reverse.', thumbT: 1.0, hands: 'flat',
