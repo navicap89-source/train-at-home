@@ -588,6 +588,20 @@ export function buildKettlebell(s) {
   return shadowed(g);
 }
 // one dumbbell for a two-hand hold: the handle runs along Y
+// a barbell: a 1.5 m bar with a 40 cm plate near each end and collars; the bar runs along local Y
+export function buildBarbell(s) {
+  const c = clay(), steel = c ? clayMat(PAL.steel, .45) : new THREE.MeshStandardMaterial({ color: 0xb9bfc9, roughness: .35, metalness: .6 }),
+    plateM = c ? clayMat(PAL.lilac, .55) : new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: .55, metalness: .2 }), g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(.014 * s, .014 * s, 1.5 * s, 14), steel));
+  for (const e of [-1, 1]) {
+    const sl = new THREE.Mesh(new THREE.CylinderGeometry(.025 * s, .025 * s, .3 * s, 16), steel); sl.position.y = e * .6 * s; g.add(sl);
+    const pl = new THREE.Mesh(new THREE.CylinderGeometry(.2 * s, .2 * s, .05 * s, 44), plateM); pl.position.y = e * .5 * s; g.add(pl);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(.07 * s, .07 * s, .056 * s, 28), c ? clayMat('#8f7fd6', .55) : steel); ring.position.y = e * .5 * s; g.add(ring);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(.036 * s, .036 * s, .03 * s, 18), steel); col.position.y = e * .54 * s; g.add(col);
+  }
+  g.userData.plateR = .2;
+  return shadowed(g);
+}
 export function buildDumbbell(s) {
   const c = clay(), mat = c ? clayMat(PAL.blue, .5) : new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: .5, metalness: .3 }), g = new THREE.Group();
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(.016 * s, .016 * s, .2 * s, 12), c ? clayMat(PAL.steel, .45) : mat));

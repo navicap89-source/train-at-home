@@ -4,6 +4,7 @@
 //  overlap  body parts passing into each other (simple capsules round the bones)
 //  joints   knees and elbows bent past their range or the wrong way, hips and neck beyond normal limits
 //  props    parts off the chair seat (the heels, or what the chair's on names), off a wall or door frame, or through one
+//  bar      a barbell's plates going into the floor (or not reaching it where the move starts there), the bar going into the legs
 //  loop     the last key differs from the first, so the loop jumps
 import { THREE, EXERCISES, fitPose, poseAt } from './lab.js';
 const V3 = THREE.Vector3, deg = r => r * 180 / Math.PI;
@@ -33,6 +34,7 @@ export function checkClip(stage, id) {
   const gaps = {}, slide = {}, over = {}, joints = {}, N = stage.samples.length - 1, chair = stage.propList && stage.propList.find(p => p.type === 'chair');
   let seatGap = 0; const seatOn = chair && (chair.on || ['footL', 'footR']), inWin = (P, t) => !P.when || (t >= P.when[0] - 1e-6 && t <= P.when[1] + 1e-6);
   const walls = (stage.propList || []).filter(p => p.type === 'wall' || p.type === 'door'), wallGap = {}, wallIn = {};
+  const bar = (stage.propList || []).find(p => p.type === 'bar'), barIn = {}, W = o => o.getWorldPosition(new V3()); let barLow = 1e9;
   for (let i = 0; i <= N; i++) {
     const t = stage.dur * i / N, p = fitPose(poseAt(run, t), rig.dims, ex.pin, ex.bendArms);
     rig.apply(p); rig.holder.position.set(...stage.samples[i].slice(0, 3)); rig.holder.updateMatrixWorld(true);
@@ -49,6 +51,11 @@ export function checkClip(stage, id) {
       if (inWin(W, t)) for (const r of on) if (X[r]) wallGap[r] = Math.max(wallGap[r] || 0, Math.abs(X[r].x - x0));
       for (const r in X) { const d = sg * (X[r].x - x0); if (W.type === 'door' && !on.includes(r)) continue; if (d > .015 * s) wallIn[r] = Math.max(wallIn[r] || 0, d); }
     }
+    if (bar) { // the plates' lowest point, and how far the bar sinks into the shins or thighs
+      stage.updateProps(); const o = bar.obj; o.updateMatrixWorld(true); { const m = new THREE.Box3().setFromObject(o).min.y; if (m < barLow) { barLow = m; out.barLowAt = +t.toFixed(2); } }
+      const ax = new V3(0, 1, 0).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())), c = W(o), e1 = c.clone().addScaledVector(ax, -.46 * s), e2 = c.clone().addScaledVector(ax, .46 * s), F = rig.info.found;
+      for (const [nm, a, b, r] of [['shinL', F.lowLegL, F.footL, .048], ['shinR', F.lowLegR, F.footR, .048], ['thighL', F.upLegL, F.lowLegL, .07], ['thighR', F.upLegR, F.lowLegR, .07]]) {
+        if (!a || !b) continue; const d = (r + .014) * s - segDist(e1, e2, W(a), W(b)); if (d > .02 * s) barIn[nm] = Math.max(barIn[nm] || 0, d); } }
     // overlap between body parts (pose space, scaled to this body)
     const sc = (rig.dims.thigh + rig.dims.shin) / .92;
     for (let a = 0; a < SEGS.length; a++) for (let b = a + 1; b < SEGS.length; b++) {
@@ -87,6 +94,9 @@ export function checkClip(stage, id) {
   if (chair && seatGap > .025 * s) add('chair', `${chair.on ? chair.on.join('/') : 'heels'} sit ${Math.round(seatGap * 100)} cm off the seat`);
   for (const r in wallGap) if (wallGap[r] > .025 * s) add('wall ' + r, `comes ${Math.round(wallGap[r] * 100)} cm off the wall`);
   for (const r in wallIn) add('through ' + r, `goes ${Math.round(wallIn[r] * 100)} cm into the wall`);
+  if (bar) { if (barLow < -.01 * s) add('bar floor', `plates go ${Math.round(-barLow * 100)} cm into the floor at ${out.barLowAt} s`);
+    if (bar.floor && barLow > .02 * s) add('bar floor', `plates never reach the floor (${Math.round(barLow * 100)} cm short)`);
+    for (const k in barIn) add('bar ' + k, `goes ${Math.round(barIn[k] * 100)} cm into the ${k}`); }
   out.stats = { joints: Object.fromEntries(Object.entries(joints).map(([k, v]) => [k, v.map(Math.round)])), gaps: Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, v.map(x => +(x * 100).toFixed(1))])) };
   return out;
 }

@@ -1,7 +1,7 @@
 // 3D lab: a character player that drives any humanoid skeleton with the same exercise motions.
 import * as THREE from './vendor/three-lab.min.js';
 const { GLTFLoader, OrbitControls } = THREE;
-import { buildRoom, buildDiorama, buildLodge, setLookMode, PAL, clayMat, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell, buildWall, buildDoor } from './room.js';
+import { buildRoom, buildDiorama, buildLodge, setLookMode, PAL, clayMat, lightAt, nowHour, dress, OUTFITS, buildChair, buildBlock, buildBand, buildKettlebell, buildDumbbell, buildBarbell, buildWall, buildDoor } from './room.js';
 import { RoomEnvironment } from './vendor/three-extras.min.js';
 import { V, mirror, pose } from './kit.js';
 import FLOOR_BACK from './clips/floor-back.js';
@@ -11,6 +11,7 @@ import UPPER from './clips/upper.js';
 import PLANKS from './clips/planks.js';
 import FLOOR2 from './clips/floor2.js';
 import CHAIRWALL from './clips/chairwall.js';
+import BARBELL from './clips/barbell.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -192,7 +193,7 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL, BARBELL); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
@@ -861,7 +862,10 @@ export class Stage {
     const BACK = { 'x-': 0, 'x+': Math.PI, 'z+': Math.PI / 2, 'z-': -Math.PI / 2 };
     for (const pr of ex.props || []) {
       const P = { ...pr };
-      if (pr.type === 'chair' && pr.on) { // the seat under the parts resting on it at time t (a seat, a foot, the hands); back: where the backrest is
+      if (pr.type === 'chair' && pr.seat) { // a seat at a set height (pr.seat, metres) under the base of the neck at time t: the upper back rests on its front edge
+        atTime(pr.t); const n = wpos(rig.info.found.neck), y = pr.seat * s;
+        P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(n.x + (pr.dx || 0) * s, 0, n.z); P.obj.rotation.y = BACK[pr.back || 'x-'];
+      } else if (pr.type === 'chair' && pr.on) { // the seat under the parts resting on it at time t (a seat, a foot, the hands); back: where the backrest is
         atTime(pr.t); const R = rig.floorByRegion(), pts = pr.on.map(r => R[r]).filter(Boolean), y = Math.min(...pts.map(v => v.y)) + (pr.dy || 0) * s; // dy: up or down from there
         const x = pts.reduce((a, v) => a + v.x, 0) / pts.length, z = pts.reduce((a, v) => a + v.z, 0) / pts.length;
         P.obj = buildChair(s, y); P.obj.userData.seatY = y; P.obj.position.set(x + (pr.dx || 0) * s, 0, z + (pr.dz || 0) * s); P.obj.rotation.y = BACK[pr.back || 'x-'];
@@ -888,6 +892,7 @@ export class Stage {
       else if (pr.type === 'band') P.obj = buildBand(s, pr.color);
       else if (pr.type === 'kb') P.obj = buildKettlebell(s);
       else if (pr.type === 'db') P.obj = buildDumbbell(s);
+      else if (pr.type === 'bar') P.obj = buildBarbell(s);
       if (!P.obj) continue;
       this.props.add(P.obj); this.propList.push(P);
       if (pr.type === 'chair') { P.obj.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(P.obj)); }
@@ -914,6 +919,10 @@ export class Stage {
         const across = kL.clone().sub(kR), w = Math.max(.04 * s, across.length() - .115 * s), thigh = hL.clone().sub(kL).add(hR).sub(kR).normalize();
         P.obj.scale.set(w / P.obj.userData.w, 1, 1); P.obj.position.copy(kL).add(kR).multiplyScalar(.5).add(thigh.clone().multiplyScalar(.06 * s));
         P.obj.quaternion.copy(frameQ(across.normalize(), thigh)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2));
+      } else if (P.type === 'bar') { // a barbell across both palms
+        const A = palm('L'), B = palm('R'); if (!A || !B) continue;
+        const fore = A.fore.clone().add(B.fore).normalize(), across = B.c.clone().sub(A.c).normalize();
+        P.obj.position.copy(A.c).add(B.c).multiplyScalar(.5); P.obj.quaternion.copy(frameQ(fore.sub(across.clone().multiplyScalar(fore.dot(across))).normalize(), across));
       } else if (P.type === 'kb' || P.type === 'db') {
         const two = P.hand === 'both', A = palm(two ? 'L' : P.hand || 'R'), B = two ? palm('R') : null; if (!A) continue;
         const c = B ? A.c.clone().add(B.c).multiplyScalar(.5) : A.c, fore = B ? A.fore.clone().add(B.fore).normalize() : A.fore;
