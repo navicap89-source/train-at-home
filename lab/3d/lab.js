@@ -180,8 +180,8 @@ export const EXERCISES = {
   },
   twist: {
     name: 'Lying spinal twist', cue: 'Shoulders heavy on the floor, knees drop to one side, breathe slowly.',
-    frontDir: V(1, .15, 0), mat: true, view: 'top', thumbT: 4.0,
-    keys: [[0, supine], [.4, supine], [2.4, twisted], [5.4, twisted], [7.4, supine], [7.8, supine], [9.8, mirror(twisted)], [12.8, mirror(twisted)], [14.8, supine]],
+    frontDir: V(1, .15, 0), mat: true, view: 'top', thumbT: 4.0, side: 'L', // one side, held (the timer runs left, then right)
+    keys: [[0, supine], [.4, supine], [2.4, mirror(twisted)], [6.4, mirror(twisted)], [8.4, supine], [8.8, supine]],
   },
   bridge: {
     name: 'Glute bridge', cue: 'Squeeze your glutes to lift, ribs down, pause at the top.',

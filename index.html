@@ -766,7 +766,10 @@ function segsMob(ex,first){
   const c=mobCfg(ex),m={...ex.mob,rounds:c.n,sec:c.sec},out=[];
   for(let r=1;r<=m.rounds;r++){
     const rn='',u={u:r-1,n:m.rounds,unit:'Round'};
-    if(m.perSide){
+    if(m.alt){ // side to side: one block, the time of both sides
+      out.push({ex,kind:'prep',sec:PREP,label:'Get ready'+rn,cue:m.cue,...u,gap:r>1});
+      out.push({ex,kind:'work',sec:m.sec*2,label:'Alternate sides'+rn,cue:m.cue,...u});
+    }else if(m.perSide){
       out.push({ex,kind:'prep',sec:PREP,label:'Get ready – left side'+rn,cue:m.cue,...u,gap:r>1});
       out.push({ex,kind:'work',sec:m.sec,label:'Left side'+rn,cue:m.cue,...u});
       out.push({ex,kind:'prep',sec:PREP,label:'Switch – right side'+rn,cue:m.cue,...u});
@@ -829,6 +832,8 @@ const KIT=[['bodyweight','Bodyweight'],['dumbbell','Dumbbells'],['kettlebell','K
 const KITN=Object.fromEntries(KIT),LVL={beginner:0,intermediate:1,advanced:2},cap=t=>t?t[0].toUpperCase()+t.slice(1):'';
 const rng=v=>{const m=String(v||'').match(/(\d+)(?:\s*-\s*(\d+))?/);return m?[+m[1],+(m[2]||m[1])]:null},dash=v=>String(v).replace(/(\d)\s*-\s*(\d)/g,'$1–$2');
 const WRIST={high:'This move puts real weight through the wrists.'};
+// mobility moves done side to side (not one side, then the other): the timer runs both sides as one block
+const ALTMOB=new Set(['cossack-squat-mobility','seated-thoracic-twist']);
 function fromLib(L){
   const kind=L.kind==='mobility'?'m':'s',P=L.prescription||{},eq=L.equipment||[],ps=!!L.perSide;
   const sets=rng(P.sets)||[kind==='m'?2:3],reps=rng(P.reps),secs=rng(P.seconds);
@@ -838,7 +843,8 @@ function fromLib(L){
   const amount=P.seconds?dash(P.seconds)+' s':P.reps?dash(P.reps)+(kind==='m'&&!/[a-z]/i.test(P.reps)?' reps':''):'';
   o.ts=`${dash(P.sets||sets[0])} × ${amount}${ps?' per side':''}`;
   if(kind==='m'){const sec=secs?Math.round((secs[0]+secs[1])/10)*5:Math.min(60,Math.max(30,(reps?reps[1]:8)*5));
-    o.mob={rounds:sets[0],sec,perSide:ps,cue:(reps&&!secs?`About ${dash(P.reps)} slow reps. `:'')+(L.cues&&L.cues[0]||'')};return o}
+    if(ALTMOB.has(L.id))o.ts+=', alternating';
+    o.mob={rounds:sets[0],sec,perSide:ps,alt:ALTMOB.has(L.id),cue:(reps&&!secs?`About ${dash(P.reps)} slow reps. `:'')+(L.cues&&L.cues[0]||'')};return o}
   const heavy=eq.some(k=>k==='dumbbell'||k==='kettlebell'||k==='barbell'),load=/(\d+(?:\.\d+)?)\s*kg/.exec(L.startLoad||'');
   Object.assign(o,{unit:secs&&L.measure==='seconds'?'sec':'reps',range:(L.measure==='seconds'?secs:reps)||reps||secs||[8,12],weighted:heavy,optW:heavy&&eq.includes('bodyweight'),
     w0:load?+load[1]:0,sets0:sets[0]});
@@ -1324,14 +1330,12 @@ function renderTracker(id){
 const ICON_BIN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 const ICON_CLOSE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ICON_BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const feelOpts=[['good','Good','fg'],['niggle','Niggle','fn'],['sore','Sore','fs']];
 function renderFinish(){
   const el=$('finish');if(!el)return;
   if(WK.p==='mobility'){const k=MOBX.filter(x=>MOB.done[x.id]).length;
     el.innerHTML=`<div class="sub">${fmtDate(today())} · ${k} of ${MOBX.length} stretches done</div><ul class="sum">${MOBX.map(x=>{const c=mobCfg(x);return `<li><span>${esc(x.name)}</span><span>${MOB.done[x.id]?`${c.n} × ${c.sec} s${x.mob.perSide?' per side':''}`:'skipped'}</span></li>`}).join('')}</ul>`;return}const n=setsDone();
   el.innerHTML=`<div class="sub">${fmtDate(DRAFT.date)} · ${n} set${n===1?'':'s'} ticked</div>
    <ul class="sum">${STR.map(x=>{const s=DRAFT.ex[x.id].sets.filter(Boolean);return `<li><span>${esc(short(x))}</span><span>${s.length?esc(setsText({sets:s},x)):'skipped'}</span></li>`}).join('')}</ul>
-   ${PROF.areas.map(a=>`<div class="feel"><div class="lbl">${esc(a.name)} today</div><div class="pchips" style="margin:0">${feelOpts.map(([v,l,c])=>`<button class="chip ${c} ${DRAFT.feel[a.id]===v?'on':''}" data-a="feel" data-k="${a.id}" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('')}
    <textarea data-f="note" placeholder="Notes (optional) – e.g. RDL felt heavy today">${esc(DRAFT.note||'')}</textarea>
 `;
 }
@@ -1376,7 +1380,6 @@ function entryHTML(e){
   return `<div class="entry"><div class="eh"><div><span class="tag ${e.type==='mobility'?'m':'s'}">${e.type}</span> <b>${fmtDate(e.date)}</b></div><button class="del" data-a="del" data-id="${e.id}" aria-label="Delete entry">✕</button></div>
   ${e.type==='strength'?`<ul>${e.items.map(it=>{const x=byId(it.id);return x?`<li><b>${esc(short(x))}</b>${x.variants&&it.v!=null?' ('+esc(x.variants[it.v])+')':''}: ${esc(setsText(it,x))}</li>`:''}).join('')}</ul>`
    :`<ul><li>${e.done.map(id=>byId(id)?esc(byId(id).name):'').join(', ')||'—'}</li></ul>`}
-  ${(()=>{const f=feelOf(e),t=Object.entries(f).map(([k,v])=>{const a=PROF.areas.find(x=>x.id===k);return a?esc(a.name)+': '+v:''}).filter(Boolean);return t.length?`<div class="last">${t.join(' · ')}</div>`:''})()}
   ${e.note?`<div class="last">“${esc(e.note)}”</div>`:''}</div>`;
 }
 function renderLog(){
@@ -1426,8 +1429,8 @@ function itemRemove(kind,id){
 function renderSettings(){
   const tags=L=>L.length?`<div class="ptags">${L.map(x=>`<span>${esc(x.name)}</span>`).join('')}</div>`:'<div class="v mut">None yet</div>';
   $('v-settings').innerHTML=`<h1>Settings</h1><div class="rowh" style="margin-top:22px"><h3>Your profile</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
-  ${PROF_EDIT?`${profileCard()}${listCard('habits')}${listCard('areas')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
-   <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div><div class="prow"><div class="k">Body areas to keep an eye on</div>${tags(PROF.areas)}</div></div>`}
+  ${PROF_EDIT?`${profileCard()}${listCard('habits')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
+   <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div></div>`}
   ${schedCard()}${charCard()}${themeCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}${peopleCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
@@ -1684,12 +1687,11 @@ document.addEventListener('click',ev=>{
   case 'sound':SET.sound=!SET.sound;store.set(K.set,SET);b.classList.toggle('on',SET.sound);b.textContent='Sound '+(SET.sound?'on':'off');unlockAudio();beep(880,.1);break;
   case 'rest+':R.end+=15000;R.total+=15;if(!R.timer){clearTimeout(R.hideT);$('rest').classList.remove('go');R.end=Date.now()+15000;R.total=15;R.timer=setInterval(tickRest,250)}tickRest();break;
   case 'restskip':hideRest();break;
-  case 'feel':{const k=b.dataset.k;if(DRAFT.feel[k]===b.dataset.v)delete DRAFT.feel[k];else DRAFT.feel[k]=b.dataset.v;saveDraft();renderFinish();break}
   case 'save':{const items=STR.map(x=>({id:x.id,v:x.variants?DRAFT.ex[x.id].v:null,sets:DRAFT.ex[x.id].sets.filter(Boolean)})).filter(it=>it.sets.length);
     if(!items.length){toast('Tick at least one set first');break}
-    const feel=Object.fromEntries(PROF.areas.filter(a=>DRAFT.feel[a.id]).map(a=>[a.id,DRAFT.feel[a.id]])),note=(DRAFT.note||'').trim(),ex0=LOG.find(e=>e.type==='strength'&&e.date===DRAFT.date&&e.solo);
-    if(ex0){const ids=items.map(x=>x.id);ex0.items=ex0.items.filter(x=>!ids.includes(x.id)).concat(items).sort((a,b)=>ALL.indexOf(byId(a.id))-ALL.indexOf(byId(b.id)));Object.assign(ex0,{feel,note});delete ex0.solo}
-    else LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,feel,note});
+    const note=(DRAFT.note||'').trim(),ex0=LOG.find(e=>e.type==='strength'&&e.date===DRAFT.date&&e.solo);
+    if(ex0){const ids=items.map(x=>x.id);ex0.items=ex0.items.filter(x=>!ids.includes(x.id)).concat(items).sort((a,b)=>ALL.indexOf(byId(a.id))-ALL.indexOf(byId(b.id)));Object.assign(ex0,{note});delete ex0.solo}
+    else LOG.push({id:Date.now(),date:DRAFT.date,type:'strength',items,note});
     sortLog();store.set(K.log,LOG);DRAFT=freshDraft();saveDraft();hideRest();TAB='log';closeAll();if(!LAYERS.length)show('log');toast('Workout saved ✓');break}
   case 'discard':ask('Discard this workout?','','Discard',()=>{DRAFT=freshDraft();saveDraft();if(LAYERS.includes('wk'))closeAll();else show(TAB,true)},true);break;
   case 'flow':if(MOB.ended){delete MOB.ended;saveMob()}startWk(null,'mobility');break;
@@ -1773,28 +1775,25 @@ function onbSynced(){if(PROF.onboarded){onbClose();toast('Welcome back'+(PROF.na
 function onbFinish(){const i=$('onbName');PROF.onboarded=true;saveProf();onbClose()}
 function onbClose(){ONB.open=false;$('onb').classList.remove('on');document.body.classList.remove('locked');show('today')}
 function renderOnb(){
-  const el=$('onb'),st=ONB.step,dots=`<div class="odots">${[0,1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`;
+  const el=$('onb'),st=ONB.step,dots=`<div class="odots">${[0,1,2].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`;
   const chips=(kind,list)=>`<div class="pchips">${[...new Set([...list,...PROF[kind].map(x=>x.name)])].map(n=>{const on=PROF[kind].some(x=>x.name===n);return `<button class="chip ${on?'on':''}" data-a="onbtog" data-kind="${kind}" data-name="${esc(n)}">${on?'✓ ':''}${esc(n)}</button>`}).join('')}</div>
    <div class="addrow"><input id="onb-${kind}" maxlength="40" placeholder="Add your own" enterkeyhint="done"><button class="pill sm ghost" data-a="onbadd" data-kind="${kind}">Add</button></div>`;
   let body,foot;
   if(st===0){
     const busy=SY.state==='signing'||SY.state==='syncing'||(SET.syncUid&&!SY.user&&SY.state!=='error');
     body=`<div class="ohero">${thumb(byId('bridge'))}</div><div class="eyebrow">Welcome</div><h1>Train at Home</h1>
-     <p class="sub">Short, back-friendly strength and mobility sessions with dumbbells, plus a simple log of your workouts, habits and how your body feels.</p>
+     <p class="sub">Short, back-friendly strength and mobility sessions with dumbbells, plus a simple log of your workouts and habits.</p>
      <p class="sub">Sign in with Google to keep your data safe and use it on your phone and computer. Only you can see your data.</p>
      ${SY.state==='error'?`<div class="syncst error">⚠ ${esc(SY.err)}</div>`:''}`;
     foot=`<button class="pill block" data-a="onbsign" ${busy?'disabled':''}>${busy?(SY.user?'Loading your data…':'Opening Google…'):'Sign in with Google'}</button><button class="pill ghost block" data-a="onb" data-s="1">Continue without an account</button>`;
   }else if(st===1){
-    body=`<div class="eyebrow">Step 1 of 3</div><h1>What should we call you?</h1><p class="sub">Used for the greeting on Today. You can skip this.</p>
+    body=`<div class="eyebrow">Step 1 of 2</div><h1>What should we call you?</h1><p class="sub">Used for the greeting on Today. You can skip this.</p>
      <input id="onbName" class="field big" maxlength="30" value="${esc(PROF.name)}" placeholder="First name" autocomplete="given-name" enterkeyhint="next" oninput="PROF.name=this.value.trim()">`;
     foot=`<button class="pill block" data-a="onb" data-s="2">Next</button>`;
-  }else if(st===2){
-    body=`<div class="eyebrow">Step 2 of 3</div><h1>Daily habits</h1><p class="sub">Small things you want to tick off once a day. Pick a few or add your own – you can change them any time in Settings.</p>${chips('habits',HAB_SUGG)}`;
-    foot=`<button class="pill ghost" data-a="onb" data-s="1">Back</button><button class="pill" data-a="onb" data-s="3">Next</button>`;
   }else{
-    body=`<div class="eyebrow">Step 3 of 3</div><h1>Anything you want to keep an eye on?</h1><p class="sub">If something hurts or niggles, pick it here. After each strength workout you’ll rate it: good, niggle or sore – so you can see the trend over time.</p>${chips('areas',AREA_SUGG)}
+    body=`<div class="eyebrow">Step 2 of 2</div><h1>Daily habits</h1><p class="sub">Small things you want to tick off once a day. Pick a few or add your own – you can change them any time in Settings.</p>${chips('habits',HAB_SUGG)}
      <div class="note n-back" style="margin-top:18px"><b>If you have pain</b>Check with a physio or doctor before starting. Mild discomfort that settles by the next day is OK; stop if pain is sharp, travels down a leg, or comes with numbness or tingling.</div>`;
-    foot=`<button class="pill ghost" data-a="onb" data-s="2">Back</button><button class="pill" data-a="onbdone">${PROF.areas.length?'Finish':'Nothing for now – finish'}</button>`;
+    foot=`<button class="pill ghost" data-a="onb" data-s="1">Back</button><button class="pill" data-a="onbdone">Finish</button>`;
   }
   el.innerHTML=`<div class="obody">${dots}${body}</div><div class="ofoot ${st===0?'col':''}">${foot}</div>`;
   hookFigs(el);
