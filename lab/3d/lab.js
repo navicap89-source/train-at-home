@@ -508,7 +508,7 @@ export class Rig {
     this.toes = {};
     for (const s of ['L', 'R']) { const foot = F['foot' + s]; if (!foot) continue;
       const ball = foot.children.find(c => c.isBone && /ball|toe/i.test(c.name) && !/leaf|end/i.test(c.name)), leaf = ball && farthestChild(ball); if (!leaf) continue;
-      const A = wpos(foot), B = wpos(ball), L = wpos(leaf); this.toes[s] = { foot, ball, leaf, La: A.distanceTo(B), hb: Math.max(0, B.y - L.y) }; }
+      const A = wpos(foot), B = wpos(ball); this.toes[s] = { foot, ball, leaf, La: A.distanceTo(B), hb: Math.max(.005, B.y - box.min.y) }; } // hb: the ball joint's height above the sole
     const solved = new Set(J.map(j => j.obj));
     for (const j of J) {
       j.restWQ = j.obj.getWorldQuaternion(new THREE.Quaternion());
@@ -640,7 +640,7 @@ export class Rig {
         const qE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, up).normalize(), eDeg * Math.PI / 180);
         const qP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(lat, fwd).normalize(), pDeg * Math.PI / 180);
         const qC = qP.multiply(qE); d = qC.clone().multiply(pd);
-        if (plant[s]) { // keep the hand where it was: the shoulder moved by D, so the elbow re-bends to reach the same spot
+        if (plant[s] && Math.abs(eDeg) + Math.abs(pDeg) > .05) { // keep the hand where it was: the shoulder moved by D, so the elbow re-bends to reach the same spot
           const v0 = j.tipLocal ? wpos(j.tip).sub(wpos(o)) : lat.clone(), D = v0.clone().applyQuaternion(qC).sub(v0), S = p['s' + s].clone().add(D), E = p['e' + s], W = p['w' + s];
           const S0 = p['s' + s], bend = E.clone().sub(S0.clone().add(W).multiplyScalar(.5)).multiplyScalar(4).addScaledVector(up, -.05); // the elbow bends the way it was bent (back, if straight)
           p['s' + s] = S; p['e' + s] = ik2(S, W, E.distanceTo(S0), W.distanceTo(E), E.clone().add(bend));
@@ -680,7 +680,7 @@ export class Rig {
     for (const s of ['L', 'R']) {
       const T = this.toes && this.toes[s], a = p['a' + s], t = p['t' + s]; if (!T || !a || !t || t.y > .07 || a.y - t.y < .075) continue; // only up on the toes
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
-      const by = t.y + T.hb, Bn = a.clone().add(t.clone().sub(a).normalize().multiplyScalar(T.La)); if (Bn.y < by + .012) continue;
+      const by = T.hb, Bn = a.clone().add(t.clone().sub(a).normalize().multiplyScalar(T.La)); if (Bn.y < by + .012) continue;
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
       turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
       turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), t.clone().sub(B).setY(Math.min(0, t.y - B.y)));
