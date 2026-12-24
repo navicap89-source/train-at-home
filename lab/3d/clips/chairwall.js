@@ -71,7 +71,7 @@ const waB = trunk(V(0, .94, 0), 0, 0), waFeet = { ...flat('L', .15, -.1, 8), ...
 const waArms = (up) => { const o = {}; for (const s of ['L', 'R']) { const z = sd(s);
   const e = up ? add(waB['s' + s], -.05, .16, z * .19) : add(waB['s' + s], -.05, 0, z * .255), w = up ? add(e, 0, .245, z * .07) : add(e, 0, .255, 0);
   Object.assign(o, { ['e' + s]: e, ['w' + s]: w, ['f' + s]: add(w, 0, .1, up ? z * .02 : 0) }); } return { ...o, ...FLAT_ON }; };
-const waLow = mk(waB, waFeet, waArms(false)), waUp = mk(waB, waFeet, waArms(true));
+const waLow = { ...mk(waB, waFeet, waArms(false)), qL: V(0, 4, 0), qR: V(0, 4, 0) }, waUp = { ...mk(waB, waFeet, waArms(true)), qL: V(0, 7, 0), qR: V(0, 7, 0) }; // qL/qR: the blades stay a little forward, so the backs of the hands just touch the wall
 
 // knee to wall: half-kneeling, front toes a few inches from the wall; the knee drives forward over the toes to touch it
 const kwLegs = (P, kL) => ({ hL: add(P, 0, 0, -.1), hR: add(P, 0, 0, .1), kL, aL: V(.46, .08, -.12), tL: V(.61, .02, -.12), kR: V(0, .08, .12), aR: V(-.46, .07, .12), tR: V(-.6, .03, .12) });

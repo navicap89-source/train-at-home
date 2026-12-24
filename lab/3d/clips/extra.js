@@ -68,9 +68,10 @@ const hkLegs = { hL: V(0, .53, -.1), kL: V(.44, .52, -.12), aL: V(.46, .08, -.12
 const hkB = { P: V(0, .53, 0), C: V(0, 1.03, 0), H: V(.02, 1.23, 0), sL: V(0, 1.0, -.18), sR: V(0, 1.0, .18) };
 const wmPose = (a, deg) => { const q = turn(hkB, ['sL', 'sR', 'H'], hkB.P, UP, deg), d = unit(Math.cos(a * R), Math.sin(a * R), .06);
   const H = add(q.H, d.x * .05, 0, .03);
-  return { ...q, H, ...hkLegs, ...longArm(q, 'R', d, .49), pR: V(0, 0, 1), ...arm(q, 'L', V(.4, .58, -.13), V(0, -1, -.6), V(1, -.3, 0)), pL: V(0, -1, 0) }; };
+  const RA = longArm(q, 'R', d, .49);
+  return { ...q, H, ...hkLegs, ...RA, G: RA.fR.clone().addScaledVector(d, .15), pR: V(0, 0, 1), ...arm(q, 'L', V(.4, .58, -.13), V(0, -1, -.6), V(1, -.3, 0)), pL: V(0, -1, 0) }; };
 const rotY = p => { const o = {}; for (const k in p) o[k] = V(-p[k].z, p[k].y, p[k].x); return o; }; // facing +X, wall on the right → wall behind (-X)
-const WM = [[-20, 0], [35, -5], [90, -12], [145, -25], [195, -38]].map(([a, d]) => rotY(wmPose(a, d)));
+const WM = [[-20, 0], [35, -5], [90, -12], [145, -25], [195, -38]].map(([a, d]) => ({ ...rotY(wmPose(a, d)), qR: V(0, 0, 1) })); // qR: the right collarbone stays at rest (z = 1), so the arm sweeps clear of the head and the wall
 const wmKeys = [[0, WM[0]], [.5, WM[0]], [1.7, WM[1]], [2.9, WM[2]], [4.1, WM[3]], [5.3, WM[4]], [7.3, WM[4]], [8.5, WM[3]], [9.7, WM[2]], [10.9, WM[1]], [12.1, WM[0]]];
 
 /* ---------- seated ankle circles: sitting tall, the right ankle across the left knee; the foot draws slow circles ---------- */
@@ -136,6 +137,6 @@ export default {
     props: [{ type: 'chair', on: ['footR'], back: 'x-', dx: -.08 }], keys: hold(csLean, csTall, .6, 3.0, 8.0, 2.0) },
   'towel-grip-hold': { ...base, name: 'Towel kettlebell grip hold', cue: 'Stand tall, towel straight; squeeze the cloth hard and breathe.', thumbT: 1.5, hands: 'grip',
     contact: FEET, touch: ['handL-handR', 'foreArmL-foreArmR'], props: [{ type: 'kb', hand: 'both', towel: true }], keys: [[0, twA], [1.5, twTight], [3, twA]] },
-  'db-wrist-curl-isometric': { ...base, view: 'front', name: 'Dumbbell pinch hold', cue: 'Wrist straight; pinch the top of the bell with the thumb and fingers.', thumbT: 1.5, hands: { L: 'relax', R: 'grip' },
+  'db-wrist-curl-isometric': { ...base, view: 'front', name: 'Dumbbell pinch hold', cue: 'Wrist straight; pinch the top of the bell with the thumb and fingers.', thumbT: 1.5, hands: { L: 'relax', R: 'pinch' },
     contact: FEET, props: [{ type: 'db', hand: 'R', hold: 'pinch' }], keys: [[0, phA], [1.5, phTight], [3, phA]] },
 };

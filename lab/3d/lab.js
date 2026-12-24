@@ -202,7 +202,7 @@ export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [t0, a] = K[i], [t1, b] = K[i + 1], f = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))));
-  const o = {}; for (const k in a) o[k] = a[k].clone().lerp(b[k], f);
+  const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
   if (ex.adj) { // the clean-up's offsets for this body, blended straight between the times it measured
     const A = ex.adj; let j = 0; while (j < A.length - 2 && t > A[j + 1][0]) j++;
     const [u0, d0] = A[j], [u1, d1] = A[j + 1], g = Math.min(1, Math.max(0, (t - u0) / (u1 - u0 || 1)));
@@ -228,7 +228,7 @@ function ik2(root, end, l1, l2, poleAt) { // knee/elbow position for a two-bone 
 export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the pose puts them (a heel on a chair), like those on the floor;
   // bendArms: planted hands keep the elbows as posed (push-ups), rather than straightening the arm under the shoulder
   const sc = (D.thigh + D.shin) / REF_LEG, p = {};
-  for (const k in p0) p[k] = /^p[LR]$/.test(k) ? p0[k].clone() : p0[k].clone().multiplyScalar(sc);
+  for (const k in p0) p[k] = /^[pq][LR]$/.test(k) ? p0[k].clone() : p0[k].clone().multiplyScalar(sc);
   const low = k => p0[k].y < LOW || !!(pins && pins.includes(k)), shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
   // legs: a kneeling knee sets the hip height; a planted foot bends the knee to reach it
   const dys = [];
@@ -239,7 +239,7 @@ export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the 
   }
   if (dys.length) {
     const dy = dys.reduce((a, b) => a + b) / dys.length;
-    shift(['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
+    shift(['P', 'M', 'C', 'H', 'G', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
     for (const s of ['L', 'R']) if (!low('k' + s)) shift(low('a' + s) ? ['k' + s] : ['k' + s, 'a' + s, 't' + s], dy); // a planted front foot stays put
   }
   for (const s of ['L', 'R']) {
@@ -266,6 +266,9 @@ export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the 
     else if (low('w' + s)) p['e' + s] = ik2(sh, w, D.upArm, D.foreArm, e);
     else { const ne = sh.clone().add(dirTo(sh, e).multiplyScalar(D.upArm)), nw = ne.clone().add(dirTo(e, w).multiplyScalar(D.foreArm)); p['e' + s] = ne; p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
   }
+  // hands planted on the floor, a wall or a seat: the collarbones must not drag them off it (see Rig.apply)
+  const pl = s => low('e' + s) ? 'elbow' : low('w' + s) ? 'hand' : ''; // forearm planted (side plank, forearms on a wall) or only the hand
+  Object.defineProperty(p, 'plant', { value: { L: pl('L'), R: pl('R') }, enumerable: false });
   return p;
 }
 
@@ -486,9 +489,11 @@ export class Rig {
       let tip = null; for (let k = i + 1; k <= chain.length; k++) { const n = chain[k] || F.neck; if (wpos(n).distanceTo(wpos(o)) > 1e-6) { tip = n; break; } }
       push(o, 'P', 'C', tip); Object.assign(J[J.length - 1], { square: 's', spineI: i, spineN: chain.length });
     });
-    if (F.neck !== F.head) { push(F.neck, 'C', 'H', tipOf(F.neck, F.head)); J[J.length - 1].square = 's'; }
+    if (F.neck !== F.head) { push(F.neck, 'C', 'H', tipOf(F.neck, F.head)); Object.assign(J[J.length - 1], { square: 's', neck: true }); }
     if (F.head) { push(F.head, 'C', 'H', tipOf(F.head, null)); J[J.length - 1].square = 's'; }
     for (const s of ['L', 'R']) {
+      const clav = F['upArm' + s].parent; // the collarbone, between the chest and the upper arm
+      if (clav && clav.isBone && !chain.includes(clav) && clav !== this.pelvis && clav !== F.neck && chain.length && isAncestor(chain[chain.length - 1], clav)) { push(clav, 's' + s, 's' + s, F['upArm' + s]); J[J.length - 1].clav = s; }
       push(F['upArm' + s], 's' + s, 'e' + s, tipOf(F['upArm' + s], F['lowArm' + s]));
       push(F['lowArm' + s], 'e' + s, 'w' + s, tipOf(F['lowArm' + s], F['hand' + s] || null));
       const hand = F['hand' + s];
@@ -499,6 +504,11 @@ export class Rig {
       if (foot) J.push({ obj: foot, from: 'a' + s, to: 't' + s, tip: tipOf(foot, F['toe' + s] || null), logical: attached ? null : low, detachedFrom: attached ? null : low, square: 'h' });
     }
     this.J = J;
+    // toes: the ball of each foot bends when the heel lifts, so the toes stay flat on the floor
+    this.toes = {};
+    for (const s of ['L', 'R']) { const foot = F['foot' + s]; if (!foot) continue;
+      const ball = foot.children.find(c => c.isBone && /ball|toe/i.test(c.name) && !/leaf|end/i.test(c.name)), leaf = ball && farthestChild(ball); if (!leaf) continue;
+      const A = wpos(foot), B = wpos(ball), L = wpos(leaf); this.toes[s] = { foot, ball, leaf, La: A.distanceTo(B), Lt: B.distanceTo(L), hb: Math.max(.005, B.y - box.min.y), ht: Math.max(.003, L.y - box.min.y) }; } // hb, ht: the ball's and the toes' joint heights above the sole
     const solved = new Set(J.map(j => j.obj));
     for (const j of J) {
       j.restWQ = j.obj.getWorldQuaternion(new THREE.Quaternion());
@@ -578,7 +588,7 @@ export class Rig {
         const d = wpos(nxt).sub(wpos(o)); if (d.length() < 1e-6) continue;
         const axisW = new THREE.Vector3().crossVectors(d.normalize(), lj.palmN0).normalize();
         const axis = axisW.applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()).invert());
-        this.fingers[s].push({ o, axis, thumb: key.startsWith('thumb'), n: +key.slice(-1) });
+        this.fingers[s].push({ o, axis, thumb: key.startsWith('thumb'), name: key.slice(0, -1), n: +key.slice(-1) });
       }
     }
     this.hands = { L: 'relax', R: 'relax' };
@@ -601,21 +611,37 @@ export class Rig {
     for (const { mesh, idx, reg } of this.floorPts) idx.forEach((i, n) => { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const r = reg[n], c = out[r]; if (!c || v.y < c.y) out[r] = v.clone(); });
     return out;
   }
-  shapeHands() { // flat: palm on the floor; relax: soft curl; grip: round a handle or a shin; fist
-    const A = { flat: [3, 2], relax: [16, 10], grip: [62, 30], fist: [85, 40] };
+  shapeHands() { // each finger's curl (index, middle, ring, little) and the thumb's, in degrees at the middle joints
+    // flat: palm on the floor; relax: soft curl, more toward the little finger; grip: round a handle or a shin; fist;
+    // pinch: thumb and first two fingers holding something small; point: index straight
+    const A = { flat: [[3, 3, 3, 3], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
+    const I = { index: 0, middle: 1, ring: 2, pinky: 3 };
     for (const s of ['L', 'R']) { const [f, t] = A[this.hands[s]] || A.relax;
-      for (const g of this.fingers[s]) { const deg = g.thumb ? t * (g.n === 1 ? .4 : 1) : f * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
+      for (const g of this.fingers[s]) { const deg = g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
   }
   reset() { this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
   apply(p) {
     if (!this.ok) return;
     this.holder.position.set(0, 0, 0); this.reset(); this.holder.updateMatrixWorld(true);
+    const plant = p.plant || {};
     const delta = new Map();
     for (const j of this.J) {
       const o = j.obj, pd = j.logical ? delta.get(j.logical) || new THREE.Quaternion() : new THREE.Quaternion();
       let d;
-      if (j.frame) {
+      if (j.clav && j.restDir && plant[j.clav]) d = pd.clone(); // an arm bearing weight (hand or forearm on the floor, a wall, a seat): the shoulder blade stays; the torso moves
+      else if (j.clav && j.restDir) { // the collarbone follows the arm: up as it rises past the shoulder, forward as it reaches, back as it rows
+        const s = j.clav, up = p.C.clone().sub(p.P).normalize(), left = p.sL.clone().sub(p.sR); left.sub(up.clone().multiplyScalar(left.dot(up))).normalize();
+        const fwd = new THREE.Vector3().crossVectors(left, up), lat = j.restDir.clone().applyQuaternion(pd), u = p['e' + s].clone().sub(p['s' + s]).normalize();
+        const elev = Math.acos(THREE.MathUtils.clamp(-u.dot(up), -1, 1)) * 180 / Math.PI, f = u.dot(fwd), q = p['q' + s];
+        // an arm hanging straight down leaves the shoulder blade at rest; a clip can add to it or keep it still (q: degrees up, forward; z = 1 for rest)
+        const g = q && q.z >= 1 ? 0 : THREE.MathUtils.clamp((u.y + .85) / .6, 0, 1) * (q ? 1 - q.z : 1), away = THREE.MathUtils.clamp((elev - 25) / 45, 0, 1);
+        const eDeg = THREE.MathUtils.clamp((elev - 30) / 150, 0, 1) * 24 * g + (q ? q.x : 0), pDeg = (f > 0 ? f * 12 : f * 16) * g * away + (q ? q.y : 0);
+        const aE = new THREE.Vector3().crossVectors(lat, up).normalize(), aP = new THREE.Vector3().crossVectors(lat, fwd).normalize(), R = Math.PI / 180;
+        const rot = k => new THREE.Quaternion().setFromAxisAngle(aP, pDeg * k * R).multiply(new THREE.Quaternion().setFromAxisAngle(aE, eDeg * k * R));
+        const qC = rot(1);
+        d = qC.clone().multiply(pd);
+      } else if (j.frame) {
         d = frameQ(p.hL.clone().sub(p.hR), p.C.clone().sub(p.P)).multiply(this.restFrame.clone().invert());
       } else if (j.restDir) {
         let from = j.from, to = j.to;
@@ -642,6 +668,30 @@ export class Rig {
       o.quaternion.copy(_q.invert().multiply(wq));
       if (j.legTip) { o.updateWorldMatrix(true, false); const lt = j.detachedFrom.localToWorld(j.legTip.clone()); o.position.copy(o.parent.worldToLocal(lt)); }
       o.updateMatrixWorld(true);
+    }
+    // toes: with the heel up and the toes on the floor, the ball of the foot goes down to the floor and the toes bend flat along it
+    const turnTo = (o, cur, tgt) => { if (cur.lengthSq() < 1e-10 || tgt.lengthSq() < 1e-10) return;
+      const wq = new THREE.Quaternion().setFromUnitVectors(cur.normalize(), tgt.clone().normalize()).multiply(o.getWorldQuaternion(new THREE.Quaternion()));
+      o.parent.getWorldQuaternion(_q); o.quaternion.copy(_q.invert().multiply(wq)); o.updateMatrixWorld(true); };
+    const off = p.P ? p.P.clone().sub(wpos(this.pelvis)) : new THREE.Vector3(); // bone positions in the pose's frame (floor at y = 0), as the holder will place them
+    for (const s of ['L', 'R']) {
+      const T = this.toes && this.toes[s]; if (!T) continue;
+      const a = wpos(T.foot).add(off), t = wpos(T.leaf).add(off), Bn = wpos(T.ball).add(off), by = T.hb;
+      if (t.y > .07 || a.y - t.y < .075 || Bn.y < by + .012) continue; // only with the heel up, the toes down and the ball off the floor
+      const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
+      if (a.y - by > T.La * .96) continue; // the ankle is too high for the ball to reach the floor (a plank, up on the tips of the toes): keep the foot as aimed
+      const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
+      turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
+      const dy = Math.min(T.Lt * .9, Math.max(0, by - T.ht)); // the toes slope down from the ball to their own sole height
+      turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), h.clone().multiplyScalar(Math.sqrt(T.Lt * T.Lt - dy * dy)).setY(-dy));
+    }
+    // gaze: a key G (a point) turns the head to look at it, up to 55° from where the neck points; the neck keeps its line
+    const head = this.info.found.head;
+    if (p.G && head && p.H && p.C && p.sL && p.sR) {
+      const n = p.H.clone().sub(p.C).normalize(), left = p.sL.clone().sub(p.sR); left.sub(n.clone().multiplyScalar(left.dot(n))).normalize();
+      const f0 = new THREE.Vector3().crossVectors(left, n).normalize(), g = p.G.clone().sub(p.H).normalize(), full = new THREE.Quaternion().setFromUnitVectors(f0, g);
+      const ang = f0.angleTo(g), qG = new THREE.Quaternion().slerp(full, ang > 0 ? Math.min(1, 55 * Math.PI / 180 / ang) : 0);
+      const wq = qG.multiply(head.getWorldQuaternion(new THREE.Quaternion())); head.parent.getWorldQuaternion(_q); head.quaternion.copy(_q.invert().multiply(wq)); head.updateMatrixWorld(true);
     }
     if (this.fingers) { this.shapeHands(); this.model.updateMatrixWorld(true); }
   }
