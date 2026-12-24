@@ -148,4 +148,4 @@ export default {
   'db-floor-press': { ...base, name: 'Dumbbell floor press', cue: 'Lower until the upper arms touch the floor, then press straight up.', thumbT: 2.6, hands: 'grip', db: true,
     contact: ['torso', 'head', 'footL', 'footR'], keys: [[0, fpTop], [.5, fpTop], [2.4, fpLow], [2.8, fpLow], [4.0, fpTop]] },
 };
-export { trunk as SUPINE, armsDown, armsUp, leg, legBent, legTable, legFlat };
+export { trunk as SUPINE, armsDown, armsUp, leg, legBent, legTable, legFlat, hipX, bridgeDown, bridgeUp };

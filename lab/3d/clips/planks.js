@@ -176,3 +176,5 @@ export default {
   'crocodile-breathing': { ...base, name: 'Crocodile breathing', cue: 'Forehead on the hands; breathe into the belly and low back.', thumbT: 2.5, contact: ['torso', ...FEET], hands: 'relax',
     touch: ['head-handL', 'head-handR', 'handL-handR'], keys: [[0, croc], [2.5, crocIn], [3.0, crocIn], [6.0, croc]] },
 };
+// the pose helpers, shared with later batches
+export { body, onToes, forearms, plankPose, planted, puArms, flare };

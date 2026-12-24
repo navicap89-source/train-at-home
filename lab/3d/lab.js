@@ -12,6 +12,8 @@ import PLANKS from './clips/planks.js';
 import FLOOR2 from './clips/floor2.js';
 import CHAIRWALL from './clips/chairwall.js';
 import BARBELL from './clips/barbell.js';
+import LOWER2 from './clips/lower2.js';
+import FLOOR3 from './clips/floor3.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -193,7 +195,7 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL, BARBELL); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL, BARBELL, LOWER2, FLOOR3); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
@@ -788,7 +790,7 @@ export class Stage {
     this.actor.scale.z = mz; if (mz < 0) [box.min.z, box.max.z] = [-box.max.z, -box.min.z];
     this.box = box; this.scale = s;
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-    this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, .68 * s); this.mat.position.set(c.x, .003, 0);
+    this.mat.visible = rig.ok && ex.mat; this.mat.scale.set(Math.max(1.85 * s, sz.x + .3 * s), 1, (ex.matZ || .68) * s); this.mat.position.set(c.x, .003, 0); // matZ: a wider mat for a move that travels sideways
     if (this.room) { const g = this.room.group; g.scale.setScalar(s); g.position.set(c.x, 0, c.z); g.rotation.y = 0; if (this.room.useWall) { g.traverse(o => { if (o.userData.decor) o.userData.decor.visible = true; }); }
       const W = this.look === 'clay' && this.room.useWall && (this.propList || []).find(P => P.type === 'wall');
       if (W) { this.room.useWall(W.obj.userData.x, W.side, s, c.z); W.obj.visible = false; }
@@ -888,10 +890,15 @@ export class Stage {
         const F = rig.info.found, at = pr.under === 'head' ? wpos(F.head) : wpos(F.neck).lerp(wpos(rig.pelvis), .25);
         P.obj = buildBlock(s); P.obj.position.set(at.x, (pr.tall ? .075 : .05) * s, at.z);
         if (pr.tall) P.obj.rotation.set(Math.PI / 2, 0, 0); else P.obj.rotation.set(0, Math.PI / 2, Math.PI / 2);
+      } else if (pr.type === 'block' && pr.floor) { // lying flat on the mat under a body part at time t (a knee's target), its long side along the body
+        atTime(pr.t); const v = rig.floorByRegion()[pr.floor];
+        P.obj = buildBlock(s); P.obj.position.set(v.x + (pr.dx || 0) * s, .05 * s, v.z); P.obj.rotation.set(0, 0, Math.PI / 2); P.under = pr.floor;
       } else if (pr.type === 'block') P.obj = buildBlock(s);
       else if (pr.type === 'band') P.obj = buildBand(s, pr.color);
       else if (pr.type === 'kb') P.obj = buildKettlebell(s);
-      else if (pr.type === 'db') P.obj = buildDumbbell(s);
+      else if (pr.type === 'db' && pr.drag) { // a dumbbell lying on the mat, dragged by a hand during each window [t0, t1, hand]; between them it rests where it was let go
+        P.obj = buildDumbbell(s); P.rests = pr.drag.map(([, t1, hand]) => { atTime(t1); return { t: t1, v: this.palmOnMat(hand, s) }; });
+      } else if (pr.type === 'db') P.obj = buildDumbbell(s);
       else if (pr.type === 'bar') P.obj = buildBarbell(s);
       if (!P.obj) continue;
       this.props.add(P.obj); this.propList.push(P);
@@ -909,6 +916,11 @@ export class Stage {
     const kL = wpos(F.lowLegL), kR = wpos(F.lowLegR), hL = wpos(F.upLegL), hR = wpos(F.upLegR);
     for (const P of this.propList) {
       if (P.type === 'block' && P.under) continue; // it stays where it was put
+      if (P.type === 'db' && P.drag) {
+        const t = this.time, w = P.drag.find(([a, b]) => t >= a && t <= b), R = P.rests, last = R.filter(r => r.t <= t).pop() || R[R.length - 1];
+        P.obj.position.copy(w ? this.palmOnMat(w[2], s) : last.v); P.obj.quaternion.copy(frameQ(V(0, 0, 1), V(1, 0, 0))); // the handle along the body
+        continue;
+      }
       if (P.type === 'block' && P.hold === 'hands') { // pressed between the palms, its long side along the forearms
         const a = wpos(F.handL), b = wpos(F.handR), across = b.clone().sub(a), fore = a.clone().sub(wpos(F.lowArmL)).add(b).sub(wpos(F.lowArmR)).normalize();
         P.obj.position.copy(a).add(b).multiplyScalar(.5).addScaledVector(fore, .07 * s);
@@ -941,6 +953,16 @@ export class Stage {
         P.obj.quaternion.copy(frameQ(across.normalize(), up));
       }
     }
+  }
+  palmOnMat(hand, s) { // the middle of a palm, dropped onto the mat (where a dumbbell lying under it sits)
+    const d = (this.rig.dumbbells || []).find(x => x.userData.side === hand), p = d ? wpos(d) : wpos(this.rig.info.found['hand' + hand]);
+    return p.setY(.05 * s);
+  }
+  setFade(a) {
+    a = Math.round(a * 40) / 40; if (this._fade === a || (this._fade === undefined && a === 1)) return; this._fade = a;
+    this.actor.traverse(o => { if (!o.isMesh) return; o.castShadow = a > .6;
+      for (const m of [].concat(o.material)) { const u = m.userData; if (u.op0 === undefined) { u.op0 = m.opacity; u.tr0 = m.transparent; }
+        const tr = a < 1 || u.tr0; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = u.op0 * a; } });
   }
   setView(v, instant) {
     this.view = v; if (!this.box) return;
@@ -975,6 +997,8 @@ export class Stage {
         const u = this.time / this.dur * (this.samples.length - 1), i = Math.floor(u), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
         rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
         this.updateProps();
+        // a clip that travels (a walking lunge) fades out at the end of its loop and back in, rather than jumping back
+        const fd = this.run.fade; this.setFade(fd && this.playing ? Math.min(1, Math.min(this.time, this.dur - this.time) / fd) : 1);
         if (mz < 0) { this.actor.scale.z = mz; this.actor.updateMatrixWorld(true); }
       }
     }

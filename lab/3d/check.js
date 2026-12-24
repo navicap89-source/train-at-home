@@ -28,7 +28,8 @@ export function checkClip(stage, id) {
   stage.setExercise(id); const run = stage.run;
   const s = rig.height / 1.75, matTop = ex.mat ? .006 : 0, add = (k, msg) => { if (!out.issues.some(x => x.startsWith(k))) out.issues.push(k + ': ' + msg); };
   const K = ex.keys, k0 = K[0][1], k1 = K[K.length - 1][1];
-  for (const k in k0) if (!k1[k] || k0[k].distanceTo(k1[k]) > 1e-4) { add('loop', `"${k}" differs between the first and last key`); break; }
+  const moved = ex.fade && k1.P ? k1.P.clone().sub(k0.P).setY(0) : new V3(); // a clip that travels ends where it went, the same pose further on
+  for (const k in k0) if (!k1[k] || k0[k].distanceTo(k1[k].clone().sub(k[0] === 'p' ? new V3() : moved)) > 1e-4) { add('loop', `"${k}" differs between the first and last key`); break; }
   for (const [, p] of K) for (const k in k0) if (!p[k]) add('keys', `a key is missing "${k}"`);
   const contact = ex.contact || [], touch = new Set((ex.touch || []).flatMap(t => [t, t.split('-').reverse().join('-')]));
   const gaps = {}, slide = {}, over = {}, joints = {}, N = stage.samples.length - 1, chair = stage.propList && stage.propList.find(p => p.type === 'chair');
