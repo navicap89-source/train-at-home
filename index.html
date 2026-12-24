@@ -108,7 +108,9 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 .wl{color:var(--mut);font-size:.72rem;font-weight:var(--w-ui)}
 .wn{width:38px;height:38px;font-size:.88rem;border-radius:50%;display:grid;place-items:center;font-weight:var(--w-ui)}
 .wd.today .wn{background:var(--ink);color:var(--bg)}
-.wd.future{opacity:.45}
+.wd.future .wl,.wd.future .wn{opacity:.45}
+.mk.plan{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 55%,transparent);color:color-mix(in srgb,var(--acc) 45%,transparent);background:transparent}
+.wm{display:flex;gap:2px;min-height:17px}
 .wm{display:flex;gap:2px;min-height:18px;margin-top:6px}
 .mk{font-style:normal;font-size:.64rem;font-weight:var(--w-strong);width:17px;height:17px;border-radius:5px;display:inline-grid;place-items:center}
 .legend i.mk{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px}.legend i.ms{background:var(--acc)}.legend i.mm{background:var(--good)}
@@ -216,9 +218,16 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 .erow .ename{flex:1;text-align:left;min-height:52px;border:0;background:none;font-weight:var(--w-ui);font-size:1rem;padding:0 2px}
 .addhab{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;text-align:left;margin-top:22px;min-height:64px;font-size:1rem}
 #sheet .field{margin:4px 0 14px}
-#sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4)}
-#sheet.on{display:flex}
-#sheet .sh{background:var(--bg);border-radius:28px 28px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);max-width:560px;width:100%;margin:0 auto;animation:shup .2s ease-out}
+#sheet,#fsheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4)}
+#sheet.on,#fsheet.on{display:flex}
+#fsheet .sh{max-height:88vh;overflow-y:auto}
+#fsheet .grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px}
+#fsheet h3{margin:0 0 4px;font-size:1.2rem}
+#fsheet .pill{width:100%;margin-top:8px}#fsheet .pill[disabled]{opacity:.45}
+.psched .chiprail{margin-top:0}.psched .fsl{margin-top:4px}
+.fsl{font-size:.85rem;color:var(--mut);font-weight:var(--w-ui);margin:16px 0 8px}
+.fsg{display:flex;flex-wrap:wrap;gap:8px}.fsg+.pill{margin-top:24px}
+#sheet .sh,#fsheet .sh{background:var(--bg);border-radius:28px 28px 0 0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);max-width:560px;width:100%;margin:0 auto;animation:shup .2s ease-out}
 #sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px}
 #sheet h3{margin:0 0 6px;font-size:1.2rem}
 #sheet p{margin:0 0 20px;color:var(--mut)}
@@ -365,8 +374,21 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 .chart .hit{fill:transparent;cursor:pointer}
 .chiprail{display:flex;gap:6px;overflow-x:auto;margin:10px -18px 10px;padding:0 18px;scrollbar-width:none}
 .chiprail::-webkit-scrollbar{display:none}.chiprail .chip{flex:none}
-.secrail{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);margin:4px -18px 0;padding:8px 18px;transition:box-shadow .2s}
-.secrail.stuck{box-shadow:0 1px 0 var(--line),0 -80px 0 0 var(--bg)}
+.secrail{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);margin:4px -18px -62px;padding:8px 18px;transition:opacity .18s;opacity:0;pointer-events:none;visibility:hidden}
+.secrail.stuck{box-shadow:0 1px 0 var(--line),0 -80px 0 0 var(--bg);opacity:1;pointer-events:auto;visibility:visible}
+.libbar{display:flex;gap:8px;align-items:center}.libbar .libq{flex:1;min-width:0}
+.fbtn{position:relative;flex:none;width:48px;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center}
+.fbtn.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
+.fbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fbadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:var(--onacc);font-size:.7rem;font-weight:var(--w-strong);display:grid;place-items:center;padding:0 4px}
+.libact{margin-top:10px;margin-bottom:0}.libact .chip{min-height:36px;padding:0 12px}
+.libact .chip svg{width:14px;height:14px;margin:0 -2px 0 6px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.chip.ghost{border-color:transparent;color:var(--acc);background:none}
+#totop{position:fixed;left:50%;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 12px);z-index:19;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+  display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 16px;border-radius:18px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:.85rem;font-weight:var(--w-ui);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+#totop.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+#totop svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+body.locked #totop{display:none}
 .secrail .chip svg{width:15px;height:15px;margin:0 4px -2px -2px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -406,6 +428,9 @@ th{color:var(--mut);font-weight:var(--w-ui);font-size:.78rem}
 </div></div>
 
 <div id="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="grab"></div><h3 id="shT"></h3><p id="shP"></p><input id="shIn" class="field" maxlength="40" hidden><button class="pill" id="shOk" data-a="shok"></button><button class="pill ghost" data-a="shno">Cancel</button></div></div>
+
+<div id="fsheet" class="bsheet" role="dialog" aria-modal="true" aria-label="Filter moves"><div class="sh" id="fsBody"></div></div>
+<button id="totop" data-a="totop">Back to top<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 
 <div id="ov" aria-live="polite"><div class="pg-top"><button class="iconbtn" data-a="ovstop" aria-label="Stop"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
  <div class="scroll"><div class="pg-img" id="ovStage"><div class="stbox"><img class="ph3" id="ovPh" alt=""><span class="bigic" id="ovIc" hidden></span></div><div class="ring" id="ovRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/><circle class="arc" id="ovArc" cx="50" cy="50" r="45"/></svg><span id="ovNum"></span></div></div>
@@ -943,17 +968,30 @@ function staleBanner(){
   return `<div class="banner"><div><b>Unfinished workout</b><br><span class="mut">${fmtDate(DRAFT.date)} · ${n} set${n===1?'':'s'} ticked, not saved yet</span></div>
   <div class="bb"><button class="pill sm" data-a="wkfinish">Review &amp; save</button><button class="pill sm ghost" data-a="discard">Discard</button></div></div>`;
 }
+/* schedule: each program runs every N days (Settings, or the program's page) */
+const SCHED_OPT={strength:[1,2,3,4],mobility:[1,2,3]};
+const every=pid=>(SET.sched&&SET.sched[pid])||(pid==='strength'?2:1);
+const lastOf=(type,before)=>{for(let i=LOG.length-1;i>=0;i--){const e=LOG[i];if(e.type===type&&(!before||e.date<before))return e.date}return null};
+// the days this program is planned on, from today to 'to' (dates as strings): every N days after the last session, starting no earlier than today
+function plannedDays(pid,to){const t=today(),n=every(pid),type=pid,doneT=LOG.some(e=>e.type===type&&e.date===t)||(pid==='mobility'&&mobDoneToday());
+  const last=doneT?t:lastOf(type,t);let d=last?addDays(new Date(last+'T12:00'),n):new Date(t+'T12:00');if(dstr(d)<t)d=new Date(t+'T12:00');
+  const out=[];for(;dstr(d)<=to;d=addDays(d,n))out.push(dstr(d));return out}
+const nextLabel=ds=>{const g=daysBetween(today(),ds);return g<=0?'today':g===1?'tomorrow':new Date(ds+'T12:00').toLocaleDateString(undefined,{weekday:'long'})};
 function suggestion(){
-  const t=today(),lastS=LOG.slice().reverse().find(e=>e.type==='strength');
-  const strToday=LOG.some(e=>e.type==='strength'&&e.date===t),mobToday=LOG.some(e=>e.type==='mobility'&&e.date===t);
-  const gap=lastS?daysBetween(lastS.date,t):99,strDay=strToday||(setsDone()&&DRAFT.date===t)||gap>=2;
-  return{strDay,gap,done:(!strDay||strToday)&&mobDoneToday()};
+  const t=today(),wk=dstr(addDays(new Date(),14));
+  const strToday=LOG.some(e=>e.type==='strength'&&e.date===t);
+  const sP=plannedDays('strength',wk),mP=plannedDays('mobility',wk);
+  const strDay=strToday||(setsDone()&&DRAFT.date===t)||sP[0]===t,mobDay=mobDoneToday()||LOG.some(e=>e.type==='mobility'&&e.date===t)||mP[0]===t;
+  const next=(P,x)=>P.find(d=>d>t)||x;
+  return{strDay,mobDay,nextS:next(sP),nextM:next(mP),done:(!strDay||strToday)&&(!mobDay||mobDoneToday())};
 }
 function weekStrip(){
-  const now=new Date(),mon=addDays(now,-((now.getDay()+6)%7)),t=today();let h='<div class="week">';
-  for(let i=0;i<7;i++){const d=addDays(mon,i),ds=dstr(d),s=LOG.some(e=>e.date===ds&&e.type==='strength'),m=LOG.some(e=>e.date===ds&&e.type==='mobility');
-    h+=`<div class="wd ${ds===t?'today':''} ${ds>t?'future':''}"><span class="wl">${'MTWTFSS'[i]}</span><span class="wn">${d.getDate()}</span><span class="wm">${s?'<i class="mk ms" title="Strength">S</i>':''}${m?'<i class="mk mm" title="Mobility">M</i>':''}</span></div>`}
-  return h+'</div><div class="legend"><span><i class="mk ms">S</i>Strength</span><span><i class="mk mm">M</i>Mobility</span></div>';
+  const now=new Date(),mon=addDays(now,-((now.getDay()+6)%7)),t=today(),sun=dstr(addDays(mon,6));let h='<div class="week">';
+  const sP=new Set(plannedDays('strength',sun)),mP=new Set(plannedDays('mobility',sun));
+  for(let i=0;i<7;i++){const d=addDays(mon,i),ds=dstr(d),s=LOG.some(e=>e.date===ds&&e.type==='strength'),m=LOG.some(e=>e.date===ds&&e.type==='mobility')||(ds===t&&mobDoneToday());
+    const mk=(done,plan,c,l,tt)=>done?`<i class="mk ${c}" title="${tt}">${l}</i>`:plan?`<i class="mk plan" title="${tt} planned">${l}</i>`:'';
+    h+=`<div class="wd ${ds===t?'today':''} ${ds>t?'future':''}"><span class="wl">${'MTWTFSS'[i]}</span><span class="wn">${d.getDate()}</span><span class="wm">${mk(s,sP.has(ds),'ms','S','Strength')}${mk(m,mP.has(ds),'mm','M','Mobility')}</span></div>`}
+  return h+'</div><div class="legend"><span><i class="mk ms">S</i>Strength</span><span><i class="mk mm">M</i>Mobility</span><span><i class="mk plan">S</i>Planned</span></div>';
 }
 
 /* ---------- daily habits ---------- */
@@ -1001,7 +1039,7 @@ function renderToday(){
   v.innerHTML=`<h1>${greet}</h1>${sd?`<div class="sub today-date">${sd.replace(/^ · /,'')}</div>`:''}
   ${peopleBanner()}${staleBanner()}${backupBanner()}
   ${sg.done?`<div class="hero done t2"><div class="hero-txt"><div class="eyebrow">${day}</div><h2>All done for today</h2></div></div>`
-   :`<div class="daylbl">${day}</div>${sg.strDay?strCard():''}${mobCard()}${sg.strDay?'':`<p class="mut restline">Rest day for strength · next session ${sg.gap===1?'tomorrow':'soon'}</p>`}`}
+   :`<div class="daylbl">${day}</div>${sg.strDay?strCard():''}${sg.mobDay?mobCard():''}${[sg.strDay?'':`Rest day for strength · next session ${nextLabel(sg.nextS)}`,sg.mobDay?'':`No mobility today · next ${nextLabel(sg.nextM)}`].filter(Boolean).map(x=>`<p class="mut restline">${x}</p>`).join('')}`}
   ${habitsCard()}
   <div class="rowh"><h3>This week</h3><button class="link" data-a="tab" data-t="log">See progress</button></div>${weekStrip()}
 `;
@@ -1017,6 +1055,11 @@ function charCard(){
   return `<div class="card" style="margin-top:18px"><h3>Character</h3><div class="sub">Who demonstrates the exercises.</div>
   <div class="settings">${[['man','Man'],['woman','Woman']].map(([c,l])=>`<button class="chip ${(SET.char==='woman'?'woman':'man')===c?'on':''}" data-a="char3" data-c="${c}">${l}</button>`).join('')}</div></div>`;
 }
+const everyTxt=n=>n===1?'Every day':`Every ${n} days`;
+const schedChips=pid=>SCHED_OPT[pid].map(n=>`<button class="chip ${every(pid)===n?'on':''}" data-a="sched" data-p="${pid}" data-n="${n}">${everyTxt(n)}</button>`).join('');
+function schedCard(){
+  return `<div class="card" style="margin-top:18px"><h3>Schedule</h3><div class="sub">How often you want to do each program. Home and the week view follow this.</div>
+  ${Object.values(PROGS).map(P=>`<div class="fsl">${P.name}</div><div class="settings">${schedChips(P.id)}</div>`).join('')}</div>`}
 function settingsCard(){
   return `<div class="card" style="margin-top:18px"><h3>Rest between sets</h3>
   <div class="settings">${[30,60,90,120].map(s=>`<button class="chip ${String(SET.rest)===String(s)?'on':''}" data-a="restset" data-s="${s}">${s} s</button>`).join('')}
@@ -1066,7 +1109,8 @@ function drawProg(pid){const P=PROGS[pid],M=P.moves();
   $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>${P.done()?`<button class="donepill pg-done" data-a="undoprog" data-p="${P.id}">Done today</button>`:''}
   <div class="scroll"><div class="phead t${P.t}"><div class="eyebrow">Program</div><h1>${P.name}</h1><div class="mut">${P.desc}</div>
   <div class="pmeta"><span>${P.min} min</span><span>${M.length} moves</span><span>${P.each}</span></div></div>
-  <div class="pg-body" style="padding-top:8px"><div class="list" style="margin-top:4px">${M.map((ex,i)=>moveRow(ex,i+1)).join('')}</div>
+  <div class="pg-body" style="padding-top:8px"><div class="psched"><div class="fsl">How often${P.done()?'':` · next ${nextLabel(plannedDays(pid,dstr(addDays(new Date(),30)))[0]||today())}`}</div><div class="chiprail">${schedChips(pid)}</div></div>
+  <div class="list" style="margin-top:4px">${M.map((ex,i)=>moveRow(ex,i+1)).join('')}</div>
   ${P.kind==='s'?rulesCard():''}</div></div><div class="foot">${progBtn(P)==='Continue'?`<button class="pill ghost" data-a="${P.kind==='s'?'wkend':'mend'}">End</button>`:''}<button class="pill" data-a="${P.act}">${progLabel(P)}</button></div>`;
   s3mount()}
 const PGST=[];
@@ -1096,10 +1140,11 @@ function updMobCount(){
 }
 
 /* ---------- moves library: search and filters ---------- */
-const LIBF={s:{q:'',a:'',k:'',w:0},m:{q:'',a:'',k:'',w:0}};
+const LIBF={s:{q:'',a:[],k:[],w:0},m:{q:'',a:[],k:[],w:0}};
+const nFilt=f=>f.a.length+f.k.length+(f.w?1:0);
 function libMatch(ex,f){const L=ex.lib||{};
-  if(f.a&&areaOf(ex)[0]!==f.a)return false;
-  if(f.k&&!(L.equipment||[]).includes(f.k))return false;
+  if(f.a.length&&!f.a.includes(areaOf(ex)[0]))return false;
+  if(f.k.length&&!f.k.some(k=>(L.equipment||[]).includes(k)))return false;
   if(f.w&&L.wristLoad&&L.wristLoad!=='none')return false;
   if(f.q){const hay=[ex.name,PAT[ex.pattern]||'',areaOf(ex)[1],kitTxt(ex),...(L.primaryMuscles||[]),L.level||''].join(' ').toLowerCase();
     if(!f.q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w)))return false}
@@ -1117,20 +1162,39 @@ const libXs=kind=>libAll(kind).filter(e=>libMatch(e,LIBF[kind]));
 // sticky pills: Top, then one per section; tapping jumps, scrolling moves the highlight along
 function libRail(kind){const xs=libXs(kind);if(!xs.length)return '';
   const c=(v,l)=>`<button class="chip" data-a="libjump" data-kd="${kind}" data-v="${v}">${l}</button>`;
-  return c('top','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Top')+libSecs(kind,xs).map(([id,l])=>c(id,esc(l))).join('')}
-function libChips(kind){const f=LIBF[kind],c=(k,v,l,on)=>`<button class="chip${on?' on':''}" data-a="libf" data-kd="${kind}" data-fk="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
-  return `<div class="chiprail">${c('k','','Any kit',!f.k)}${KIT.filter(([k])=>libAll(kind).some(e=>e.lib&&e.lib.equipment.includes(k))).map(([k,l])=>c('k',k,l,f.k===k)).join('')}${c('w',f.w?0:1,'No wrist load',f.w)}</div>`}
-function libCount(kind){const f=LIBF[kind],n=libAll(kind).length;return f.q||f.a||f.k||f.w?`${libAll(kind).filter(e=>libMatch(e,f)).length} of ${n}`:n}
+  return libSecs(kind,xs).map(([id,l])=>c(id,esc(l))).join('')}
+// under the search bar: the filters in use (tap one to drop it) and Reset
+const fLabel=(kind,fk,v)=>fk==='k'?KITN[v]:fk==='w'?'No wrist load':(AREAS[kind].find(a=>a[0]===v)||[0,'Other'])[1];
+function libChips(kind){const f=LIBF[kind];if(!nFilt(f))return '';
+  const c=(fk,v)=>`<button class="chip on" data-a="libdrop" data-kd="${kind}" data-fk="${fk}" data-v="${v}" aria-label="Remove filter ${esc(fLabel(kind,fk,v))}">${esc(fLabel(kind,fk,v))}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>`;
+  return `<div class="chiprail libact">${f.k.map(v=>c('k',v)).join('')}${f.a.map(v=>c('a',v)).join('')}${f.w?c('w',1):''}<button class="chip ghost" data-a="libreset" data-kd="${kind}">Reset filters</button></div>`}
+// the filter sheet: kit and body part, applied together
+const FS={kind:'s',f:null};
+const kitsOf=kind=>KIT.filter(([k])=>libAll(kind).some(e=>e.lib&&e.lib.equipment.includes(k)));
+const areasOf=kind=>libSecs(kind,libAll(kind)).map(([id,l])=>[id,l]);
+function fsDraw(){const k=FS.kind,f=FS.f,n=libAll(k).filter(e=>libMatch(e,{...f,q:LIBF[k].q})).length;
+  const c=(fk,v,l,on)=>`<button class="chip${on?' on':''}" data-a="fstog" data-fk="${fk}" data-v="${v}" aria-pressed="${!!on}">${esc(l)}</button>`;
+  $('fsBody').innerHTML=`<div class="grab"></div><h3>Filter moves</h3>
+  <div class="fsl">Kit</div><div class="fsg">${kitsOf(k).map(([v,l])=>c('k',v,l,f.k.includes(v))).join('')}</div>
+  <div class="fsl">${k==='s'?'Body part':'Area'}</div><div class="fsg">${areasOf(k).map(([v,l])=>c('a',v,l,f.a.includes(v))).join('')}</div>
+  <div class="fsl">Wrists</div><div class="fsg">${c('w',1,'No wrist load',f.w)}</div>
+  <button class="pill" data-a="fsapply"${n?'':' disabled'}>${n?`Show ${n} move${n===1?'':'s'}`:'No moves match'}</button>
+  ${nFilt(f)||nFilt(LIBF[k])?'<button class="pill ghost" data-a="fsreset">Reset filters</button>':''}`}
+function fsOpen(kind){const f=LIBF[kind];FS.kind=kind;FS.f={a:[...f.a],k:[...f.k],w:f.w};fsDraw();openLayer('fsheet')}
+const filtIco=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>${n?`<span class="fbadge">${n}</span>`:''}`;
+function libCount(kind){const f=LIBF[kind],n=libAll(kind).length;return f.q||nFilt(f)?`${libAll(kind).filter(e=>libMatch(e,f)).length} of ${n}`:n}
 function libHTML(kind){
   return `<div class="rowh"><h3>Moves</h3><span class="mut" id="libn-${kind}">${libCount(kind)}</span></div>
-  <input class="libq" type="search" id="libq-${kind}" data-lib="${kind}" placeholder="Search moves, muscles, kit" value="${esc(LIBF[kind].q)}" autocomplete="off" enterkeyhint="search" aria-label="Search moves">
+  <div class="libbar"><input class="libq" type="search" id="libq-${kind}" data-lib="${kind}" placeholder="Search moves, muscles, kit" value="${esc(LIBF[kind].q)}" autocomplete="off" enterkeyhint="search" aria-label="Search moves">
+  <button class="fbtn${nFilt(LIBF[kind])?' on':''}" id="libfb-${kind}" data-a="libfs" data-kd="${kind}" aria-label="Filters">${filtIco(nFilt(LIBF[kind]))}</button></div>
   <div id="libc-${kind}">${libChips(kind)}</div><div class="chiprail secrail" id="secr-${kind}" role="navigation" aria-label="Move sections">${libRail(kind)}</div><div class="list" id="lib-${kind}" style="margin-top:4px">${libList(kind)}</div>`}
 function libRefresh(kind,chips){const L=$('lib-'+kind);if(!L)return;
-  if(chips)$('libc-'+kind).innerHTML=libChips(kind);L.innerHTML=libList(kind);$('secr-'+kind).innerHTML=libRail(kind);$('libn-'+kind).textContent=libCount(kind);pruneFigs();hookFigs(L);libSpy()}
+  if(chips){$('libc-'+kind).innerHTML=libChips(kind);const fb=$('libfb-'+kind),n=nFilt(LIBF[kind]);fb.innerHTML=filtIco(n);fb.classList.toggle('on',!!n)}L.innerHTML=libList(kind);$('secr-'+kind).innerHTML=libRail(kind);$('libn-'+kind).textContent=libCount(kind);pruneFigs();hookFigs(L);libSpy()}
 // which section is under the pills: the last header that has passed them (or the one just tapped, until you scroll yourself)
 const SPY={hold:null,raf:0};
-function libSpy(){const v=document.querySelector('section.on'),R=v&&v.querySelector('.secrail');if(!R)return;
+function libSpy(){const v=document.querySelector('section.on'),R=v&&v.querySelector('.secrail'),T=$('totop');if(!R){T.classList.remove('on');return}
   const rb=R.getBoundingClientRect(),stuck=rb.top<=parseFloat(getComputedStyle(R).top)+.5&&scrollY>0;R.classList.toggle('stuck',stuck);
+  const r12=v.querySelectorAll('.list .lrow')[11];T.classList.toggle('on',!!r12&&r12.getBoundingClientRect().bottom<rb.bottom);
   let cur='top';if(SPY.hold&&R.querySelector(`[data-v="${SPY.hold}"]`))cur=SPY.hold;
   else if(stuck){const hs=v.querySelectorAll('.lgh[data-sec]');hs.forEach(h=>{if(h.getBoundingClientRect().top<=rb.bottom+40)cur=h.dataset.sec});
     if(hs.length&&innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=hs[hs.length-1].dataset.sec} // at the very bottom, the last section
@@ -1140,8 +1204,7 @@ function libSpy(){const v=document.querySelector('section.on'),R=v&&v.querySelec
 addEventListener('scroll',()=>{if(!SPY.raf)SPY.raf=requestAnimationFrame(()=>{SPY.raf=0;libSpy()})},{passive:true});
 for(const ev of ['touchstart','wheel','keydown'])addEventListener(ev,e=>{if(SPY.hold&&!(e.target.closest&&e.target.closest('.secrail'))){SPY.hold=null;libSpy()}},{passive:true});
 function libJump(kind,id){const v=$('v-'+(kind==='s'?'strength':'mobility')),R=$('secr-'+kind);if(!v||!R)return;
-  SPY.hold=id==='top'?null:id;
-  if(id==='top'){scrollTo({top:0,behavior:'smooth'});return}
+  SPY.hold=id;
   const h=v.querySelector(`.lgh[data-sec="${id}"]`);if(!h)return;
   const top=parseFloat(getComputedStyle(R).top)||0;
   scrollTo({top:Math.max(0,h.getBoundingClientRect().top+scrollY-top-R.offsetHeight-6),behavior:'smooth'});libSpy()}
@@ -1337,7 +1400,7 @@ function renderSettings(){
   $('v-settings').innerHTML=`<h1>Settings</h1><div class="rowh" style="margin-top:22px"><h3>Your profile</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
   ${PROF_EDIT?`${profileCard()}${listCard('habits')}${listCard('areas')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
    <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div><div class="prow"><div class="k">Body areas to keep an eye on</div>${tags(PROF.areas)}</div></div>`}
-  ${charCard()}${themeCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}${peopleCard()}
+  ${schedCard()}${charCard()}${themeCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}${peopleCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
 }
@@ -1387,11 +1450,23 @@ async function fbLoad(){
   const[app,auth,fs]=await Promise.all([import('./firebase/firebase-app.js'),import('./firebase/firebase-auth.js'),import('./firebase/firebase-firestore-lite.js')]);
   const a=app.initializeApp(FB_CFG),au=auth.getAuth(a),db=fs.getFirestore(a);
   SY.fb={app,auth,fs,au,db};
+  const had=SET.syncUid?await savedSignIn():null; // was Firebase's own copy of the sign-in still on the phone?
   try{await auth.getRedirectResult(au)}catch(e){SY.state='error';SY.err=errMsg(e)}
-  auth.onAuthStateChanged(au,u=>{SY.user=u;SET.syncUid=u?u.uid:null;_rawSet(K.set,SET);
+  auth.onAuthStateChanged(au,u=>{
+    if(!u&&SET.syncUid&&!SY.signingOut)SET.authLost={at:Date.now(),since:SET.authAt||0,saved:had,persist:PERSIST,online:navigator.onLine}; // signed out without asking: keep a note of why
+    if(u&&!SET.syncUid)SET.authAt=Date.now();
+    SY.user=u;SET.syncUid=u?u.uid:null;_rawSet(K.set,SET);
     if(u)syncNow();else if(SY.state!=='error')SY.state='off';updSyncUI()});
   return SY.fb;
 }
+// Firebase keeps the sign-in in its own IndexedDB store: 'yes' (there), 'no' (gone), or '?' (could not tell)
+function savedSignIn(){return new Promise(res=>{try{const r=indexedDB.open('firebaseLocalStorageDb');
+  r.onupgradeneeded=()=>{r.transaction.abort();res('no')};r.onerror=()=>res('?');
+  r.onsuccess=()=>{const db=r.result;try{const q=db.transaction('firebaseLocalStorage','readonly').objectStore('firebaseLocalStorage').getAllKeys();
+    q.onsuccess=()=>{db.close();res(q.result.some(k=>String(k).startsWith('firebase:authUser'))?'yes':'no')};q.onerror=()=>{db.close();res('?')}}catch(e){db.close();res('no')}}}catch(e){res('?')}})}
+function lostNote(){const L=SET.authLost;if(!L)return '';const ago=L.since?Math.round((L.at-L.since)/36e5):0;
+  const why=L.saved==='no'?'the sign-in saved on this phone had been cleared (by the browser, a cleaner app or a battery saver), while your workouts stayed':L.saved==='yes'?'Google no longer accepted the saved sign-in':'the reason could not be read';
+  return `<div class="mut" style="font-size:.82rem;margin-top:10px">Last signed out on its own: ${new Date(L.at).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${ago?`, ${ago} h after signing in`:''}. Cause: ${why}.${L.persist===false?' This phone hasn’t granted the app lasting storage.':''}</div>`}
 function errMsg(e){const c=String((e&&e.code)||'');
   if(c.includes('unauthorized-domain'))return 'This address isn’t allowed yet. In Firebase: Authentication → Settings → Authorized domains → add navicap89-source.github.io.';
   if(c.includes('permission-denied'))return 'Firebase refused access. Publish the Firestore security rule (Firestore → Rules).';
@@ -1408,7 +1483,7 @@ async function signIn(){
       throw e}
   }catch(e){SY.state='error';SY.err=errMsg(e);updSyncUI()}
 }
-async function signOutNow(){if(!SY.fb)return;await SY.fb.auth.signOut(SY.fb.au);SY.state='off';SY.role='';SY.reqs=[];SY.members=[];SET.syncUid=null;_rawSet(K.set,SET);if(TAB==='settings')show('settings',true);else updSyncUI();toast('Signed out · your data stays on this device')}
+async function signOutNow(){if(!SY.fb)return;SY.signingOut=true;await SY.fb.auth.signOut(SY.fb.au);SY.signingOut=false;delete SET.authLost;SY.state='off';SY.role='';SY.reqs=[];SY.members=[];SET.syncUid=null;_rawSet(K.set,SET);if(TAB==='settings')show('settings',true);else updSyncUI();toast('Signed out · your data stays on this device')}
 /* three-way merge: what changed on this device since the last sync wins over the cloud copy, and vice versa; deletions carry over */
 const byKey=a=>{const m={};(a||[]).forEach(e=>{if(e&&e.id!=null)m[String(e.id)]=e});return m};
 function merge3(base,loc,rem){const out={};
@@ -1491,7 +1566,7 @@ function syncCard(){
   :SET.syncUid&&!SY.fb?`<div class="sub">Connecting…</div>`
   :`<div class="sub">Sign in with Google to keep everything safe online and see it on your computer too. Your data stays private to your account.</div>
    ${SY.state==='error'?`<div class="syncst error">⚠ ${esc(SY.err)}</div>`:''}
-   <button class="pill block" data-a="signin" ${SY.state==='signing'?'disabled':''}>${SY.state==='signing'?'Opening Google…':'Sign in with Google'}</button>`}</div>`;
+   <button class="pill block" data-a="signin" ${SY.state==='signing'?'disabled':''}>${SY.state==='signing'?'Opening Google…':'Sign in with Google'}</button>`}${lostNote()}</div>`;
 }
 function updSyncUI(){if(ONB.open&&ONB.step===0)renderOnb();const c=$('syncCard');if(c)c.outerHTML=syncCard();const t=$('syncDot');if(t)t.outerHTML=syncDot()}
 function syncDot(){if(SY.user&&SY.state==='pending')return '<span id="syncDot" class="syncdot offline"> · Waiting for approval to sync</span>';const bad=SY.user&&(SY.state==='offline'||SY.state==='error');return `<span id="syncDot" class="syncdot ${bad?SY.state:'none'}">${bad?(SY.state==='offline'?' · Offline – will sync later':' · Sync issue – see Settings'):''}</span>`}
@@ -1505,7 +1580,7 @@ function show(t,keepScroll){
   TAB=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='v-'+t));
   ({today:renderToday,strength:renderStrength,mobility:renderMobility,log:renderLog,settings:renderSettings})[t]();
-  pruneFigs();if(!keepScroll)scrollTo(0,0);
+  pruneFigs();if(!keepScroll)scrollTo(0,0);libSpy();
 }
 
 /* ---------- events ---------- */
@@ -1517,13 +1592,20 @@ function tickSet(ex,d,val){
   if(navigator.vibrate)navigator.vibrate(30);
 }
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeTop()});
+$('fsheet').addEventListener('click',e=>{if(e.target.id==='fsheet')closeTop()});
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const a=b.dataset.a,id=b.dataset.ex,ex=id&&byId(id),d=id&&dx(id);
   switch(a){
   case 'tab':show(b.dataset.t);break;
   case 'libjump':libJump(b.dataset.kd,b.dataset.v);break;
-  case 'libf':{const k=b.dataset.kd,f=LIBF[k],fk=b.dataset.fk;f[fk]=fk==='w'?+b.dataset.v:b.dataset.v;libRefresh(k,1);break}
+  case 'libfs':fsOpen(b.dataset.kd);break;
+  case 'fstog':{const f=FS.f,fk=b.dataset.fk,v=b.dataset.v;if(fk==='w')f.w=f.w?0:1;else f[fk]=f[fk].includes(v)?f[fk].filter(x=>x!==v):[...f[fk],v];fsDraw();break}
+  case 'fsapply':{const f=LIBF[FS.kind];Object.assign(f,{a:FS.f.a,k:FS.f.k,w:FS.f.w});closeTop();libRefresh(FS.kind,1);break}
+  case 'fsreset':{Object.assign(LIBF[FS.kind],{a:[],k:[],w:0});closeTop();libRefresh(FS.kind,1);break}
+  case 'libdrop':{const f=LIBF[b.dataset.kd],fk=b.dataset.fk;if(fk==='w')f.w=0;else f[fk]=f[fk].filter(x=>x!==b.dataset.v);libRefresh(b.dataset.kd,1);break}
+  case 'libreset':Object.assign(LIBF[b.dataset.kd],{a:[],k:[],w:0});libRefresh(b.dataset.kd,1);break;
+  case 'totop':SPY.hold=null;scrollTo({top:0,behavior:'smooth'});break;
   case 'habday':HDAY=+b.dataset.d;$('habCard').outerHTML=habitsCard();break;
   case 'habit':{const ds=habDate(),h=HAB[ds]=HAB[ds]||{};h[b.dataset.h]=!h[b.dataset.h];if(!h[b.dataset.h])delete h[b.dataset.h];if(!Object.keys(h).length)delete HAB[ds];
     store.set(K_H,HAB);$('habCard').outerHTML=habitsCard();if(h[b.dataset.h]&&navigator.vibrate)navigator.vibrate(20);break}
@@ -1565,6 +1647,8 @@ document.addEventListener('click',ev=>{
   case 'hold':{const sec=+d.r||30;
     runSegs([{ex,kind:'prep',sec:PREP,label:'Get ready – left side'},{ex,kind:'work',sec,label:'Left side',cue:'Straight line, push the floor away'},{ex,kind:'prep',sec:PREP,label:'Switch – right side'},{ex,kind:'work',sec,label:'Right side',cue:'Straight line, push the floor away'}],
       ()=>{tickSet(ex,d,{w:0,r:sec});renderTracker(id)});break}
+  case 'sched':SET.sched=Object.assign({},SET.sched,{[b.dataset.p]:+b.dataset.n});store.set(K.set,SET);
+    if(LAYERS[LAYERS.length-1]==='page'&&PGST.length)PGST[PGST.length-1]();else show(TAB,true);break;
   case 'restset':SET.rest=+b.dataset.s;store.set(K.set,SET);document.querySelectorAll('[data-a="restset"]').forEach(x=>x.classList.toggle('on',x.dataset.s===String(SET.rest)));break;
   case 'theme':SET.theme=b.dataset.c;store.set(K.set,SET);applyTheme(SET.theme);document.querySelectorAll('[data-a="theme"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.theme));break;
   case 'char3':SET.char=b.dataset.c;store.set(K.set,SET);document.querySelectorAll('[data-a="char3"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.char));if(S3.mod)s3rig(SET.char).catch(()=>{});break;
