@@ -70,7 +70,7 @@ const wmPose = (a, deg) => { const q = turn(hkB, ['sL', 'sR', 'H'], hkB.P, UP, d
   const H = add(q.H, d.x * .05, 0, .03);
   return { ...q, H, ...hkLegs, ...longArm(q, 'R', d, .49), pR: V(0, 0, 1), ...arm(q, 'L', V(.4, .58, -.13), V(0, -1, -.6), V(1, -.3, 0)), pL: V(0, -1, 0) }; };
 const rotY = p => { const o = {}; for (const k in p) o[k] = V(-p[k].z, p[k].y, p[k].x); return o; }; // facing +X, wall on the right → wall behind (-X)
-const WM = [[-20, 0], [35, -5], [90, -12], [145, -25], [195, -38]].map(([a, d]) => rotY(wmPose(a, d)));
+const WM = [[-20, 0], [35, -5], [90, -12], [145, -25], [195, -38]].map(([a, d]) => ({ ...rotY(wmPose(a, d)), qR: V(-12, 0, 0) })); // qR: the right collarbone stays low, so the arm sweeps clear of the head
 const wmKeys = [[0, WM[0]], [.5, WM[0]], [1.7, WM[1]], [2.9, WM[2]], [4.1, WM[3]], [5.3, WM[4]], [7.3, WM[4]], [8.5, WM[3]], [9.7, WM[2]], [10.9, WM[1]], [12.1, WM[0]]];
 
 /* ---------- seated ankle circles: sitting tall, the right ankle across the left knee; the foot draws slow circles ---------- */

@@ -508,7 +508,7 @@ export class Rig {
     this.toes = {};
     for (const s of ['L', 'R']) { const foot = F['foot' + s]; if (!foot) continue;
       const ball = foot.children.find(c => c.isBone && /ball|toe/i.test(c.name) && !/leaf|end/i.test(c.name)), leaf = ball && farthestChild(ball); if (!leaf) continue;
-      const A = wpos(foot), B = wpos(ball), L = wpos(leaf); this.toes[s] = { foot, ball, leaf, La: A.distanceTo(B), hb: Math.max(.005, L.y - box.min.y) }; } // hb: the toes' joint height above the sole, so flat toes rest on the floor
+      const A = wpos(foot), B = wpos(ball), L = wpos(leaf); this.toes[s] = { foot, ball, leaf, La: A.distanceTo(B), Lt: B.distanceTo(L), hb: Math.max(.005, B.y - box.min.y), ht: Math.max(.003, L.y - box.min.y) }; } // hb, ht: the ball's and the toes' joint heights above the sole
     const solved = new Set(J.map(j => j.obj));
     for (const j of J) {
       j.restWQ = j.obj.getWorldQuaternion(new THREE.Quaternion());
@@ -684,7 +684,8 @@ export class Rig {
       if (a.y - by > T.La * .96) continue; // the ankle is too high for the ball to reach the floor (a plank, up on the tips of the toes): keep the foot as aimed
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
       turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
-      turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), t.clone().sub(B).setY(Math.min(0, t.y - B.y)));
+      const dy = Math.min(T.Lt * .9, Math.max(0, by - T.ht)); // the toes slope down from the ball to their own sole height
+      turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), h.clone().multiplyScalar(Math.sqrt(T.Lt * T.Lt - dy * dy)).setY(-dy));
     }
     if (this.fingers) { this.shapeHands(); this.model.updateMatrixWorld(true); }
   }
