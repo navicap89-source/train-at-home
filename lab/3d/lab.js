@@ -508,7 +508,7 @@ export class Rig {
     this.toes = {};
     for (const s of ['L', 'R']) { const foot = F['foot' + s]; if (!foot) continue;
       const ball = foot.children.find(c => c.isBone && /ball|toe/i.test(c.name) && !/leaf|end/i.test(c.name)), leaf = ball && farthestChild(ball); if (!leaf) continue;
-      const A = wpos(foot), B = wpos(ball); this.toes[s] = { foot, ball, leaf, La: A.distanceTo(B), hb: Math.max(.005, B.y - box.min.y) }; } // hb: the ball joint's height above the sole
+      const A = wpos(foot), B = wpos(ball), L = wpos(leaf); this.toes[s] = { foot, ball, leaf, La: A.distanceTo(B), hb: Math.max(.005, L.y - box.min.y) }; } // hb: the toes' joint height above the sole, so flat toes rest on the floor
     const solved = new Set(J.map(j => j.obj));
     for (const j of J) {
       j.restWQ = j.obj.getWorldQuaternion(new THREE.Quaternion());
