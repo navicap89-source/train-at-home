@@ -136,6 +136,6 @@ export default {
     props: [{ type: 'chair', on: ['footR'], back: 'x-', dx: -.08 }], keys: hold(csLean, csTall, .6, 3.0, 8.0, 2.0) },
   'towel-grip-hold': { ...base, name: 'Towel kettlebell grip hold', cue: 'Stand tall, towel straight; squeeze the cloth hard and breathe.', thumbT: 1.5, hands: 'grip',
     contact: FEET, touch: ['handL-handR', 'foreArmL-foreArmR'], props: [{ type: 'kb', hand: 'both', towel: true }], keys: [[0, twA], [1.5, twTight], [3, twA]] },
-  'db-wrist-curl-isometric': { ...base, view: 'front', name: 'Dumbbell pinch hold', cue: 'Wrist straight; pinch the top of the bell with the thumb and fingers.', thumbT: 1.5, hands: { L: 'relax', R: 'grip' },
+  'db-wrist-curl-isometric': { ...base, view: 'front', name: 'Dumbbell pinch hold', cue: 'Wrist straight; pinch the top of the bell with the thumb and fingers.', thumbT: 1.5, hands: { L: 'relax', R: 'pinch' },
     contact: FEET, props: [{ type: 'db', hand: 'R', hold: 'pinch' }], keys: [[0, phA], [1.5, phTight], [3, phA]] },
 };
