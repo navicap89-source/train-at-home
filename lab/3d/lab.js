@@ -31,6 +31,7 @@ if (DQS_MIX > 0) {
   const C = THREE.ShaderChunk;
   C.skinning_pars_vertex += /* glsl */`
 #ifdef USE_SKINNING
+	attribute float dqsMix; // per vertex: 1 dual quaternions, 0 linear (the hips, where dual quaternions bulge); meshes without it stay linear
 	vec4 dqsQuat( mat3 m ) { // a rotation matrix as a quaternion (x, y, z, w)
 		float tr = m[0][0] + m[1][1] + m[2][2]; float s;
 		if ( tr > 0.0 ) { s = sqrt( tr + 1.0 ) * 2.0; return vec4( ( m[1][2] - m[2][1] ) / s, ( m[2][0] - m[0][2] ) / s, ( m[0][1] - m[1][0] ) / s, 0.25 * s ); }
@@ -57,12 +58,12 @@ if (DQS_MIX > 0) {
 `;
   C.skinnormal_vertex = C.skinnormal_vertex.replace('objectNormal = vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz;',
     `vec4 dqR, dqD; float dqS; dqsBlend( boneMatX, boneMatY, boneMatZ, boneMatW, skinWeight, dqR, dqD, dqS );
-	objectNormal = normalize( mix( vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz, dqsDir( dqR, objectNormal ), ${DQS_MIX.toFixed(3)} ) );`)
+	objectNormal = normalize( mix( vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz, dqsDir( dqR, objectNormal ), dqsMix ) );`)
     .replace('objectTangent = vec4( skinMatrix * vec4( objectTangent, 0.0 ) ).xyz;',
-    `objectTangent = mix( vec4( skinMatrix * vec4( objectTangent, 0.0 ) ).xyz, dqsDir( dqR, objectTangent ), ${DQS_MIX.toFixed(3)} );`);
+    `objectTangent = mix( vec4( skinMatrix * vec4( objectTangent, 0.0 ) ).xyz, dqsDir( dqR, objectTangent ), dqsMix );`);
   C.skinning_vertex = C.skinning_vertex.replace('transformed = ( bindMatrixInverse * skinned ).xyz;',
     `vec4 dqR2, dqD2; float dqS2; dqsBlend( boneMatX, boneMatY, boneMatZ, boneMatW, skinWeight, dqR2, dqD2, dqS2 );
-	transformed = mix( ( bindMatrixInverse * skinned ).xyz, dqsPoint( dqR2, dqD2, transformed * dqS2 ), ${DQS_MIX.toFixed(3)} );`);
+	transformed = mix( ( bindMatrixInverse * skinned ).xyz, dqsPoint( dqR2, dqD2, transformed * dqS2 ), dqsMix );`);
   if (!/dqsPoint/.test(C.skinning_vertex) || !/dqsDir/.test(C.skinnormal_vertex)) console.warn('dual-quaternion skinning: shader chunks not as expected; using linear skinning');
 
   // the same on the CPU (the pose checks, the floor placement): each bone's dual quaternion is worked out once per pose
@@ -70,9 +71,10 @@ if (DQS_MIX > 0) {
   const lin = THREE.SkinnedMesh.prototype.applyBoneTransform;
   THREE.SkinnedMesh.prototype.applyBoneTransform = function (index, target) {
     const sk = this.skeleton, bones = sk.bones, g = this.geometry;
-    let key = 0; for (let i = 0; i < bones.length; i++) { const e = bones[i].matrixWorld.elements; key += (e[12] + 3.1 * e[13] + 7.3 * e[14] + 11.7 * e[0] + 13.3 * e[5] + 17.9 * e[10] + 19.1 * e[1]) * (i + 1); }
-    for (let i = 0; i < 16; i++) key += this.bindMatrix.elements[i] * (i + 23);
-    if (this._dqKey !== key) {
+    const mixA = g.attributes.dqsMix, mix = mixA ? mixA.getX(index) : 0; if (!mix) return lin.call(this, index, target);
+    const rig = this.userData.rig; let key = rig ? rig.poseVer : 0; // the rig counts its poses; a mesh without one hashes its bones
+    if (!rig) for (let i = 0; i < bones.length; i++) { const e = bones[i].matrixWorld.elements; key += (e[12] + 3.1 * e[13] + 7.3 * e[14] + 11.7 * e[0] + 13.3 * e[5] + 17.9 * e[10] + 19.1 * e[1]) * (i + 1); }
+    if (!this._dq || this._dqKey !== key) {
       this._dqKey = key; const T = this._dq || (this._dq = bones.map(() => ({ r: new THREE.Quaternion(), d: new THREE.Quaternion(), s: 1 })));
       bones.forEach((b, i) => {
         _m.multiplyMatrices(b.matrixWorld, sk.boneInverses[i]).premultiply(this.bindMatrixInverse).multiply(this.bindMatrix).decompose(_t, _q, _s);
@@ -92,7 +94,7 @@ if (DQS_MIX > 0) {
     const cx = ry * _p.z - rz * _p.y + rw * _p.x, cy = rz * _p.x - rx * _p.z + rw * _p.y, cz = rx * _p.y - ry * _p.x + rw * _p.z;
     _p.x += 2 * (ry * cz - rz * cy); _p.y += 2 * (rz * cx - rx * cz); _p.z += 2 * (rx * cy - ry * cx);
     _p.x += 2 * (rw * dx - dw * rx + ry * dz - rz * dy); _p.y += 2 * (rw * dy - dw * ry + rz * dx - rx * dz); _p.z += 2 * (rw * dz - dw * rz + rx * dy - ry * dx);
-    return target.copy(_lin).lerp(_p, DQS_MIX);
+    return target.copy(_lin).lerp(_p, mix * DQS_MIX);
   };
 }
 
@@ -585,6 +587,17 @@ export class Rig {
     }
     this.J = J;
     // toes: the ball of each foot bends when the heel lifts, so the toes stay flat on the floor
+    // skinning zones: dual quaternions everywhere but around the hip joints, easing in over the top third of the thigh
+    if (DQS_MIX > 0 && F.upLegL && F.upLegR && F.lowLegL) {
+      const v = new THREE.Vector3(), bi = new THREE.Matrix4();
+      model.traverse(o => { if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return; o.userData.rig = this;
+        const sk = o.skeleton, at = b => { const i = sk.bones.indexOf(b); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(bi.copy(sk.boneInverses[i]).invert()); }; // a joint where the skin was bound to it
+        const hips = [at(F.upLegL), at(F.upLegR)].filter(Boolean), knee = at(F.lowLegL), pos = o.geometry.attributes.position, n = pos.count, m = new Float32Array(n).fill(1);
+        if (hips.length && knee) { const L = hips[0].distanceTo(knee);
+          for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix); const d = Math.min(...hips.map(h => v.distanceTo(h)));
+            const u = Math.min(1, Math.max(0, (d / L - .3) / .3)); m[i] = u * u * (3 - 2 * u); } }
+        o.geometry.setAttribute('dqsMix', new THREE.BufferAttribute(m, 1)); });
+    }
     this.toes = {};
     for (const s of ['L', 'R']) { const foot = F['foot' + s]; if (!foot) continue;
       const ball = foot.children.find(c => c.isBone && /ball|toe/i.test(c.name) && !/leaf|end/i.test(c.name)), leaf = ball && farthestChild(ball); if (!leaf) continue;
@@ -700,8 +713,9 @@ export class Rig {
       for (const g of this.fingers[s]) { const deg = g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
   }
-  reset() { this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
+  reset() { this.poseVer = (this.poseVer || 0) + 1; this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
   apply(p) {
+    this.poseVer = (this.poseVer || 0) + 1;
     if (!this.ok) return;
     this.holder.position.set(0, 0, 0); this.reset(); this.holder.updateMatrixWorld(true);
     const plant = p.plant || {};
