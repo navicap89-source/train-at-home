@@ -239,7 +239,7 @@ export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the 
   }
   if (dys.length) {
     const dy = dys.reduce((a, b) => a + b) / dys.length;
-    shift(['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
+    shift(['P', 'M', 'C', 'H', 'G', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'], dy);
     for (const s of ['L', 'R']) if (!low('k' + s)) shift(low('a' + s) ? ['k' + s] : ['k' + s, 'a' + s, 't' + s], dy); // a planted front foot stays put
   }
   for (const s of ['L', 'R']) {
@@ -684,6 +684,14 @@ export class Rig {
       turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
       const dy = Math.min(T.Lt * .9, Math.max(0, by - T.ht)); // the toes slope down from the ball to their own sole height
       turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), h.clone().multiplyScalar(Math.sqrt(T.Lt * T.Lt - dy * dy)).setY(-dy));
+    }
+    // gaze: a key G (a point) turns the head to look at it, up to 55° from where the neck points; the neck keeps its line
+    const head = this.info.found.head;
+    if (p.G && head && p.H && p.C && p.sL && p.sR) {
+      const n = p.H.clone().sub(p.C).normalize(), left = p.sL.clone().sub(p.sR); left.sub(n.clone().multiplyScalar(left.dot(n))).normalize();
+      const f0 = new THREE.Vector3().crossVectors(left, n).normalize(), g = p.G.clone().sub(p.H).normalize(), full = new THREE.Quaternion().setFromUnitVectors(f0, g);
+      const ang = f0.angleTo(g), qG = new THREE.Quaternion().slerp(full, ang > 0 ? Math.min(1, 55 * Math.PI / 180 / ang) : 0);
+      const wq = qG.multiply(head.getWorldQuaternion(new THREE.Quaternion())); head.parent.getWorldQuaternion(_q); head.quaternion.copy(_q.invert().multiply(wq)); head.updateMatrixWorld(true);
     }
     if (this.fingers) { this.shapeHands(); this.model.updateMatrixWorld(true); }
   }
