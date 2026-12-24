@@ -14,6 +14,7 @@ import CHAIRWALL from './clips/chairwall.js';
 import BARBELL from './clips/barbell.js';
 import LOWER2 from './clips/lower2.js';
 import FLOOR3 from './clips/floor3.js';
+import EXTRA from './clips/extra.js';
 
 /* ------------------------------------------------------------------ *
  * Exercise motions
@@ -195,7 +196,7 @@ export const EXERCISES = {
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
-Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL, BARBELL, LOWER2, FLOOR3); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL, BARBELL, LOWER2, FLOOR3, EXTRA); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
@@ -907,7 +908,12 @@ export class Stage {
         P.obj = buildBlock(s); P.obj.position.set(v.x + (pr.dx || 0) * s, .05 * s, v.z); P.obj.rotation.set(0, 0, Math.PI / 2); P.under = pr.floor;
       } else if (pr.type === 'block') P.obj = buildBlock(s);
       else if (pr.type === 'band') P.obj = buildBand(s, pr.color);
-      else if (pr.type === 'kb') P.obj = buildKettlebell(s);
+      else if (pr.type === 'kb' && pr.towel) { // hung from a towel looped through the handle; the hands hold its two ends
+        const g = new THREE.Group(), kb = buildKettlebell(s), L = .2 * s; kb.position.y = -L; g.add(kb);
+        const tm = clayMat(this.look === 'clay' ? PAL.mint : '#e8e4da', .95);
+        for (const e of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(.07 * s, L + .03 * s, .012 * s), tm); t.position.set(e * .03 * s, -L / 2, 0); t.rotation.z = -e * .12; t.castShadow = true; g.add(t); }
+        P.obj = g;
+      } else if (pr.type === 'kb') P.obj = buildKettlebell(s);
       else if (pr.type === 'db' && pr.drag) { // a dumbbell lying on the mat, dragged by a hand during each window [t0, t1, hand]; between them it rests where it was let go
         P.obj = buildDumbbell(s); P.rests = pr.drag.map(([, t1, hand]) => { atTime(t1); return { t: t1, v: this.palmOnMat(hand, s) }; });
       } else if (pr.type === 'db') P.obj = buildDumbbell(s);
@@ -957,6 +963,7 @@ export class Stage {
         if (P.hold === 'goblet' && P.type === 'kb') P.obj.quaternion.copy(frameQ(flat, up)); // by the horns, the bell hangs straight down against the chest
         else if (P.hold === 'goblet') { P.obj.quaternion.copy(frameQ(flat, up)); P.obj.position.addScaledVector(up, -.1 * s); } // upright, the top end cupped in the hands
         else if (P.hold === 'rack') { const back = across.clone().cross(fore).normalize().multiplyScalar(P.flip ? -1 : 1); P.obj.quaternion.copy(frameQ(across, fore)); P.obj.position.addScaledVector(back, .05 * s); } // the bell rests on the back of the forearm
+        else if (P.hold === 'pinch') { P.obj.quaternion.copy(frameQ(across, fore)); P.obj.position.copy(wpos(F['hand' + (P.hand || 'R')])).addScaledVector(fore, .19 * s); } // hanging from the fingertips by its top end
         else if (P.type === 'kb') P.obj.quaternion.copy(frameQ(across, fore.clone().negate())); // the bell carries on past the fist along the forearm (hanging, swinging, or bottoms-up)
         else P.obj.quaternion.copy(frameQ(fore, across)); // handle across the palms
       } else if (P.type === 'band') {

@@ -340,6 +340,17 @@ export function buildLodge() {
   const p1 = clayPlant(1.25); p1.position.set(half - 1.0, 0, -half + .95); g.add(p1); decor.push({ obj: p1, c: new THREE.Vector3(0, .8, 0), r: .6 });
   const p3 = clayPlant(.72, PAL.mint); p3.rotation.y = 1.3; p3.position.set(half - 1.75, 0, -half + .6); g.add(p3); decor.push({ obj: p3, c: new THREE.Vector3(0, .5, 0), r: .4 }); // a smaller one beside the big plant
   const p2 = clayFan(1.1); p2.position.set(-half + .95, 0, -half + .95); g.add(p2); decor.push({ obj: p2, c: new THREE.Vector3(0, .6, 0), r: .75 });
+  // a reading armchair by the bookcases, against the tall wall, turned a little toward the room; the floor lamp stands at its side
+  const arm = new THREE.Group(), upM = clayMat(PAL.coral, .85), cushM = clayMat('#f6b39f', .85);
+  arm.add(at(rbox(.9, .3, .82, .08, upM), 0, .23, 0)); // the base
+  arm.add(at(rbox(.6, .14, .66, .06, cushM), 0, .45, .06)); // the seat cushion
+  arm.add(at(rbox(.9, .62, .2, .09, upM), 0, .64, -.31)); // the back
+  for (const x of [-.36, .36]) arm.add(at(rbox(.18, .28, .8, .08, upM), x, .5, 0)); // the arms
+  for (const [x, z] of [[-.37, -.33], [.37, -.33], [-.37, .33], [.37, .33]]) arm.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.03, .022, .08, 12), frameM), x, .04, z));
+  const pil = at(rbox(.4, .32, .12, .06, clayMat(PAL.mint, .85)), .06, .66, -.16); pil.rotation.set(-.25, 0, .12); arm.add(pil); // a cushion
+  const throwM = clayMat(PAL.yellow, .9), thr = at(rbox(.4, .02, .5, .01, throwM), -.36, .65, .02); arm.add(thr); // a blanket folded over an arm
+  arm.add(at(rbox(.04, .3, .5, .02, throwM), -.46, .5, .02));
+  arm.rotation.y = -1.95; arm.position.set(half - .7, 0, half - 1.55); g.add(arm); decor.push({ obj: arm, c: new THREE.Vector3(0, .5, 0), r: .6 });
   const bench = new THREE.Group(); bench.add(at(rbox(1.6, .1, .45, .04, frameM), 0, .42, 0));
   for (const x of [-.65, .65]) bench.add(at(rbox(.1, .38, .38, .03, frameM), x, .19, 0));
   bench.add(at(rbox(.5, .12, .4, .06, clayMat(PAL.mint, .8)), -.4, .53, 0), at(rbox(.45, .12, .38, .06, clayMat(PAL.coral, .8)), .3, .53, 0));
