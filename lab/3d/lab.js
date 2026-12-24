@@ -681,6 +681,7 @@ export class Rig {
       const T = this.toes && this.toes[s], a = p['a' + s], t = p['t' + s]; if (!T || !a || !t || t.y > .07 || a.y - t.y < .075) continue; // only up on the toes
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
       const by = T.hb, Bn = a.clone().add(t.clone().sub(a).normalize().multiplyScalar(T.La)); if (Bn.y < by + .012) continue;
+      if (a.y - by > T.La * .96) continue; // the ankle is too high for the ball to reach the floor (a plank, up on the tips of the toes): keep the foot as aimed
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
       turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
       turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), t.clone().sub(B).setY(Math.min(0, t.y - B.y)));
