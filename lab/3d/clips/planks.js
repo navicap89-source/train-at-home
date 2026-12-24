@@ -45,7 +45,7 @@ const flare = s => V(-.6, .5, sd(s) * .6); // elbows back and out about 45°
 const puArms = (P, x = WX, z = .22, pole = flare, fz) => ({ ...planted(P.b, 'L', x, z, pole('L'), fz && -fz), ...planted(P.b, 'R', x, z, pole('R'), fz) });
 const puTopB = onToes(AX, .55), puBotB = onToes(AX, .3);
 const puTop = { ...plankPose(puTopB, puArms(puTopB)), qL: V(0, 0, 0), qR: V(0, 0, 0) }, // qL/qR: collarbone degrees (up, forward); z = 1 keeps them at rest
-  puBot = plankPose(puBotB, puArms(puBotB));
+  puBot = { ...plankPose(puBotB, puArms(puBotB)), qL: V(0, 0, 0), qR: V(0, 0, 0) };
 // knee push-up: the body pivots about the knees
 const kpTopB = onKnees(-.25, .54), kpBotB = onKnees(-.25, .37);
 const kpTop = plankPose(kpTopB, puArms(kpTopB, .58)), kpBot0 = plankPose(kpBotB, puArms(kpBotB, .58));
