@@ -677,10 +677,12 @@ export class Rig {
     const turnTo = (o, cur, tgt) => { if (cur.lengthSq() < 1e-10 || tgt.lengthSq() < 1e-10) return;
       const wq = new THREE.Quaternion().setFromUnitVectors(cur.normalize(), tgt.clone().normalize()).multiply(o.getWorldQuaternion(new THREE.Quaternion()));
       o.parent.getWorldQuaternion(_q); o.quaternion.copy(_q.invert().multiply(wq)); o.updateMatrixWorld(true); };
+    const off = p.P ? p.P.clone().sub(wpos(this.pelvis)) : new THREE.Vector3(); // bone positions in the pose's frame (floor at y = 0), as the holder will place them
     for (const s of ['L', 'R']) {
-      const T = this.toes && this.toes[s], a = p['a' + s], t = p['t' + s]; if (!T || !a || !t || t.y > .07 || a.y - t.y < .075) continue; // only up on the toes
+      const T = this.toes && this.toes[s]; if (!T) continue;
+      const a = wpos(T.foot).add(off), t = wpos(T.leaf).add(off), Bn = wpos(T.ball).add(off), by = T.hb;
+      if (t.y > .07 || a.y - t.y < .075 || Bn.y < by + .012) continue; // only with the heel up, the toes down and the ball off the floor
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
-      const by = T.hb, Bn = a.clone().add(t.clone().sub(a).normalize().multiplyScalar(T.La)); if (Bn.y < by + .012) continue;
       if (a.y - by > T.La * .96) continue; // the ankle is too high for the ball to reach the floor (a plank, up on the tips of the toes): keep the foot as aimed
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
       turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
