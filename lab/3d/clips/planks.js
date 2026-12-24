@@ -55,7 +55,7 @@ const tuck = s => V(-1, .6, sd(s) * .2);
 const dpTopB = onToes(AX, .54), dpBotB = onToes(AX, .33);
 const dpTop = plankPose(dpTopB, puArms(dpTopB, .55, .05, tuck, -.07)), dpBot = plankPose(dpBotB, puArms(dpBotB, .55, .05, tuck, -.07));
 // scapular push-up: arms locked; the chest sinks between the shoulder blades, then pushes them apart
-const scSag = pose(puTop, { qL: V(-1, -9, 0), qR: V(-1, -9, 0), C: puTop.C.clone().add(V(0, -.035, 0)), H: puTop.H.clone().add(V(0, -.03, 0)), P: puTop.P.clone().add(V(0, -.02, 0)), hL: puTop.hL.clone().add(V(0, -.02, 0)), hR: puTop.hR.clone().add(V(0, -.02, 0)) });
+const scSag = pose(puTop, { C: puTop.C.clone().add(V(0, -.035, 0)), H: puTop.H.clone().add(V(0, -.03, 0)), P: puTop.P.clone().add(V(0, -.02, 0)), hL: puTop.hL.clone().add(V(0, -.02, 0)), hR: puTop.hR.clone().add(V(0, -.02, 0)) });
 const scPush = pose(puTop, { qL: V(1, 11, 0), qR: V(1, 11, 0), C: puTop.C.clone().add(V(0, .02, 0)), H: puTop.H.clone().add(V(0, .015, 0)) });
 // pike push-up: hips high in an upside-down V; the head lowers toward the mat in front of the hands
 const pike = (P0, wx) => { const w = V(wx, .1, 0), u = w.clone().sub(P0).normalize(), C = P0.clone().add(u.clone().multiplyScalar(.5)), b = body(C, u, .1, -10);
