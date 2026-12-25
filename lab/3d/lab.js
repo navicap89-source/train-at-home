@@ -565,7 +565,7 @@ function frameQ(left, up) {
 }
 function farthestChild(o) {
   let best = null, bd = 1e-9; const p = wpos(o);
-  o.traverse(c => { if (c === o || c.isMesh) return; const d = wpos(c).distanceTo(p); if (d > bd && depth(c) <= depth(o) + 2) { bd = d; best = c; } });
+  o.traverse(c => { if (c === o || c.isMesh || c.userData.notBone) return; const d = wpos(c).distanceTo(p); if (d > bd && depth(c) <= depth(o) + 2) { bd = d; best = c; } });
   return best;
 }
 
@@ -657,7 +657,7 @@ function addEyes(body, head, E, k) {
       for (const p of pts) { const d = p.clone().sub(c).dot(ax); lo = Math.min(lo, d); hi = Math.max(hi, d); } return [lo, hi]; };
     const [s0, s1] = ext(side), R = .38 * (s1 - s0), rim = ext(fwd)[1];
     const at = c.clone().addScaledVector(fwd, rim + .002 * k - R);
-    const eye = new THREE.Group();
+    const eye = new THREE.Group(); eye.userData.notBone = true; // not part of the skeleton: the rig must not take it for the head's end
     eye.add(new THREE.Mesh(new THREE.SphereGeometry(R, 32, 24), white));
     // caps round the eyeball's +Y, which faces forward: the iris about 30° across its half-width, the pupil about 11°
     eye.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.004, 32, 6, 0, Math.PI * 2, 0, .5), iris));
