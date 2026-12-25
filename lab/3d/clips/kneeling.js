@@ -108,7 +108,8 @@ const chopHigh = pose(halfKneel, { H: V(.05, 1.24, -.04),
 
 // half-kneeling hamstring stretch: the left heel slides forward (toes up), hips sit back over the right knee, flat-back hinge
 const hamHold = { ...halfKneel, P: V(-.2, .5, 0), C: V(.15, .85, 0), H: V(.29, .99, 0),
-  ...leg('L', V(-.2, .5, -.1), V(.2, .31, -.12), V(.6, .07, -.12), V(.63, .22, -.12)), ...leg('R', V(-.2, .5, .1), V(-.05, .08, .12), V(-.5, .07, .12), V(-.64, .03, .12)),
+  // a soft front knee (never locked back); the kneeling leg stays put while the hips move back over it
+  ...leg('L', V(-.2, .5, -.1), V(.2, .34, -.12), V(.58, .07, -.12), V(.61, .22, -.12)), ...leg('R', V(-.2, .5, .1), V(0, .08, .12), V(-.46, .07, .12), V(-.6, .03, .12)),
   ...arm('L', V(.15, .85, -.18), V(.17, .6, -.24), V(.12, .4, -.18), V(.17, .36, -.15)), ...arm('R', V(.15, .85, .18), V(.17, .6, .14), V(.1, .41, -.04), V(.15, .38, -.06)), pL: V(0, -1, 0), pR: V(0, -1, 0) };
 
 // kneeling ankle stretch: kneel with the tops of the feet flat, then sit back toward the heels, hands on the thighs

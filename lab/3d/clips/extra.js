@@ -93,7 +93,7 @@ const obArms = deg => { const d = V(Math.cos(deg * R), Math.sin(deg * R), 0), w 
 const obLegs = { ...legBent('L'), ...legBent('R') }, obUp = { ...obB, ...obArms(92), ...obLegs }, obLow = { ...obB, ...obArms(168), ...obLegs };
 
 /* ---------- couch stretch: right knee down by the chair, the shin up its front and the foot on the seat; come upright slowly ---------- */
-const csFeet = { ...flat('L', .22, -.12, 5), ...lifted('R', V(-.55, .52, .12), V(-.7, .48, .12)) }, csPole = { R: V(0, -1, 0) };
+const csFeet = { ...flat('L', .22, -.12, 5), ...lifted('R', V(-.55, .52, .12), V(-.7, .48, .12)) }, csPole = { R: V(0, -1, 0), L: V(1, .1, -.05) }; // the front knee points forward over the foot (the default swung it 13 cm out)
 const csPose = (lean, hands) => { const b = trunk(V(-.34, .52, 0), lean, lean > 10 ? 10 : -4), q = mk(b, csFeet, {}, PALMS_DOWN, .25, csPole);
   const h = hands === 'knee' ? q.kL : q.hL.clone().lerp(q.kL, .55);
   return { ...q, ...both(b, add(h, -.02, .08, -.05), add(h, -.02, .08, .06), V(-.3, -1, -.5), V(-.3, -1, .5), V(1, -.3, 0)), ...PALMS_DOWN }; };
@@ -133,7 +133,7 @@ export default {
   'overhead-block-reach': { ...base, name: 'Supine overhead block reach', cue: 'Low back quiet on the mat; lower the block behind the head, pause, breathe out.', thumbT: 3.2, hands: 'flat',
     props: [{ type: 'block', hold: 'hands' }], contact: ['torso', 'head', 'pelvis', 'footL', 'footR'], keys: [[0, obUp], [.4, obUp], [2.4, obLow], [4.4, obLow], [6.2, obUp]] },
   'couch-stretch': { ...base, steady: 'all', view: 'side', side: 'R', name: 'Couch stretch', cue: 'Tuck the tailbone first, then come upright only as far as is comfortable.', thumbT: 5.0, hands: 'flat', pin: ['aR', 'tR'],
-    limits: { hip: [-45, 150] }, contact: ['footL'], touch: ['handL-thighL', 'handR-thighL', 'handL-shinL', 'foreArmL-thighL', 'foreArmR-thighL', 'foreArmL-shinL', 'torso-foreArmR', 'torso-foreArmL'],
+    limits: { hip: [-45, 150] }, contact: ['footL'], touch: ['handL-thighL', 'handR-thighL', 'handL-shinL', 'handR-shinL', 'foreArmL-thighL', 'foreArmR-thighL', 'foreArmL-shinL', 'torso-foreArmR', 'torso-foreArmL'],
     props: [{ type: 'chair', on: ['footR'], back: 'x-', dx: -.08 }], keys: hold(csLean, csTall, .6, 3.0, 8.0, 2.0) },
   'towel-grip-hold': { ...base, name: 'Towel kettlebell grip hold', cue: 'Stand tall, towel straight; squeeze the cloth hard and breathe.', thumbT: 1.5, hands: 'grip',
     contact: FEET, touch: ['handL-handR', 'foreArmL-foreArmR'], props: [{ type: 'kb', hand: 'both', towel: true }], keys: [[0, twA], [1.5, twTight], [3, twA]] },
