@@ -905,10 +905,11 @@ export class Rig {
       const a = wpos(T.foot).add(off), t = wpos(T.leaf).add(off), Bn = wpos(T.ball).add(off), by = T.hb;
       if (t.y > .07 || a.y - t.y < .075 || Bn.y < by + .012) continue; // only with the heel up, the toes down and the ball off the floor
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
-      if (a.y - by > T.La * .96) continue; // the ankle is too high for the ball to reach the floor (a plank, up on the tips of the toes): keep the foot as aimed
+      // the foot tips toward upright until the ball reaches the floor; with the ankle higher than that (a plank, a push-up) it stands
+      // upright and the toes still bend, sloping down from the ball to the floor, rather than the foot standing on their tips
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
       turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
-      const dy = Math.min(T.Lt * .9, Math.max(0, by - T.ht)); // the toes slope down from the ball to their own sole height
+      const dy = Math.min(T.Lt * .95, Math.max(0, Math.max(by, B.y) - T.ht)); // the toes slope down from the ball to their own sole height
       turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), h.clone().multiplyScalar(Math.sqrt(T.Lt * T.Lt - dy * dy)).setY(-dy));
     }
     // gaze: a key G (a point) turns the head to look at it, up to 55° from where the neck points; the neck keeps its line
