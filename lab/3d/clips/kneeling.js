@@ -158,7 +158,7 @@ export default {
     props: [{ type: 'kb', hand: 'both' }], contact: KNEEL, touch: ['handL-handR', 'foreArmL-handR', 'foreArmR-handL', 'foreArmL-foreArmR', 'head-handL', 'head-handR', 'head-foreArmL', 'head-foreArmR'],
     keys: haloKeys },
   'half-kneeling-wood-chop': { ...base, name: 'Half-kneeling wood chop', cue: 'Turn the chest, hips stay square; lower slowly.', thumbT: 1.8, side: 'R', hands: 'grip',
-    props: [{ type: 'db', hand: 'both' }], contact: KNEEL, touch: ['handL-handR', 'foreArmL-handR', 'foreArmR-handL', 'foreArmL-foreArmR'],
+    props: [{ type: 'db', hand: 'both' }], contact: KNEEL, touch: ['handL-handR', 'foreArmL-handR', 'foreArmR-handL', 'foreArmL-foreArmR', 'torso-foreArmL'],
     keys: [[0, chopLow], [.4, chopLow], [1.6, chopHigh], [2.0, chopHigh], [3.8, chopLow]] },
   'half-kneeling-hamstring': { ...base, name: 'Half-kneeling hamstring stretch', cue: 'Slide the heel forward, toes up, hinge with a long back.', thumbT: 4.5, view: 'side', side: 'L', hands: 'flat',
     contact: KNEEL, slideOk: ['footL'], touch: ['handL-thighL', 'handR-thighL', 'foreArmL-thighL', 'foreArmR-thighL'],
