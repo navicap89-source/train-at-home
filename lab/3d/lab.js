@@ -1168,10 +1168,11 @@ export class Stage {
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
     const h0 = this.ex.hands; rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: 'relax', R: 'relax', ...(h0 || {}) }; // before the clean-up, which measures the hands
     // a flat hand's thumb lies flat when both hands stay down through the move, each under an upright forearm (cat-cow, push-ups, planks).
-    // Where a hand comes up (a shoulder tap, a row) the clean-up is tuned to the resting thumb, so those keep it.
+    // Push-ups (bendArms: the elbows are posed) qualify however the forearm leans. Where a hand comes up (a shoulder tap, a row), or a
+    // straight arm reaches (child's pose), the clean-up is tuned to the resting thumb, so those keep it.
     { let ok = rig.hands.L === 'flat' && rig.hands.R === 'flat';
       for (const [t] of ok ? this.ex.keys : []) { const q = fitPose(poseAt(this.ex, t), rig.dims, this.ex.pin, this.ex.bendArms);
-        if (['L', 'R'].some(s => !q['e' + s] || !q['w' + s] || q['w' + s].y >= LOW || (q['e' + s].y - q['w' + s].y) / q['e' + s].distanceTo(q['w' + s]) < .92)) { ok = false; break; } }
+        if (['L', 'R'].some(s => !q['e' + s] || !q['w' + s] || q['w' + s].y >= LOW || (!this.ex.bendArms && (q['e' + s].y - q['w' + s].y) / q['e' + s].distanceTo(q['w' + s]) < .92))) { ok = false; break; } }
       rig.thumbFlat = { L: ok, R: ok }; }
     { const H = rig.holding = { L: null, R: null }, e = this.ex; // which handle each hand closes round (its fingers then wrap that handle)
       if (e.db === true) H.L = H.R = 'db'; else if (e.db === 'L' || e.db === 'R') H[e.db] = 'db';
