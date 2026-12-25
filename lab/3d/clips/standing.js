@@ -87,7 +87,7 @@ const kbDlTop = mk(dlTopB, DL, bellHands(dlTopB, .22, .76), PALMS_BACK, .3), kbD
 // sumo: wide stance, toes out, knees pushed out over the toes, chest higher
 const SUMO = { ...flat('L', 0, -.34, 30), ...flat('R', 0, .34, 30) };
 const suTopB = trunk(V(0, .93, 0), 0), suBotB = trunk(V(-.12, .44, 0), 36, 25);
-const sumoTop = mk(suTopB, SUMO, bellHands(suTopB, .15, .74), PALMS_BACK, .35), sumoBottom = mk(suBotB, SUMO, bellHands(suBotB, .06, .25), PALMS_BACK, .35);
+const sumoTop = mk(suTopB, SUMO, bellHands(suTopB, .2, .74), PALMS_BACK, .35), sumoBottom = mk(suBotB, SUMO, bellHands(suBotB, .06, .25), PALMS_BACK, .35);
 // staggered-stance RDL: left foot flat in front, right foot back on its toes as a kickstand; a dumbbell in each hand
 const STAG = { ...flat('L', .06, -.1, 5), ...toes('R', -.24, .12) };
 const stTopB = trunk(V(-.04, .96, 0), 0), stBotB = trunk(V(-.2, .9, 0), 68, 40);

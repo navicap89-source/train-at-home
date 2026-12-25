@@ -18,7 +18,7 @@ const onBar = (b, x, y, pole = V(-1, 0, 0), gz = GZ) => both(b, V(x + .03, y + .
 // conventional: feet under the hips, the bar over the middle of the foot, shins close; it travels straight up the legs
 const DLF = { ...flat('L', 0, -.11, 6), ...flat('R', 0, .11, 6) };
 const dlBotB = trunk(V(-.34, .625, 0), 66, 38), dlKneeB = trunk(V(-.36, .76, 0), 55, 30), dlTopB = trunk(V(0, .97, 0), 0, 0);
-const dlBottom = mk(dlBotB, DLF, onBar(dlBotB, .1, PLATE, undefined, .27), OVER, 0);
+const dlBottom = mk(dlBotB, DLF, onBar(dlBotB, .08, PLATE, undefined, .27), OVER, 0);
 const dlKnee = mk(dlKneeB, DLF, onBar(dlKneeB, .11, .55, undefined, .27), OVER, 0);
 const dlTop = mk(dlTopB, DLF, onBar(dlTopB, .13, .86, undefined, .27), OVER, 0);
 // Romanian: start standing, soft knees, the hips go back and the bar slides down to just below the knees
