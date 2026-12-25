@@ -329,18 +329,43 @@ export function retime(ex) {
   const props = ex.props && ex.props.map(q => q.t != null || q.when ? { ...q, ...(q.t != null ? { t: remap(q.t) } : {}), ...(q.when ? { when: q.when.map(remap) } : {}) } : q); // a prop's moment (t) and window (when) move with the keys
   return { ...ex, keys, thumbT: remap(ex.thumbT), ...(props ? { props } : {}), timedFrom: K };
 }
-for (const id in EXERCISES) EXERCISES[id] = retime(EXERCISES[id]);
+// Strokes: consecutive moving segments that keep going the same way (the halves of a curl, the step and drop of a lunge, the points of a
+// circle) play as one stroke, with one speed curve across them, instead of stopping at every key. A stroke ends at a hold, where the motion
+// turns back or sharply (over about 70°), or where a lift turns into a lowering.
+const JOINT = /^(P|M|C|H|[sewfhkat][LR])$/;
+function strokes(ex) {
+  const K = ex.keys; if (!K || K.length < 2) return ex;
+  const moving = i => K[i + 1][1] !== K[i][1], kind = i => { const m = K[i + 1][2]; return m && m.shape ? (m.shape === SHAPE.up ? 'up' : 'down') : ''; };
+  const disp = i => { const a = K[i][1], b = K[i + 1][1], d = {}; for (const k in a) if (JOINT.test(k) && b[k]) d[k] = b[k].clone().sub(a[k]); return d; };
+  const goesOn = i => { const d1 = disp(i), d2 = disp(i + 1); let dot = 0, n1 = 0, n2 = 0; for (const k in d1) if (d2[k]) { dot += d1[k].dot(d2[k]); n1 += d1[k].lengthSq(); n2 += d2[k].lengthSq(); }
+    const ka = kind(i), kb = kind(i + 1); return n1 > 1e-8 && n2 > 1e-8 && dot / Math.sqrt(n1 * n2) > .34 && !(ka && kb && ka !== kb); };
+  const keys = K.map(k => [...k]);
+  for (let i = 0; i < K.length - 1;) { if (!moving(i)) { i++; continue; }
+    let j = i + 1; while (j < K.length - 1 && moving(j) && goesOn(j - 1)) j++; // segments i..j-1 make one stroke, keys i..j
+    let best = null; for (let q = i; q < j; q++) { const m = K[q + 1][2]; if (m && m.shape && (!best || m.s > best.s)) best = m; }
+    for (let q = i; q < j; q++) keys[q + 1][2] = { ...(best || {}), c0: i, c1: j };
+    i = j; }
+  return { ...ex, keys };
+}
+for (const id in EXERCISES) EXERCISES[id] = strokes(retime(EXERCISES[id]));
 
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [t0, a] = K[i], [t1, b, tm] = K[i + 1], prog = x => { const u = Math.min(1, Math.max(0, (x - t0) / (t1 - t0 || 1))); return tm ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u); },
-    f = prog(t);
+  const tm = K[i + 1][2], clamp = x => Math.min(1, Math.max(0, x)),
+    curve = u => tm && tm.shape ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u),
+    T0 = K[tm ? tm.c0 : i][0], T1 = K[tm ? tm.c1 : i + 1][0],
+    prog = x => T0 + curve(clamp((x - T0) / (T1 - T0 || 1))) * (T1 - T0), // how far along the stroke, in the clip's own time
+    at = prog(t);
+  let j = tm ? tm.c0 : i; while (j < (tm ? tm.c1 : i + 1) - 1 && at > K[j + 1][0]) j++;
+  const [s0, a] = K[j], [s1, b] = K[j + 1], f = clamp((at - s0) / (s1 - s0 || 1));
   const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
-  if (ex.adj) { // the clean-up's offsets for this body, blended straight between the times it measured
-    const A = ex.adj; let j = 0; while (j < A.length - 2 && t > A[j + 1][0]) j++;
-    const [u0, d0] = A[j], [u1, d1] = A[j + 1], p0 = prog(u0), p1 = prog(u1), // blended by how far the move has got, as the pose is (the times measured never straddle a key)
-      g = p1 - p0 > 1e-6 ? Math.min(1, Math.max(0, (f - p0) / (p1 - p0))) : Math.min(1, Math.max(0, (t - u0) / (u1 - u0 || 1)));
+  if (ex.adj) { // the clean-up's offsets for this body, blended between the moments it measured
+    const A = ex.adj;
+    // each offset was measured where the pose was at that moment: along this stroke that is prog(time), elsewhere the time itself
+    const q = x => x >= T0 - 1e-6 && x <= T1 + 1e-6 ? prog(x) : x;
+    let n = 0; while (n < A.length - 2 && at > q(A[n + 1][0])) n++;
+    const [u0, d0] = A[n], [u1, d1] = A[n + 1], p0 = q(u0), p1 = q(u1), g = p1 - p0 > 1e-6 ? clamp((at - p0) / (p1 - p0)) : 0;
     for (const k in d0) o[k].addScaledVector(d0[k], 1 - g); for (const k in d1) o[k].addScaledVector(d1[k], g);
   }
   return o;
@@ -1118,7 +1143,7 @@ export class Stage {
     };
     // measure at each key and halfway between keys (a hand can dip below the knees mid-move); play the raw keys plus these offsets
     const K = ex.keys, T = K.flatMap(([t, p], i) => { if (!i || p === K[i - 1][1]) return [t]; // a hold needs no extra look
-      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / (K[i][2] ? .35 : .5)); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); }); // a timed rep (speed curve) bends its path more, so it is looked at more often
+      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / (K[i][2] && K[i][2].shape ? .35 : .5)); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); }); // a timed rep (speed curve) bends its path more, so it is looked at more often
     const adjAt = t => { const p0 = poseAt(ex, t), key = K.find(k => Math.abs(k[0] - t) < 1e-6), id = key && key[1];
       if (id && done.has(id)) return [t, done.get(id)];
       const q = fix(p0), o = {}; for (const k in q) if (!/^p[LR]$/.test(k)) { const d = q[k].clone().sub(p0[k]); if (d.lengthSq() > 1e-10) o[k] = d; }
