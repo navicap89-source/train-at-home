@@ -21,9 +21,9 @@ function body(C, u, wide = .1, dip = 6) {
   return { P, C, H: C.clone().add(hu.multiplyScalar(.2)), sL: sh.clone().add(V(0, 0, -.18)), sR: sh.clone().add(V(0, 0, .18)), hL: P.clone().add(V(0, 0, -.1)), hR: P.clone().add(V(0, 0, .1)) };
 }
 // a straight body from the ankles (on the toes) to the chest at height cy; the ankles stay put as the body tips
-function onToes(ax, cy, fz = .1, ay = .21) { // the rig's toes don't bend: the foot stands steep, toe tips on the mat
+function onToes(ax, cy, fz = .1, ay = .17) { // the foot stands nearly upright on the ball, the toes bent flat on the mat (the rig bends them)
   const th = Math.asin((cy - ay) / 1.4) / R, u = unit(th), a = V(ax, ay, 0), C = a.clone().add(u.clone().multiplyScalar(1.4)), b = body(C, u);
-  const feet = {}; for (const s of ['L', 'R']) { feet['a' + s] = V(ax, ay, sd(s) * fz); feet['t' + s] = V(ax + .04, .07, sd(s) * fz); }
+  const feet = {}; for (const s of ['L', 'R']) { feet['a' + s] = V(ax, ay, sd(s) * fz); feet['t' + s] = V(ax + .03, .03, sd(s) * fz); }
   return { b, feet };
 }
 // the same from the knees (shins and feet flat on the mat behind)

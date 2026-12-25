@@ -44,7 +44,7 @@ const fpRReach = pose(fp, under('R', -DZ + .08, -.1)), fpRDrag = pose(fp, under(
 // the shoulder a trunk's length from the hips and an arm's length from the wrist (the higher of the two answers)
 const shoulderAt = (P, w, l1 = .47, l2 = .5) => { const d = w.clone().sub(P), L = d.length(), x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const u = d.clone().normalize(), n = V(-u.y, u.x, 0); if (n.y < 0) n.negate(); return P.clone().add(u.multiplyScalar(x)).add(n.multiplyScalar(h)); };
-const iwFlat = { ...flat('L', 0, -.1, 5), ...flat('R', 0, .1, 5) }, iwToes = { aL: V(.11, .18, -.1), tL: V(.15, .04, -.1), aR: V(.11, .18, .1), tR: V(.15, .04, .1) };
+const iwFlat = { ...flat('L', 0, -.1, 5), ...flat('R', 0, .1, 5) }, iwToes = { aL: V(.11, .17, -.1), tL: V(.14, .03, -.1), aR: V(.11, .17, .1), tR: V(.14, .03, .1) }; // up on the ball, the toes bent flat (as onToes in planks.js)
 const iwPose = (P, xl, xr, heel) => { // hips at P, the hands planted at xl and xr; heel: 0 flat feet, 1 up on the toes
   const wl = V(xl, .1, -.2), wr = V(xr, .1, .2), sh = shoulderAt(P, V((xl + xr) / 2, .1, 0)), u = sh.clone().sub(P).normalize(), C = P.clone().add(u.clone().multiplyScalar(.5));
   const hu = u.clone().applyAxisAngle(V(0, 0, 1), -15 * R), b = { P, C, H: C.clone().add(hu.multiplyScalar(.2)), sL: add(sh, 0, 0, -.18), sR: add(sh, 0, 0, .18), hL: add(P, 0, 0, -.1), hR: add(P, 0, 0, .1) };
@@ -63,14 +63,15 @@ const IW = [[0, iwStand], [.4, iwStand], [1.8, iwFold], [2.5, iw1], [3.1, iw2], 
 
 /* ---------- world's greatest stretch: a long lunge with the left foot, hands inside it; the left elbow drops to the instep,
    the left arm opens to the ceiling, then the hips push back over a straight front leg ---------- */
-const WB = { ...toes('R', -.12, .12) }; // the back foot stays where it stood and rolls onto its toes
+// the back foot stays where it stood and rolls up onto the ball, nearly upright with the toes bent flat, so the back knee stays off the mat
+const WB = { aR: V(-.2, .18, .12), tR: V(-.09, .03, .12) };
 const wgStandB = trunk(V(-.23, .97, 0), 0), wgStand = mk(wgStandB, { ...flat('L', -.23, -.1, 5), ...flat('R', -.23, .1, 5) }, hang(wgStandB));
 const wgStepB = trunk(V(.0, .9, 0), 12), wgStep = mk(wgStepB, { ...lifted('L', V(.4, .18, -.12), V(.54, .14, -.12)), ...flat('R', -.23, .1, 5) }, hang(wgStepB), PALMS_IN, .05);
 const WF = { ...flat('L', 1.05, -.12, 5), ...WB };
 const planted = (b, s, w, pole) => ({ ...arm(b, s, w, pole), ['f' + s]: add(w, .1, -.005, 0) });
 const wgLungeB = trunk(V(.45, .47, .03), 75, 30);
 const wgLunge = mk(wgLungeB, WF, { ...planted(wgLungeB, 'L', V(1.12, .1, -.01), V(-1, 0, -.3)), ...planted(wgLungeB, 'R', V(1.06, .1, .16), V(-1, 0, .3)) }, PALMS_DOWN, .05, { R: V(0, -1, 0) });
-const wgElbowB = trunk(V(.43, .43, .12), 84, 40);
+const wgElbowB = trunk(V(.43, .47, .12), 84, 40); // low, but the back knee stays off the mat
 const wgElbow = mk(wgElbowB, WF, { eL: V(.92, .14, -.02), wL: V(1.16, .1, -.02), fL: V(1.26, .095, -.02), ...planted(wgElbowB, 'R', V(1.06, .1, .2), V(-1, 0, .3)) }, PALMS_DOWN, .05, { R: V(0, -1, 0) });
 const wgOpen = (() => { const q = turn(wgLunge, ['sL', 'sR', 'H'], wgLungeB.P, wgLungeB.C.clone().sub(wgLungeB.P), 70);
   const s = q.sL; return { ...q, eL: add(s, 0, .26, 0), wL: add(s, 0, .515, 0), fL: add(s, 0, .615, 0), pL: V(1, 0, 0),
