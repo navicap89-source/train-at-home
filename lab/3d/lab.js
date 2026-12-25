@@ -326,7 +326,7 @@ export function retime(ex) {
   const T = [K[0][0]]; for (const g of seg) T.push(T[T.length - 1] + g.d);
   const remap = t => { if (t == null) return t; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const f = (t - K[i][0]) / (K[i + 1][0] - K[i][0] || 1); return T[i] + (T[i + 1] - T[i]) * Math.min(1, Math.max(0, f)); };
   const keys = K.map((k, i) => { const g = seg[i - 1], out = [+T[i].toFixed(4), k[1]]; if (g && g.kind) out.push({ shape: SHAPE[g.kind], s: g.s }); return out; });
-  const props = ex.props && ex.props.map(q => q.t != null ? { ...q, t: remap(q.t) } : q);
+  const props = ex.props && ex.props.map(q => q.t != null || q.when ? { ...q, ...(q.t != null ? { t: remap(q.t) } : {}), ...(q.when ? { when: q.when.map(remap) } : {}) } : q); // a prop's moment (t) and window (when) move with the keys
   return { ...ex, keys, thumbT: remap(ex.thumbT), ...(props ? { props } : {}), timedFrom: K };
 }
 for (const id in EXERCISES) EXERCISES[id] = retime(EXERCISES[id]);
