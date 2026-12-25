@@ -881,13 +881,12 @@ export class Rig {
     // pinch: thumb and first two fingers holding something small; point: index straight
     const A = { flat: [[3, 3, 3, 3], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
     const I = { index: 0, middle: 1, ring: 2, pinky: 3 };
-    for (const s of ['L', 'R']) { let k = this.hands[s];
-      // a relaxed hand that rests palm-down on the floor lies flat on it, fingers straight (as a real one does on hands and knees)
-      if (k === 'relax' && p && p['w' + s] && p['p' + s] && p['w' + s].y < LOW && p['p' + s].y < -.6) k = 'flat';
-      const [f, t] = A[k] || A.relax;
+    for (const s of ['L', 'R']) { const k = this.hands[s], [f, t] = A[k] || A.relax;
+      // flat under an upright forearm (hands and knees, a push-up): the thumb's base turns back out of its resting curl, so the thumb
+      // lies on the floor beside the fingers instead of hanging under the palm. Elsewhere (a reach, hands on a wall) it stays as it was.
+      const e = p && p['e' + s], w = p && p['w' + s], up = e && w ? THREE.MathUtils.clamp((e.y - w.y) / e.distanceTo(w) / .25 - 2.6, 0, 1) : 0;
       const G = this.hands[s] === 'grip' && this.holding && this.holding[s] && this.grips && this.grips[s][this.holding[s]];
-      // flat: the thumb's base turns back out of its resting curl, so the thumb lies on the surface beside the fingers (not under the palm)
-      for (const g of this.fingers[s]) { const deg = G && G.deg[g.name] ? G.deg[g.name][g.n - 1] : g.thumb ? (k === 'flat' && g.n === 1 ? -30 : t * (g.n === 1 ? .4 : 1)) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
+      for (const g of this.fingers[s]) { const deg = G && G.deg[g.name] ? G.deg[g.name][g.n - 1] : g.thumb ? (k === 'flat' && g.n === 1 ? t * .4 * (1 - up) - 30 * up : t * (g.n === 1 ? .4 : 1)) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
   }
   reset() { this.poseVer = (this.poseVer || 0) + 1; this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
@@ -1166,7 +1165,8 @@ export class Stage {
   prepare() {
     const rig = this.rig; if (!rig || !this.ex) return;
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
-    const h0 = this.ex.hands; rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: 'relax', R: 'relax', ...(h0 || {}) }; // before the clean-up, which measures the hands
+    const h0 = this.ex.hands, C0 = this.ex.contact || [], dh = s => C0.includes('hand' + s) ? 'flat' : 'relax'; // a hand on the mat lies flat on it
+    rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: dh('L'), R: dh('R'), ...(h0 || {}) }; // before the clean-up, which measures the hands
     { const H = rig.holding = { L: null, R: null }, e = this.ex; // which handle each hand closes round (its fingers then wrap that handle)
       if (e.db === true) H.L = H.R = 'db'; else if (e.db === 'L' || e.db === 'R') H[e.db] = 'db';
       for (const pr of e.props || []) { const hs = pr.hand === 'both' ? ['L', 'R'] : [pr.hand || 'R'];
