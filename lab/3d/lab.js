@@ -356,14 +356,19 @@ export function poseOnPath(ex, x) {
   const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
   return o;
 }
-export function poseAt(ex, time) {
+export function poseAt(ex, time) { return poseOn(ex, pathAt(ex, time)); }
+// how far along the path through the keys the body is at a time: each stroke follows its speed curve
+export function pathAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const tm = K[i + 1][2], clamp = x => Math.min(1, Math.max(0, x)),
     curve = u => tm && tm.shape ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u),
     T0 = K[tm ? tm.c0 : i][0], T1 = K[tm ? tm.c1 : i + 1][0],
-    at = T0 + curve(clamp((t - T0) / (T1 - T0 || 1))) * (T1 - T0); // how far along the path the stroke has got
-  const o = poseOnPath(ex, at);
+    at = T0 + curve(clamp((t - T0) / (T1 - T0 || 1))) * (T1 - T0);
+  return at;
+}
+function poseOn(ex, at) { // the pose at a point along the path, with the clean-up's offsets for this body
+  const clamp = x => Math.min(1, Math.max(0, x)), o = poseOnPath(ex, at);
   if (ex.adj) { // the clean-up's offsets for this body, measured at points along the path, blended between them
     const A = ex.adj; let n = 0; while (n < A.length - 2 && at > A[n + 1][0]) n++;
     const [p0, d0] = A[n], [p1, d1] = A[n + 1], g = p1 - p0 > 1e-6 ? clamp((at - p0) / (p1 - p0)) : 0;
@@ -1144,13 +1149,14 @@ export class Stage {
     };
     // measure at each key and halfway between keys (a hand can dip below the knees mid-move); play the raw keys plus these offsets
     const K = ex.keys, T = K.flatMap(([t, p], i) => { if (!i || p === K[i - 1][1]) return [t]; // a hold needs no extra look
-      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / .3); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); });
-    // t: a point along the path (a key, or evenly between keys)
+      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / .5); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); });
+    // looks every half second or so, each at the point along the path the body has reached then (where a stroke starts or ends, that is the key itself)
     const adjAt = t => { const p0 = poseOnPath(ex, t), key = K.find(k => Math.abs(k[0] - t) < 1e-6), id = key && key[1];
       if (id && done.has(id)) return [t, done.get(id)];
       const q = fix(p0), o = {}; for (const k in q) if (!/^p[LR]$/.test(k)) { const d = q[k].clone().sub(p0[k]); if (d.lengthSq() > 1e-10) o[k] = d; }
       if (id) done.set(id, o); return [t, o]; };
-    return { ...ex, adj: T.map(adjAt) };
+    const P = [...new Set(T.map(t => +pathAt(ex, t).toFixed(5)))].sort((a, b) => a - b);
+    return { ...ex, adj: P.map(adjAt) };
   }
   buildProps(box, s) { // kit the move uses, sized and placed against the body at the start of the move
     const ex = this.run, rig = this.rig;
