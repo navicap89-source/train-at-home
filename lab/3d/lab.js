@@ -881,9 +881,13 @@ export class Rig {
     // pinch: thumb and first two fingers holding something small; point: index straight
     const A = { flat: [[3, 3, 3, 3], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
     const I = { index: 0, middle: 1, ring: 2, pinky: 3 };
-    for (const s of ['L', 'R']) { const [f, t] = A[this.hands[s]] || A.relax;
+    for (const s of ['L', 'R']) { const k = this.hands[s], [f, t] = A[k] || A.relax;
+      // flat under an upright forearm (hands and knees, a push-up): the thumb's base turns back out of its resting curl, so the thumb
+      // lies on the floor beside the fingers instead of hanging under the palm. Elsewhere (a reach, hands on a wall) it stays as it was.
+      // Set once per move (Stage.prepare), so the floor clean-up measures the same hand all the way through.
+      const up = this.thumbFlat && this.thumbFlat[s] ? 1 : 0;
       const G = this.hands[s] === 'grip' && this.holding && this.holding[s] && this.grips && this.grips[s][this.holding[s]];
-      for (const g of this.fingers[s]) { const deg = G && G.deg[g.name] ? G.deg[g.name][g.n - 1] : g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
+      for (const g of this.fingers[s]) { const deg = G && G.deg[g.name] ? G.deg[g.name][g.n - 1] : g.thumb ? (k === 'flat' && g.n === 1 ? t * .4 * (1 - up) - 30 * up : t * (g.n === 1 ? .4 : 1)) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
   }
   reset() { this.poseVer = (this.poseVer || 0) + 1; this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
@@ -1072,7 +1076,10 @@ export class Stage {
   }
   setBackground(c) {
     this.ground.material.color.set(c);
-    if (this.useRoom) { const h = {}; new THREE.Color(c).getHSL(h); this.mat.material.color.setHSL(h.h, this.look === 'clay' ? Math.min(.45, h.s + .2) : Math.min(.3, h.s + .1), this.look === 'clay' ? .7 : .6); } // mat takes the move's colour
+    if (this.useRoom) { const h = {}; new THREE.Color(c).getHSL(h);
+      // the mat takes the move's colour, unless that is the floor's own warm tone (peach, sand), where it would vanish: then sage
+      if (this.room && this.room.inside && Math.abs(h.h * 360 - 34) < 28) new THREE.Color(PAL.mat).getHSL(h);
+      this.mat.material.color.setHSL(h.h, this.look === 'clay' ? Math.min(.45, h.s + .2) : Math.min(.3, h.s + .1), this.look === 'clay' ? .7 : .6); }
     this.dirty = true;
   }
   // light the room for an hour of the day (0–24); null follows the clock
@@ -1160,6 +1167,12 @@ export class Stage {
     const rig = this.rig; if (!rig || !this.ex) return;
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
     const h0 = this.ex.hands; rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: 'relax', R: 'relax', ...(h0 || {}) }; // before the clean-up, which measures the hands
+    // a flat hand's thumb lies flat when both hands stay down through the move, each under an upright forearm (cat-cow, push-ups, planks).
+    // Where a hand comes up (a shoulder tap, a row) the clean-up is tuned to the resting thumb, so those keep it.
+    { let ok = rig.hands.L === 'flat' && rig.hands.R === 'flat';
+      for (const [t] of ok ? this.ex.keys : []) { const q = fitPose(poseAt(this.ex, t), rig.dims, this.ex.pin, this.ex.bendArms);
+        if (['L', 'R'].some(s => !q['e' + s] || !q['w' + s] || q['w' + s].y >= LOW || (q['e' + s].y - q['w' + s].y) / q['e' + s].distanceTo(q['w' + s]) < .92)) { ok = false; break; } }
+      rig.thumbFlat = { L: ok, R: ok }; }
     { const H = rig.holding = { L: null, R: null }, e = this.ex; // which handle each hand closes round (its fingers then wrap that handle)
       if (e.db === true) H.L = H.R = 'db'; else if (e.db === 'L' || e.db === 'R') H[e.db] = 'db';
       for (const pr of e.props || []) { const hs = pr.hand === 'both' ? ['L', 'R'] : [pr.hand || 'R'];
@@ -1381,6 +1394,9 @@ export class Stage {
     if (this.doorK) dir.z = Math.abs(dir.z) * this.doorK; // in the doorway: from the side of the arm on the frame
     const vf = THREE.MathUtils.degToRad(this.camera.fov) / 2, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
     const dist = r / Math.sin(Math.min(vf, hf)) * .92 * (this.look === 'clay' ? (this.room && this.room.inside ? 1.1 : 1.3) : 1); // the clay diorama stands back a little, to show it
+    // a tall picture (desktop's half of the screen) has room to spare above and below: aim a little higher, so the figure sits
+    // lower and the room shows over it, rather than a band of bare floor under it
+    if (ins && v !== 'top' && this.camera.aspect < 1) c.y += Math.min(.25 * r, .3 * (dist * Math.tan(vf) - r));
     const to = c.clone().add(dir.multiplyScalar(dist));
     this.controls.minDistance = dist * .35; this.controls.maxDistance = dist * 2.5;
     if (instant) { this.camera.position.copy(to); this.controls.target.copy(c); this.controls.update(); this.camAnim = null; }
