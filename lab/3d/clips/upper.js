@@ -3,7 +3,7 @@
 // (facing +X, the character's left is -Z, the floor is y = 0). Carries walk on the spot: no contacts are named,
 // so each frame rests on whichever foot is down.
 import { V, pose } from '../kit.js';
-import { trunk, flat, lifted, legs, arm, both, hang, chest, kbRack, mk, PALMS_IN } from './standing.js';
+import { trunk, flat, lifted, legs, arm, both, hang, chest, horns, kbRack, mk, PALMS_IN } from './standing.js';
 
 const base = { frontDir: V(1, .15, 0), mat: true, view: 'angle' };
 const FEET = ['footL', 'footR'], HIP = { ...flat('L', 0, -.1, 5), ...flat('R', 0, .1, 5) };
@@ -68,7 +68,7 @@ const walk = (armsOf, k = 1) => { const A = stand(armsOf), L = step('L', armsOf)
 const free = (b, s) => arm(b, s, b['s' + s].clone().add(V(.03, -.5, side(s) * .04)), V(-1, 0, side(s) * .3)); // hanging, a little out
 const twoHang = b => hang(b);
 const suitcase = b => ({ ...free(b, 'L'), ...free(b, 'R') });
-const goblet = b => chest(b, 0, .06, .13, .14);
+const goblet = b => ({ ...horns(b, 0), ...PALMS_IN }); // the bell by its horns
 const racked = b => ({ ...kbRack(b, 0), ...free(b, 'L') }); // the free arm just hangs while walking
 const overR = b => ({ ...free(b, 'L'), ...arm(b, 'R', b.sR.clone().add(V(.02, .51, -.03)), V(0, 0, 1), UP) });
 const RACK_PALMS = { pL: V(0, 0, 1), pR: V(-1, 0, 0) };
