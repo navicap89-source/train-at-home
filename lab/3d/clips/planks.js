@@ -170,7 +170,8 @@ export default {
     keys: [[0, scDown], [.4, scDown], [1.2, scUp], [3.2, scUp], [4.0, scDown]] },
   'sphinx-pose': { ...base, limits: { hip: [-45, 150] }, // the back arches; the check reads it at the hip name: 'Sphinx pose', cue: 'Elbows under the shoulders, hips heavy; breathe slowly.', thumbT: 1.0, contact: ['foreArmL', 'foreArmR', ...FEET], hands: 'flat',
     keys: [[0, sph], [2.5, sphIn], [5, sph]] },
-  'mckenzie-press-up': { ...base, bendArms: true, view: 'side', limits: { hip: [-60, 150] }, // the back arches; the check reads it at the hip
+  'mckenzie-press-up': { ...base, bendArms: true, pin: ['wL', 'wR'], view: 'side', // the hands stay on the mat as the chest rises
+    limits: { hip: [-60, 150] }, // the back arches; the check reads it at the hip
     name: 'McKenzie press-up', cue: 'Pelvis stays down; press up only as far as feels calm.', thumbT: 1.8, contact: [...HANDS, ...FEET], hands: 'flat',
     keys: loop(mkDown, mkUp, .4, 1.6, 2.2, 3.6) },
   'crocodile-breathing': { ...base, name: 'Crocodile breathing', cue: 'Forehead on the hands; breathe into the belly and low back.', thumbT: 2.5, contact: ['torso', ...FEET], hands: 'relax',
