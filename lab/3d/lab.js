@@ -122,7 +122,7 @@ const bridgeUp = pose(bridgeDown, {
 
 // Bird dog: on hands and knees, head toward +X, face down. Character's left is -Z.
 const birdTable = {
-  P: V(0, .53, 0), C: V(.5, .55, 0), H: V(.68, .61, 0), pL: V(0, 0, 1), pR: V(0, 0, -1), // palms face the midline: no forearm roll needed
+  P: V(0, .53, 0), C: V(.5, .55, 0), H: V(.68, .61, 0), pL: V(0, -1, 0), pR: V(0, -1, 0), // palms flat on the mat (the fingers set the forearm's roll)
   sL: V(.5, .55, -.18), eL: V(.5, .33, -.17), wL: V(.5, .10, -.16), fL: V(.6, .095, -.16),
   sR: V(.5, .55, .18), eR: V(.5, .33, .17), wR: V(.5, .10, .16), fR: V(.6, .095, .16),
   hL: V(0, .53, -.1), kL: V(0, .08, -.1), aL: V(-.45, .06, -.1), tL: V(-.6, .04, -.1),
