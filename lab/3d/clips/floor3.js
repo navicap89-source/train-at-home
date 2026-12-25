@@ -44,7 +44,7 @@ const fpRReach = pose(fp, under('R', -DZ + .08, -.1)), fpRDrag = pose(fp, under(
 // the shoulder a trunk's length from the hips and an arm's length from the wrist (the higher of the two answers)
 const shoulderAt = (P, w, l1 = .47, l2 = .5) => { const d = w.clone().sub(P), L = d.length(), x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const u = d.clone().normalize(), n = V(-u.y, u.x, 0); if (n.y < 0) n.negate(); return P.clone().add(u.multiplyScalar(x)).add(n.multiplyScalar(h)); };
-const iwFlat = { ...flat('L', 0, -.1, 5), ...flat('R', 0, .1, 5) }, iwToes = { aL: V(.11, .18, -.1), tL: V(.15, .04, -.1), aR: V(.11, .18, .1), tR: V(.15, .04, .1) };
+const iwFlat = { ...flat('L', 0, -.1, 5), ...flat('R', 0, .1, 5) }, iwToes = { aL: V(.11, .17, -.1), tL: V(.14, .03, -.1), aR: V(.11, .17, .1), tR: V(.14, .03, .1) }; // up on the ball, the toes bent flat (as onToes in planks.js)
 const iwPose = (P, xl, xr, heel) => { // hips at P, the hands planted at xl and xr; heel: 0 flat feet, 1 up on the toes
   const wl = V(xl, .1, -.2), wr = V(xr, .1, .2), sh = shoulderAt(P, V((xl + xr) / 2, .1, 0)), u = sh.clone().sub(P).normalize(), C = P.clone().add(u.clone().multiplyScalar(.5));
   const hu = u.clone().applyAxisAngle(V(0, 0, 1), -15 * R), b = { P, C, H: C.clone().add(hu.multiplyScalar(.2)), sL: add(sh, 0, 0, -.18), sR: add(sh, 0, 0, .18), hL: add(P, 0, 0, -.1), hR: add(P, 0, 0, .1) };
