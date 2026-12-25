@@ -438,7 +438,7 @@ export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the 
     if (onElbow(s)) { const nw = e.clone().add(dirTo(e, w).multiplyScalar(D.foreArm)); p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
     else if (low('w' + s)) p['e' + s] = ik2(sh, w, D.upArm, D.foreArm, e);
     else { let ne = sh.clone().add(dirTo(sh, e).multiplyScalar(D.upArm)), nw = ne.clone().add(dirTo(e, w).multiplyScalar(D.foreArm));
-      if (widen > .002 && keep > 0) { const out = acr.clone().multiplyScalar(s === 'L' ? widen : -widen), sh2 = sh.clone().add(out), tw = nw.clone().addScaledVector(out, 1 - keep);
+      if (widen > .002 && keep > 0) { const out = acr.clone().multiplyScalar(s === 'L' ? widen : -widen), sh2 = sh.clone().add(out), tw = nw.clone().addScaledVector(out, 1 - keep).addScaledVector(acr, w.clone().sub(nw).dot(acr) * keep); // and their spacing across the body as posed
         ne = ik2(sh2, tw, D.upArm, D.foreArm, ne.clone().add(out)); nw = tw; p['s' + s] = sh2; }
       p['e' + s] = ne; p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
   }
