@@ -1149,8 +1149,8 @@ export class Stage {
     };
     // measure at each key and halfway between keys (a hand can dip below the knees mid-move); play the raw keys plus these offsets
     const K = ex.keys, T = K.flatMap(([t, p], i) => { if (!i || p === K[i - 1][1]) return [t]; // a hold needs no extra look
-      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / .5); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); });
-    // looks every half second or so, each at the point along the path the body has reached then 
+      const t0 = K[i - 1][0], m = K[i][2], n = Math.ceil((t - t0) / (m && m.c1 - m.c0 > 1 ? .3 : .5)); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); });
+    // looks every half second or so (a third inside a stroke through several keys, whose path bends more between looks), each at the point along the path the body has reached then 
     const adjAt = t => { const p0 = poseOnPath(ex, t), key = K.find(k => Math.abs(k[0] - t) < 1e-6), id = key && key[1];
       if (id && done.has(id)) return [t, done.get(id)];
       const q = fix(p0), o = {}; for (const k in q) if (!/^p[LR]$/.test(k)) { const d = q[k].clone().sub(p0[k]); if (d.lengthSq() > 1e-10) o[k] = d; }
