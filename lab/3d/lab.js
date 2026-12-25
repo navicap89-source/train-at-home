@@ -903,7 +903,7 @@ export class Rig {
     for (const s of ['L', 'R']) {
       const T = this.toes && this.toes[s]; if (!T) continue;
       const a = wpos(T.foot).add(off), t = wpos(T.leaf).add(off), Bn = wpos(T.ball).add(off), by = T.hb;
-      if (t.y > .07 || a.y - t.y < .075 || Bn.y < by + .012) continue; // only with the heel up, the toes down and the ball off the floor
+      if (t.y > .07 || a.y - t.y < .075) continue; // only with the heel up and the toes down (a ball already on the floor just gets flat toes: no switch for the clean-up to flip on)
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
       // the foot tips toward upright until the ball reaches the floor; with the ankle higher than that (a plank, a push-up) it stands
       // upright and the toes still bend, sloping down from the ball to the floor, rather than the foot standing on their tips
