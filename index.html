@@ -392,6 +392,14 @@ ul.sum li span:last-child{color:var(--mut);text-align:right}
 .secrail{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);margin:4px -18px -62px;padding:8px 18px;transition:opacity .18s;opacity:0;pointer-events:none;visibility:hidden}
 .secrail.stuck{box-shadow:0 1px 0 var(--line),0 -80px 0 0 var(--bg);opacity:1;pointer-events:auto;visibility:visible}
 .libbar{display:flex;gap:8px;align-items:center}.libbar .libq{flex:1;min-width:0}
+/* our own clear button, shown whenever there is text (focused or not); the browser's own one only shows while typing */
+.libqw{position:relative;flex:1;min-width:0}.libqw .libq{padding-right:46px}
+.libq::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.libx{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;border-radius:20px;background:none;color:var(--mut,#888);display:none;align-items:center;justify-content:center;padding:0}
+.libx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.libqw.has .libx{display:flex}
+/* no section pills when nothing matches: the rail's negative margin would pull the message up into the search bar */
+.secrail:empty{display:none}
 .fbtn{position:relative;flex:none;width:48px;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center}
 .fbtn.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
 .fbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -1232,7 +1240,7 @@ const filtIco=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7
 function libCount(kind){const f=LIBF[kind],n=libAll(kind).length;return f.q||nFilt(f)?`${libAll(kind).filter(e=>libMatch(e,f)).length} of ${n}`:n}
 function libHTML(kind){
   return `<div class="rowh"><h3>Moves</h3><span class="mut" id="libn-${kind}">${libCount(kind)}</span></div>
-  <div class="libbar"><input class="libq" type="search" id="libq-${kind}" data-lib="${kind}" placeholder="Search moves, muscles, kit" value="${esc(LIBF[kind].q)}" autocomplete="off" enterkeyhint="search" aria-label="Search moves">
+  <div class="libbar"><span class="libqw${LIBF[kind].q?' has':''}"><input class="libq" type="search" id="libq-${kind}" data-lib="${kind}" placeholder="Search moves, muscles, kit" value="${esc(LIBF[kind].q)}" autocomplete="off" enterkeyhint="search" aria-label="Search moves"><button class="libx" data-a="libclr" data-kd="${kind}" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></span>
   <button class="fbtn${nFilt(LIBF[kind])?' on':''}" id="libfb-${kind}" data-a="libfs" data-kd="${kind}" aria-label="Filters">${filtIco(nFilt(LIBF[kind]))}</button></div>
   <div id="libc-${kind}">${libChips(kind)}</div><div class="chiprail secrail" id="secr-${kind}" role="navigation" aria-label="Move sections">${libRail(kind)}</div><div class="list" id="lib-${kind}" style="margin-top:4px">${libList(kind)}</div>`}
 function libRefresh(kind,chips){const L=$('lib-'+kind);if(!L)return;
@@ -1644,6 +1652,7 @@ document.addEventListener('click',ev=>{
   case 'fsreset':{Object.assign(LIBF[FS.kind],{a:[],k:[],w:0});closeTop();libRefresh(FS.kind,1);break}
   case 'libdrop':{const f=LIBF[b.dataset.kd],fk=b.dataset.fk;if(fk==='w')f.w=0;else f[fk]=f[fk].filter(x=>x!==b.dataset.v);libRefresh(b.dataset.kd,1);break}
   case 'libreset':Object.assign(LIBF[b.dataset.kd],{a:[],k:[],w:0});libRefresh(b.dataset.kd,1);break;
+  case 'libclr':{const q=$('libq-'+b.dataset.kd);LIBF[b.dataset.kd].q='';if(q){q.value='';q.parentNode.classList.remove('has')}libRefresh(b.dataset.kd);break}
   case 'totop':SPY.hold=null;scrollTo({top:0,behavior:'smooth'});break;
   case 'habday':HDAY=+b.dataset.d;$('habCard').outerHTML=habitsCard();break;
   case 'habit':{const ds=habDate(),h=HAB[ds]=HAB[ds]||{};h[b.dataset.h]=!h[b.dataset.h];if(!h[b.dataset.h])delete h[b.dataset.h];if(!Object.keys(h).length)delete HAB[ds];
@@ -1757,7 +1766,7 @@ document.addEventListener('keydown',ev=>{if(ev.key!=='Enter')return;const t=ev.t
   else if(t.id==='shIn'){SH.yes=true;closeTop()}
   else if(t.id==='onbName'){onbStep(2)}});
 document.addEventListener('input',ev=>{
-  const t=ev.target;if(t.dataset&&t.dataset.lib){LIBF[t.dataset.lib].q=t.value;libRefresh(t.dataset.lib);return}
+  const t=ev.target;if(t.dataset&&t.dataset.lib){LIBF[t.dataset.lib].q=t.value;t.parentNode.classList.toggle('has',!!t.value);libRefresh(t.dataset.lib);return}
   const f=t.dataset&&t.dataset.f;if(!f)return;
   if(t.parentNode.classList.contains('u'))t.style.width=(t.value.length||1)+.3+'ch';
   if(f==='note'){DRAFT.note=t.value;saveDraft();return}
