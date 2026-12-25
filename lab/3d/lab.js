@@ -334,12 +334,13 @@ for (const id in EXERCISES) EXERCISES[id] = retime(EXERCISES[id]);
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [t0, a] = K[i], [t1, b, tm] = K[i + 1], u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))),
-    f = tm ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u);
+  const [t0, a] = K[i], [t1, b, tm] = K[i + 1], prog = x => { const u = Math.min(1, Math.max(0, (x - t0) / (t1 - t0 || 1))); return tm ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u); },
+    f = prog(t);
   const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
   if (ex.adj) { // the clean-up's offsets for this body, blended straight between the times it measured
     const A = ex.adj; let j = 0; while (j < A.length - 2 && t > A[j + 1][0]) j++;
-    const [u0, d0] = A[j], [u1, d1] = A[j + 1], g = Math.min(1, Math.max(0, (t - u0) / (u1 - u0 || 1)));
+    const [u0, d0] = A[j], [u1, d1] = A[j + 1], p0 = prog(u0), p1 = prog(u1), // blended by how far the move has got, as the pose is (the times measured never straddle a key)
+      g = p1 - p0 > 1e-6 ? Math.min(1, Math.max(0, (f - p0) / (p1 - p0))) : Math.min(1, Math.max(0, (t - u0) / (u1 - u0 || 1)));
     for (const k in d0) o[k].addScaledVector(d0[k], 1 - g); for (const k in d1) o[k].addScaledVector(d1[k], g);
   }
   return o;
