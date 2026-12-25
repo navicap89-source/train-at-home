@@ -181,12 +181,14 @@ const sit = {
   P: V(0, .12, 0), C: V(-.12, .61, 0), H: V(-.1, .81, 0),
   sL: V(-.12, .58, -.18), eL: V(-.25, .33, -.23), wL: V(-.36, .05, -.26), fL: V(-.46, .03, -.26),
   sR: V(-.12, .58, .18), eR: V(-.25, .33, .23), wR: V(-.36, .05, .26), fR: V(-.46, .03, .26), pL: V(0, -1, 0), pR: V(0, -1, 0),
-  hL: V(0, .12, -.1), kL: V(.16, .48, -.3), aL: V(.32, .06, -.36), tL: V(.46, .02, -.38),
-  hR: V(0, .12, .1), kR: V(.16, .48, .3), aR: V(.32, .06, .36), tR: V(.46, .02, .38),
+  hL: V(0, .12, -.1), kL: V(.14, .5, -.36), aL: V(.36, .06, -.42), tL: V(.5, .02, -.45),
+  hR: V(0, .12, .1), kR: V(.14, .5, .36), aR: V(.36, .06, .42), tR: V(.5, .02, .45),
 };
-const sit9090 = pose(sit, { // knees down to the left: left leg in front, right leg out to the side
-  kL: V(.37, .09, -.28), aL: V(.42, .07, .16), tL: V(.5, .03, .26),
-  kR: V(.02, .09, .55), aR: V(-.42, .07, .58), tR: V(-.55, .03, .6),
+// knees down to the left, feet wide (they pivot rather than travel): the left thigh points forward and out, its shin forward and in;
+// the right thigh out to the side, its shin back; both hips and knees near 90°
+const sit9090 = pose(sit, {
+  kL: V(.25, .09, -.45), aL: V(.55, .07, -.15), tL: V(.64, .03, -.05),
+  kR: V(.15, .09, .52), aR: V(-.25, .07, .68), tR: V(-.38, .03, .74),
 });
 // Lying on the right side, facing the camera (+Z): the top (left) leg lifts
 const sideDown = {
