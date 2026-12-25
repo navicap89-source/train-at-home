@@ -49,7 +49,7 @@ const borUp = (() => { const d = dir(52), belly = borB.P.clone().add(d.clone().m
 const hipX = (y, c = .12) => -.5 + Math.sqrt(.25 - (y - c) ** 2);
 const barArms = (x, y, shY = .10) => { const o = {}; for (const [sd, z] of [['L', -GZ], ['R', GZ]]) { const sh = armsDown['s' + sd].clone().setY(shY), w = V(x - .05, y + .13, z), e = ik(sh, w, .26, .255, V(0, -1, z * 2));
   Object.assign(o, { ['s' + sd]: sh, ['e' + sd]: e, ['w' + sd]: w, ['f' + sd]: w.clone().add(V(.08, -.04, 0)) }); } return { ...o, pL: V(0, -1, .2), pR: V(0, -1, -.2) }; };
-const fbDown = { ...SUPINE, ...barArms(-.04, PLATE + .01), ...legBent('L'), ...legBent('R') };
+const fbDown = { ...SUPINE, ...barArms(-.04, PLATE + .002), ...legBent('L'), ...legBent('R') };
 const fbUp = (() => { const y = .33, hx = hipX(y); return { ...SUPINE, P: V(hx, y, 0), C: V(-.5, .12, 0), H: V(-.72, .16, 0), ...barArms(hx - .04, y + .13),
   ...legBent('L', { hx, hy: y, kx: .40, ky: .53 }), ...legBent('R', { hx, hy: y, kx: .40, ky: .53 }) }; })();
 

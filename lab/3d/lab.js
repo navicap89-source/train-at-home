@@ -17,6 +17,88 @@ import FLOOR3 from './clips/floor3.js';
 import EXTRA from './clips/extra.js';
 
 /* ------------------------------------------------------------------ *
+ * Skinning: dual quaternions instead of the standard linear blend.
+ * Linear blending averages the bones' matrices, so a joint that bends far
+ * (a knee in a lunge, an elbow in a curl) or twists (a forearm turning the
+ * palm) loses volume and pinches. Blending the bones as dual quaternions
+ * keeps the skin's volume. Blender calls this "Preserve Volume"; a model
+ * file can't carry it, so it is done here, on the GPU for drawing and on the
+ * CPU for the pose checks, which measure the same skin. DQS_MIX blends the
+ * two methods (1: dual quaternions only).
+ * ------------------------------------------------------------------ */
+export const DQS_MIX = globalThis.LAB_DQS_MIX ?? 1;
+if (DQS_MIX > 0) {
+  const C = THREE.ShaderChunk;
+  C.skinning_pars_vertex += /* glsl */`
+#ifdef USE_SKINNING
+	attribute float dqsMix; // per vertex: 1 dual quaternions, 0 linear (the hips, where dual quaternions bulge); meshes without it stay linear
+	vec4 dqsQuat( mat3 m ) { // a rotation matrix as a quaternion (x, y, z, w)
+		float tr = m[0][0] + m[1][1] + m[2][2]; float s;
+		if ( tr > 0.0 ) { s = sqrt( tr + 1.0 ) * 2.0; return vec4( ( m[1][2] - m[2][1] ) / s, ( m[2][0] - m[0][2] ) / s, ( m[0][1] - m[1][0] ) / s, 0.25 * s ); }
+		if ( m[0][0] > m[1][1] && m[0][0] > m[2][2] ) { s = sqrt( 1.0 + m[0][0] - m[1][1] - m[2][2] ) * 2.0; return vec4( 0.25 * s, ( m[1][0] + m[0][1] ) / s, ( m[2][0] + m[0][2] ) / s, ( m[1][2] - m[2][1] ) / s ); }
+		if ( m[1][1] > m[2][2] ) { s = sqrt( 1.0 + m[1][1] - m[0][0] - m[2][2] ) * 2.0; return vec4( ( m[1][0] + m[0][1] ) / s, 0.25 * s, ( m[2][1] + m[1][2] ) / s, ( m[2][0] - m[0][2] ) / s ); }
+		s = sqrt( 1.0 + m[2][2] - m[0][0] - m[1][1] ) * 2.0; return vec4( ( m[2][0] + m[0][2] ) / s, ( m[2][1] + m[1][2] ) / s, 0.25 * s, ( m[0][1] - m[1][0] ) / s );
+	}
+	void dqsBone( mat4 b, out vec4 r, out vec4 d, out float sc ) { // one bone's skin transform as a unit dual quaternion and a uniform scale
+		mat4 S = bindMatrixInverse * b * bindMatrix; sc = length( S[0].xyz );
+		r = dqsQuat( mat3( S ) / sc ); vec3 t = S[3].xyz;
+		d = 0.5 * vec4( r.w * t + cross( t, r.xyz ), -dot( t, r.xyz ) );
+	}
+	void dqsBlend( mat4 bx, mat4 by, mat4 bz, mat4 bw, vec4 w, out vec4 R, out vec4 D, out float sc ) {
+		vec4 r0, r1, r2, r3, d0, d1, d2, d3; float s0, s1, s2, s3;
+		dqsBone( bx, r0, d0, s0 ); dqsBone( by, r1, d1, s1 ); dqsBone( bz, r2, d2, s2 ); dqsBone( bw, r3, d3, s3 );
+		w /= max( w.x + w.y + w.z + w.w, 1e-6 );
+		float w1 = dot( r0, r1 ) < 0.0 ? -w.y : w.y, w2 = dot( r0, r2 ) < 0.0 ? -w.z : w.z, w3 = dot( r0, r3 ) < 0.0 ? -w.w : w.w; // the shorter way round
+		R = w.x * r0 + w1 * r1 + w2 * r2 + w3 * r3; D = w.x * d0 + w1 * d1 + w2 * d2 + w3 * d3;
+		float n = length( R ); R /= n; D /= n; sc = w.x * s0 + w.y * s1 + w.z * s2 + w.w * s3;
+	}
+	vec3 dqsDir( vec4 R, vec3 v ) { return v + 2.0 * cross( R.xyz, cross( R.xyz, v ) + R.w * v ); }
+	vec3 dqsPoint( vec4 R, vec4 D, vec3 p ) { return dqsDir( R, p ) + 2.0 * ( R.w * D.xyz - D.w * R.xyz + cross( R.xyz, D.xyz ) ); }
+#endif
+`;
+  C.skinnormal_vertex = C.skinnormal_vertex.replace('objectNormal = vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz;',
+    `vec4 dqR, dqD; float dqS; dqsBlend( boneMatX, boneMatY, boneMatZ, boneMatW, skinWeight, dqR, dqD, dqS );
+	objectNormal = normalize( mix( vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz, dqsDir( dqR, objectNormal ), dqsMix ) );`)
+    .replace('objectTangent = vec4( skinMatrix * vec4( objectTangent, 0.0 ) ).xyz;',
+    `objectTangent = mix( vec4( skinMatrix * vec4( objectTangent, 0.0 ) ).xyz, dqsDir( dqR, objectTangent ), dqsMix );`);
+  C.skinning_vertex = C.skinning_vertex.replace('transformed = ( bindMatrixInverse * skinned ).xyz;',
+    `vec4 dqR2, dqD2; float dqS2; dqsBlend( boneMatX, boneMatY, boneMatZ, boneMatW, skinWeight, dqR2, dqD2, dqS2 );
+	transformed = mix( ( bindMatrixInverse * skinned ).xyz, dqsPoint( dqR2, dqD2, transformed * dqS2 ), dqsMix );`);
+  if (!/dqsPoint/.test(C.skinning_vertex) || !/dqsDir/.test(C.skinnormal_vertex)) console.warn('dual-quaternion skinning: shader chunks not as expected; using linear skinning');
+
+  // the same on the CPU (the pose checks, the floor placement): each bone's dual quaternion is worked out once per pose
+  const _m = new THREE.Matrix4(), _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _lin = new THREE.Vector3();
+  const lin = THREE.SkinnedMesh.prototype.applyBoneTransform;
+  THREE.SkinnedMesh.prototype.applyBoneTransform = function (index, target) {
+    const sk = this.skeleton, bones = sk.bones, g = this.geometry;
+    const mixA = g.attributes.dqsMix, mix = mixA ? mixA.getX(index) : 0; if (!mix) return lin.call(this, index, target);
+    const rig = this.userData.rig; let key = rig ? rig.poseVer : 0; // the rig counts its poses; a mesh without one hashes its bones
+    if (!rig) for (let i = 0; i < bones.length; i++) { const e = bones[i].matrixWorld.elements; key += (e[12] + 3.1 * e[13] + 7.3 * e[14] + 11.7 * e[0] + 13.3 * e[5] + 17.9 * e[10] + 19.1 * e[1]) * (i + 1); }
+    if (!this._dq || this._dqKey !== key) {
+      this._dqKey = key; const T = this._dq || (this._dq = bones.map(() => ({ r: new THREE.Quaternion(), d: new THREE.Quaternion(), s: 1 })));
+      bones.forEach((b, i) => {
+        _m.multiplyMatrices(b.matrixWorld, sk.boneInverses[i]).premultiply(this.bindMatrixInverse).multiply(this.bindMatrix).decompose(_t, _q, _s);
+        const o = T[i]; o.r.copy(_q); o.s = _s.x;
+        o.d.set(.5 * (_q.w * _t.x + _t.y * _q.z - _t.z * _q.y), .5 * (_q.w * _t.y + _t.z * _q.x - _t.x * _q.z), .5 * (_q.w * _t.z + _t.x * _q.y - _t.y * _q.x), -.5 * (_t.x * _q.x + _t.y * _q.y + _t.z * _q.z));
+      });
+    }
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, T = this._dq;
+    let R0 = null, rx = 0, ry = 0, rz = 0, rw = 0, dx = 0, dy = 0, dz = 0, dw = 0, sc = 0, wsum = 0;
+    for (let k = 0; k < 4; k++) { const w = sw.getComponent(index, k); if (!w) continue; const o = T[si.getComponent(index, k)]; wsum += w;
+      if (!R0) R0 = o.r; const ww = R0.dot(o.r) < 0 ? -w : w;
+      rx += ww * o.r.x; ry += ww * o.r.y; rz += ww * o.r.z; rw += ww * o.r.w; dx += ww * o.d.x; dy += ww * o.d.y; dz += ww * o.d.z; dw += ww * o.d.w; sc += w * o.s; }
+    if (!R0) return lin.call(this, index, target);
+    const full = mix * DQS_MIX >= 1; if (!full) { _lin.copy(target); lin.call(this, index, _lin); }
+    const n = Math.hypot(rx, ry, rz, rw); rx /= n; ry /= n; rz /= n; rw /= n; dx /= n; dy /= n; dz /= n; dw /= n; sc /= wsum;
+    _p.copy(target).multiplyScalar(sc); // rotate, then translate (the dual part)
+    const cx = ry * _p.z - rz * _p.y + rw * _p.x, cy = rz * _p.x - rx * _p.z + rw * _p.y, cz = rx * _p.y - ry * _p.x + rw * _p.z;
+    _p.x += 2 * (ry * cz - rz * cy); _p.y += 2 * (rz * cx - rx * cz); _p.z += 2 * (rx * cy - ry * cx);
+    _p.x += 2 * (rw * dx - dw * rx + ry * dz - rz * dy); _p.y += 2 * (rw * dy - dw * ry + rz * dx - rx * dz); _p.z += 2 * (rw * dz - dw * rz + rx * dy - ry * dx);
+    return full ? target.copy(_p) : target.copy(_lin).lerp(_p, mix * DQS_MIX);
+  };
+}
+
+/* ------------------------------------------------------------------ *
  * Exercise motions
  * Each pose is a set of 3D joint positions (metres, Y up). Only the
  * directions between joints are used, so any character size works.
@@ -505,6 +587,22 @@ export class Rig {
     }
     this.J = J;
     // toes: the ball of each foot bends when the heel lifts, so the toes stay flat on the floor
+    // skinning zones: dual quaternions everywhere but around the hips and ankles, where they bulge; easing in down the thigh (from about 45% of its
+    // length to 80%, so the knee is fully covered) and up from the foot
+    if (DQS_MIX > 0 && F.upLegL && F.upLegR && F.lowLegL && F.footL && F.footR && F.handL && F.handR) {
+      const v = new THREE.Vector3(), bi = new THREE.Matrix4();
+      model.traverse(o => { if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return; o.userData.rig = this;
+        const sk = o.skeleton, at = b => { const i = sk.bones.indexOf(b); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(bi.copy(sk.boneInverses[i]).invert()); }; // a joint where the skin was bound to it
+        const hips = [at(F.upLegL), at(F.upLegR)].filter(Boolean), ankles = [at(F.footL), at(F.footR)].filter(Boolean), knees = [at(F.lowLegL), at(F.lowLegR)].filter(Boolean), wrists = [at(F.handL), at(F.handR)].filter(Boolean), knee = at(F.lowLegL), pos = o.geometry.attributes.position, n = pos.count, m = new Float32Array(n).fill(1);
+        if (hips.length && knee) { const L = hips[0].distanceTo(knee);
+          const ease = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+          for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix);
+            const dh = Math.min(...hips.map(h => v.distanceTo(h))) / L, da = ankles.length ? Math.min(...ankles.map(h => v.distanceTo(h))) / L : 9;
+            const dk = knees.length ? Math.min(...knees.map(h => v.distanceTo(h))) / L : 9; // a deep knee bend rounds the kneecap out a few cm: linear there
+            const dw = wrists.length ? Math.min(...wrists.map(h => v.distanceTo(h))) / L : 9; // a hand bent back flat on the floor bulges the same way (the forearm's twist is at the elbow, not here)
+            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * ease(dk, .2, .42) * ease(dw, .12, .3); } } // the whole foot, toes included, stays linear
+        o.geometry.setAttribute('dqsMix', new THREE.BufferAttribute(m, 1)); });
+    }
     this.toes = {};
     for (const s of ['L', 'R']) { const foot = F['foot' + s]; if (!foot) continue;
       const ball = foot.children.find(c => c.isBone && /ball|toe/i.test(c.name) && !/leaf|end/i.test(c.name)), leaf = ball && farthestChild(ball); if (!leaf) continue;
@@ -620,8 +718,9 @@ export class Rig {
       for (const g of this.fingers[s]) { const deg = g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
   }
-  reset() { this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
+  reset() { this.poseVer = (this.poseVer || 0) + 1; this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
   apply(p) {
+    this.poseVer = (this.poseVer || 0) + 1;
     if (!this.ok) return;
     this.holder.position.set(0, 0, 0); this.reset(); this.holder.updateMatrixWorld(true);
     const plant = p.plant || {};
