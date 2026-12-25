@@ -600,7 +600,7 @@ export class Rig {
             const dh = Math.min(...hips.map(h => v.distanceTo(h))) / L, da = ankles.length ? Math.min(...ankles.map(h => v.distanceTo(h))) / L : 9;
             const dk = knees.length ? Math.min(...knees.map(h => v.distanceTo(h))) / L : 9; // a deep knee bend rounds the kneecap out a few cm: linear there
             const dw = wrists.length ? Math.min(...wrists.map(h => v.distanceTo(h))) / L : 9; // a hand bent back flat on the floor bulges the same way (the forearm's twist is at the elbow, not here)
-            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * ease(dk, .12, .3) * ease(dw, .12, .3); } } // the whole foot, toes included, stays linear
+            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * ease(dk, .2, .42) * ease(dw, .12, .3); } } // the whole foot, toes included, stays linear
         o.geometry.setAttribute('dqsMix', new THREE.BufferAttribute(m, 1)); });
     }
     this.toes = {};
