@@ -120,7 +120,7 @@ export default {
     contact: FEET, touch: ['handL-handR', 'handL-foreArmR', 'handR-upArmL', 'foreArmR-upArmL', 'handR-foreArmL', 'foreArmR-foreArmL', 'upArmL-torso', 'foreArmL-torso', 'handL-torso', 'foreArmR-torso'], keys: hold(stand, xbHold, .5, 2.0, 6.0, 1.5) },
   'soleus-wall-stretch': { ...base, view: 'side', side: 'R', name: 'Bent-knee soleus wall stretch', cue: 'Back heel glued down; bend that knee toward the wall until the low calf pulls.', thumbT: 4.0, hands: 'flat', pin: ['wL', 'wR'],
     contact: FEET, props: [{ type: 'wall', side: 'front', on: ['handL', 'handR'] }], keys: hold(ssOff, ssOn, .6, 2.4, 6.4) },
-  'wall-t-spine-extension': { ...base, view: 'side', name: 'Wall thoracic extension', cue: 'Hands on the wall, hips back; let the upper back melt down, low back neutral.', thumbT: 5.0, hands: 'flat', pin: ['wL', 'wR'],
+  'wall-t-spine-extension': { flow: false, ...base, view: 'side', name: 'Wall thoracic extension', cue: 'Hands on the wall, hips back; let the upper back melt down, low back neutral.', thumbT: 5.0, hands: 'flat', pin: ['wL', 'wR'],
     contact: FEET, props: [{ type: 'wall', side: 'front', t: 2.2, on: ['handL', 'handR'] }], keys: [[0, teUp], [.5, teUp], [2.2, teMid], [3.0, teDeep], [7.0, teDeep], [8.0, teMid], [9.6, teUp]] },
   'wall-windmill': { ...base, view: 'front', frontDir: V(.75, .25, .65), side: 'R', name: 'Half-kneeling wall windmill', cue: 'Hips square; sweep the hand over the wall in a wide arc, eyes on the fingers.', thumbT: 5.3,
     hands: { L: 'flat', R: 'flat' }, contact: ['shinR', 'footR', 'footL'], touch: ['handL-thighL', 'foreArmL-thighL', 'handL-shinL', 'foreArmL-shinL'],

@@ -331,10 +331,11 @@ export function retime(ex) {
 }
 // Strokes: consecutive moving segments that keep going the same way (the halves of a curl, the step and drop of a lunge, the points of a
 // circle) play as one stroke, with one speed curve across them, instead of stopping at every key. A stroke ends at a hold, where the motion
-// turns back or sharply (over about 70°), or where a lift turns into a lowering.
+// turns back or sharply (over about 70°), or where a lift turns into a lowering. Clips with flow: false stop at every key
+// (steps of the hands or along a wall, and a few whose clean-up is tuned to it).
 const JOINT = /^(P|M|C|H|[sewfhkat][LR])$/;
 function strokes(ex) {
-  const K = ex.keys; if (!K || K.length < 2) return ex;
+  const K = ex.keys; if (!K || K.length < 2 || ex.flow === false) return ex;
   const moving = i => K[i + 1][1] !== K[i][1], kind = i => { const m = K[i + 1][2]; return m && m.shape ? (m.shape === SHAPE.up ? 'up' : 'down') : ''; };
   const disp = i => { const a = K[i][1], b = K[i + 1][1], d = {}; for (const k in a) if (JOINT.test(k) && b[k]) d[k] = b[k].clone().sub(a[k]); return d; };
   const goesOn = i => { const d1 = disp(i), d2 = disp(i + 1); let dot = 0, n1 = 0, n2 = 0; for (const k in d1) if (d2[k]) { dot += d1[k].dot(d2[k]); n1 += d1[k].lengthSq(); n2 += d2[k].lengthSq(); }

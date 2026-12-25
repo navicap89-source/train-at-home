@@ -127,10 +127,6 @@ const mkDownArms = { eL: V(.3, .25, -.3), wL: V(.5, .06, -.32), fL: V(.6, .05, -
 const mkDown = { ...PR, C: V(.5, .17, 0), H: V(.71, .15, 0), sL: V(.47, .16, -.18), sR: V(.47, .16, .18), ...mkDownArms, ...PALMS_DOWN }; // the chest rests on the mat
 const mkUpB = body(V(.415, .39, 0), unit(34), .1, 20); mkUpB.P = PR.P.clone(); mkUpB.hL = PR.hL.clone(); mkUpB.hR = PR.hR.clone();
 const mkUp = { ...PR, ...mkUpB, ...arm(mkUpB, 'L', V(.5, .06, -.3), V(-1, .3, -.5)), ...arm(mkUpB, 'R', V(.5, .06, .3), V(-1, .3, .5)), fL: V(.6, .05, -.29), fR: V(.6, .05, .29), ...PALMS_DOWN };
-// most of the way up: the spine can't follow the chest's straight path exactly, so the real shoulders ride a little high there and the hands with them;
-// this pose sets the hands (and elbows, half as much) lower to keep them on the mat
-const mkMid = (() => { const o = {}; for (const k in mkUp) o[k] = mkDown[k] ? mkDown[k].clone().lerp(mkUp[k], .6) : mkUp[k].clone();
-  for (const k of ['wL', 'wR', 'fL', 'fR']) o[k].y -= .03; for (const k of ['eL', 'eR']) o[k].y -= .015; return o; })();
 // crocodile breathing: forehead on the backs of the hands, elbows wide; the belly and low back swell with each breath in
 const croc = { ...PR, H: V(.71, .19, 0), eL: V(.66, .05, -.33), wL: V(.76, .09, -.1), fL: V(.8, .09, -.01), eR: V(.66, .05, .33), wR: V(.76, .08, .1), fR: V(.8, .08, .01), ...pal(V(0, 1, 0), V(0, 1, 0)) };
 const crocIn = pose(croc, { P: croc.P.clone().add(V(0, .012, 0)), hL: croc.hL.clone().add(V(0, .012, 0)), hR: croc.hR.clone().add(V(0, .012, 0)), C: croc.C.clone().add(V(0, .006, 0)) });
@@ -174,9 +170,9 @@ export default {
     keys: [[0, scDown], [.4, scDown], [1.2, scUp], [3.2, scUp], [4.0, scDown]] },
   'sphinx-pose': { ...base, limits: { hip: [-45, 150] }, // the back arches; the check reads it at the hip name: 'Sphinx pose', cue: 'Elbows under the shoulders, hips heavy; breathe slowly.', thumbT: 1.0, contact: ['foreArmL', 'foreArmR', ...FEET], hands: 'flat',
     keys: [[0, sph], [2.5, sphIn], [5, sph]] },
-  'mckenzie-press-up': { ...base, bendArms: true, view: 'side', limits: { hip: [-60, 150] }, // the back arches; the check reads it at the hip
+  'mckenzie-press-up': { tempo: false, flow: false, ...base, bendArms: true, view: 'side', limits: { hip: [-60, 150] }, // the back arches; the check reads it at the hip
     name: 'McKenzie press-up', cue: 'Pelvis stays down; press up only as far as feels calm.', thumbT: 1.8, contact: [...HANDS, ...FEET], hands: 'flat',
-    keys: [[0, mkDown], [.4, mkDown], [1.12, mkMid], [1.6, mkUp], [2.2, mkUp], [2.8, mkMid], [3.6, mkDown]] },
+    keys: loop(mkDown, mkUp, .4, 1.6, 2.2, 3.6) },
   'crocodile-breathing': { ...base, name: 'Crocodile breathing', cue: 'Forehead on the hands; breathe into the belly and low back.', thumbT: 2.5, contact: ['torso', ...FEET], hands: 'relax',
     touch: ['head-handL', 'head-handR', 'handL-handR'], keys: [[0, croc], [2.5, crocIn], [3.0, crocIn], [6.0, croc]] },
 };
