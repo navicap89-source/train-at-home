@@ -88,13 +88,13 @@ if (DQS_MIX > 0) {
       if (!R0) R0 = o.r; const ww = R0.dot(o.r) < 0 ? -w : w;
       rx += ww * o.r.x; ry += ww * o.r.y; rz += ww * o.r.z; rw += ww * o.r.w; dx += ww * o.d.x; dy += ww * o.d.y; dz += ww * o.d.z; dw += ww * o.d.w; sc += w * o.s; }
     if (!R0) return lin.call(this, index, target);
-    _lin.copy(target); lin.call(this, index, _lin);
+    const full = mix * DQS_MIX >= 1; if (!full) { _lin.copy(target); lin.call(this, index, _lin); }
     const n = Math.hypot(rx, ry, rz, rw); rx /= n; ry /= n; rz /= n; rw /= n; dx /= n; dy /= n; dz /= n; dw /= n; sc /= wsum;
     _p.copy(target).multiplyScalar(sc); // rotate, then translate (the dual part)
     const cx = ry * _p.z - rz * _p.y + rw * _p.x, cy = rz * _p.x - rx * _p.z + rw * _p.y, cz = rx * _p.y - ry * _p.x + rw * _p.z;
     _p.x += 2 * (ry * cz - rz * cy); _p.y += 2 * (rz * cx - rx * cz); _p.z += 2 * (rx * cy - ry * cx);
     _p.x += 2 * (rw * dx - dw * rx + ry * dz - rz * dy); _p.y += 2 * (rw * dy - dw * ry + rz * dx - rx * dz); _p.z += 2 * (rw * dz - dw * rz + rx * dy - ry * dx);
-    return target.copy(_lin).lerp(_p, mix * DQS_MIX);
+    return full ? target.copy(_p) : target.copy(_lin).lerp(_p, mix * DQS_MIX);
   };
 }
 
@@ -588,7 +588,7 @@ export class Rig {
     this.J = J;
     // toes: the ball of each foot bends when the heel lifts, so the toes stay flat on the floor
     // skinning zones: dual quaternions everywhere but around the hips and ankles, where they bulge; easing in down the thigh (from about 45% of its
-    // length to 80%, so the knee is fully covered) and up from the ankle
+    // length to 80%, so the knee is fully covered) and up from the foot
     if (DQS_MIX > 0 && F.upLegL && F.upLegR && F.lowLegL && F.footL && F.footR) {
       const v = new THREE.Vector3(), bi = new THREE.Matrix4();
       model.traverse(o => { if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return; o.userData.rig = this;
@@ -598,7 +598,7 @@ export class Rig {
           const ease = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
           for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix);
             const dh = Math.min(...hips.map(h => v.distanceTo(h))) / L, da = ankles.length ? Math.min(...ankles.map(h => v.distanceTo(h))) / L : 9;
-            m[i] = ease(dh, .45, .8) * ease(da, .25, .45); } }
+            m[i] = ease(dh, .45, .8) * ease(da, .5, .75); } } // the whole foot, toes included, stays linear
         o.geometry.setAttribute('dqsMix', new THREE.BufferAttribute(m, 1)); });
     }
     this.toes = {};
