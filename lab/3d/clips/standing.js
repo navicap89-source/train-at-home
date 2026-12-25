@@ -161,7 +161,7 @@ export default {
     keys: loop(slTop, slBottom, .4, 2.3, 2.8, 4.6) },
   'good-morning': { ...base, view: 'side', name: 'Good morning', cue: 'Soft knees, hips back until the hamstrings pull; squeeze up.', thumbT: 2.2, contact: FEET, hands: 'relax',
     touch: ['head-handL', 'head-handR', 'head-foreArmL', 'head-foreArmR'], keys: loop(gmTop, gmBottom, .4, 2.0, 2.4, 3.8) },
-  'kettlebell-swing': { ...base, view: 'side', name: 'Kettlebell swing', cue: 'Hike it back, snap the hips; the bell floats, arms just guide it.', thumbT: .65, contact: FEET, hands: 'grip',
+  'kettlebell-swing': { tempo: false, ...base, view: 'side', name: 'Kettlebell swing', cue: 'Hike it back, snap the hips; the bell floats, arms just guide it.', thumbT: .65, contact: FEET, hands: 'grip',
     props: [{ type: 'kb', hand: 'both' }], touch: ['handL-handR', 'foreArmL-foreArmR', 'foreArmL-handR', 'handL-foreArmR', 'foreArmL-thighL', 'foreArmR-thighR', 'handL-thighL', 'handR-thighR'],
     keys: [[0, swHike], [.55, swTop], [.75, swTop], [1.3, swHike]] },
   /* lunges */

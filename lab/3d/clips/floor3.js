@@ -92,10 +92,10 @@ export default {
       'foreArmL-upArmR', 'handL-upArmR', 'upArmL-handR', 'upArmL-foreArmR'], // the reaching arm brushes past the planted one
     props: [{ type: 'db', drag: [[1.0, 2.6, 'L'], [4.2, 5.8, 'R']] }],
     keys: [[0, fp], [.4, fp], [1.0, fpLReach], [1.3, fpLReach], [2.3, fpLDrag], [2.6, fpLDrag], [3.2, fp], [3.6, fp], [4.2, fpRReach], [4.5, fpRReach], [5.5, fpRDrag], [5.8, fpRDrag], [6.4, fp], [6.8, fp]] },
-  'inchworm-to-plank': { ...base, view: 'side', name: 'Inchworm to plank', cue: 'Fold down, knees soft; walk the hands out to a plank, then back.', thumbT: 5.5, contact: FEET, slideOk: FEET, hands: 'flat', // the heels roll up as the hands walk out
+  'inchworm-to-plank': { flow: false, tempo: false, ...base, view: 'side', name: 'Inchworm to plank', cue: 'Fold down, knees soft; walk the hands out to a plank, then back.', thumbT: 5.5, contact: FEET, slideOk: FEET, hands: 'flat', // the heels roll up as the hands walk out
     limits: { hip: [-30, 165] }, keys: IW },
   // drawn with the left foot forward, played with the right (mirrored), so the usual camera sees the front leg and the arm opening
-  'worlds-greatest-stretch': { ...base, side: 'R', name: 'World\u2019s greatest stretch', cue: 'Long lunge, elbow to the instep, open the arm to the ceiling, hips back.', thumbT: 7.5, contact: ['footL'], slideOk: ['footL'], hands: 'flat',
+  'worlds-greatest-stretch': { tempo: false, ...base, side: 'R', name: 'World\u2019s greatest stretch', cue: 'Long lunge, elbow to the instep, open the arm to the ceiling, hips back.', thumbT: 7.5, contact: ['footL'], slideOk: ['footL'], hands: 'flat',
     touch: ['torso-thighR', 'upArmR-thighR', 'foreArmR-shinR', 'handR-footR', 'foreArmR-thighR', 'handR-thighR', 'handR-shinR', 'upArmR-shinR', 'torso-shinR', 'torso-foreArmR', 'head-foreArmR'],
     limits: { hip: [-180, 180] }, // the front hip folds right up, the chest beside the thigh; the bend measure wraps past 180°
     keys: WG.map(([t, p]) => [t, mirror(p)]) },

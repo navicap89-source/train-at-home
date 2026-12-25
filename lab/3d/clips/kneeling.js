@@ -121,10 +121,10 @@ const sitBack = { ...tallKneel, ...leg('L', V(-.39, .28, -.1), V(0, .08, -.1), V
 
 export default {
   /* on hands and knees */
-  'fire-hydrant-circle': { ...base, name: 'Fire hydrant hip circle', cue: 'Knee out to the side, draw slow circles, back still.', thumbT: 2.8, side: 'R', hands: 'flat',
+  'fire-hydrant-circle': { flow: false, ...base, name: 'Fire hydrant hip circle', cue: 'Knee out to the side, draw slow circles, back still.', thumbT: 2.8, side: 'R', hands: 'flat',
     contact: ['shinL', 'footL', 'handL', 'handR'],
     keys: [[0, table], [.4, table], [1.3, hydOut], [2.1, hydFwd], [2.9, hydUp], [3.7, hydBack], [4.5, hydOut], [5.3, hydBack], [6.1, hydUp], [6.9, hydFwd], [7.7, hydOut], [8.6, table]] },
-  'adductor-rock-back': { ...base, name: 'Adductor rock-back', cue: 'Leg long to the side, foot flat; rock the hips back.', thumbT: 2.6, side: 'R', hands: 'flat',
+  'adductor-rock-back': { tempo: false, ...base, name: 'Adductor rock-back', cue: 'Leg long to the side, foot flat; rock the hips back.', thumbT: 2.6, side: 'R', hands: 'flat',
     contact: ['shinL', 'footL', 'footR', 'handL', 'handR'], limits: { hip: [-30, 165] },
     keys: [[0, addBase], [.5, addBase], [2.2, addBack], [3.2, addBack], [4.9, addBase]] },
   'thread-the-needle': { ...base, name: 'Thread the needle', cue: 'Slide the arm under, rest the shoulder and head, hips stay over the knees.', thumbT: 4.0, side: 'R', hands: { L: 'flat', R: 'relax' },
