@@ -82,8 +82,8 @@ const kbRackTop = mk(sqTopB, SQ, kbRack(sqTopB, 0), { pL: V(0, 0, 1), pR: V(-1, 
 const DL = { ...flat('L', 0, -.2, 12), ...flat('R', 0, .2, 12) };
 const dlTopB = trunk(V(0, .97, 0), 0), dlBotB = trunk(V(-.3, .56, 0), 62, 40);
 const bellHands = (b, x, y) => both(b, V(x, y, -.045), V(x, y, .045), V(-1, 0, -.4), V(-1, 0, .4), V(0, -1, 0));
-// overhand on the bell's handle: palms toward the body, knuckles forward, the hands side by side
-const kbDlTop = mk(dlTopB, DL, bellHands(dlTopB, .15, .76), PALMS_BACK, .3), kbDlBottom = mk(dlBotB, DL, bellHands(dlBotB, .1, .25), PALMS_BACK, .3);
+// overhand on the bell's handle: palms toward the body, knuckles forward, the hands side by side; at the top the arms angle forward a little so the bell clears the thighs
+const kbDlTop = mk(dlTopB, DL, bellHands(dlTopB, .22, .76), PALMS_BACK, .3), kbDlBottom = mk(dlBotB, DL, bellHands(dlBotB, .1, .25), PALMS_BACK, .3);
 // sumo: wide stance, toes out, knees pushed out over the toes, chest higher
 const SUMO = { ...flat('L', 0, -.34, 30), ...flat('R', 0, .34, 30) };
 const suTopB = trunk(V(0, .93, 0), 0), suBotB = trunk(V(-.12, .44, 0), 36, 25);
