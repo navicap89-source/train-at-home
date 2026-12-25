@@ -876,7 +876,7 @@ export class Rig {
     for (const { mesh, idx, reg } of this.floorPts) idx.forEach((i, n) => { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const r = reg[n], c = out[r]; if (!c || v.y < c.y) out[r] = v.clone(); });
     return out;
   }
-  shapeHands(p) { // each finger's curl (index, middle, ring, little) and the thumb's, in degrees at the middle joints
+  shapeHands() { // each finger's curl (index, middle, ring, little) and the thumb's, in degrees at the middle joints
     // flat: palm on the floor; relax: soft curl, more toward the little finger; grip: round a handle or a shin; fist;
     // pinch: thumb and first two fingers holding something small; point: index straight
     const A = { flat: [[3, 3, 3, 3], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
@@ -884,7 +884,8 @@ export class Rig {
     for (const s of ['L', 'R']) { const k = this.hands[s], [f, t] = A[k] || A.relax;
       // flat under an upright forearm (hands and knees, a push-up): the thumb's base turns back out of its resting curl, so the thumb
       // lies on the floor beside the fingers instead of hanging under the palm. Elsewhere (a reach, hands on a wall) it stays as it was.
-      const e = p && p['e' + s], w = p && p['w' + s], up = e && w ? THREE.MathUtils.clamp(((e.y - w.y) / e.distanceTo(w) - .92) / .05, 0, 1) : 0;
+      // Set once per move (Stage.prepare), so the floor clean-up measures the same hand all the way through.
+      const up = this.thumbFlat && this.thumbFlat[s] ? 1 : 0;
       const G = this.hands[s] === 'grip' && this.holding && this.holding[s] && this.grips && this.grips[s][this.holding[s]];
       for (const g of this.fingers[s]) { const deg = G && G.deg[g.name] ? G.deg[g.name][g.n - 1] : g.thumb ? (k === 'flat' && g.n === 1 ? t * .4 * (1 - up) - 30 * up : t * (g.n === 1 ? .4 : 1)) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
@@ -974,7 +975,7 @@ export class Rig {
       const ang = f0.angleTo(g), qG = new THREE.Quaternion().slerp(full, ang > 0 ? Math.min(1, 55 * Math.PI / 180 / ang) : 0);
       const wq = qG.multiply(head.getWorldQuaternion(new THREE.Quaternion())); head.parent.getWorldQuaternion(_q); head.quaternion.copy(_q.invert().multiply(wq)); head.updateMatrixWorld(true);
     }
-    if (this.fingers) { this.shapeHands(p); this.model.updateMatrixWorld(true); }
+    if (this.fingers) { this.shapeHands(); this.model.updateMatrixWorld(true); }
   }
 }
 
@@ -1166,6 +1167,11 @@ export class Stage {
     const rig = this.rig; if (!rig || !this.ex) return;
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
     const h0 = this.ex.hands; rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: 'relax', R: 'relax', ...(h0 || {}) }; // before the clean-up, which measures the hands
+    rig.thumbFlat = { L: false, R: false }; // a flat hand's thumb lies flat when the forearm stands upright over it at every key where that hand is down
+    for (const s of ['L', 'R']) if (rig.hands[s] === 'flat') { let n = 0, ok = true;
+      for (const [t] of this.ex.keys) { const q = fitPose(poseAt(this.ex, t), rig.dims, this.ex.pin, this.ex.bendArms), e = q['e' + s], w = q['w' + s];
+        if (!e || !w || w.y >= LOW) continue; n++; if ((e.y - w.y) / e.distanceTo(w) < .92) { ok = false; break; } }
+      rig.thumbFlat[s] = ok && n > 0; }
     { const H = rig.holding = { L: null, R: null }, e = this.ex; // which handle each hand closes round (its fingers then wrap that handle)
       if (e.db === true) H.L = H.R = 'db'; else if (e.db === 'L' || e.db === 'R') H[e.db] = 'db';
       for (const pr of e.props || []) { const hs = pr.hand === 'both' ? ['L', 'R'] : [pr.hand || 'R'];
