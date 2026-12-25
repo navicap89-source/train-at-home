@@ -429,11 +429,18 @@ export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the 
     shift(['C', 'H', 'sL', 'sR'], dy); if (p.M) p.M.y += dy / 2;
     for (const s of ['L', 'R']) if (!low('w' + s)) shift(['e' + s, 'w' + s, 'f' + s], dy);
   }
+  // the body's own shoulders sit wider than the clip's: hands brought together (one weight in both hands, hands clasped) stay where
+  // the clip put them, the arms reaching in from the real shoulders; hands held well apart keep their arm angles, as before
+  const acr = p.sL.clone().sub(p.sR), widen = D.shW ? Math.max(0, (D.shW - acr.length()) / 2) : 0; acr.normalize();
+  const gap0 = p0.wL && p0.wR ? p0.wL.distanceTo(p0.wR) * sc : 1, keep = 1 - THREE.MathUtils.clamp((gap0 - .2) / .2, 0, 1);
   for (const s of ['L', 'R']) {
     const sh = p['s' + s], e = p['e' + s], w = p['w' + s], fw = p['f' + s].clone().sub(w);
     if (onElbow(s)) { const nw = e.clone().add(dirTo(e, w).multiplyScalar(D.foreArm)); p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
     else if (low('w' + s)) p['e' + s] = ik2(sh, w, D.upArm, D.foreArm, e);
-    else { const ne = sh.clone().add(dirTo(sh, e).multiplyScalar(D.upArm)), nw = ne.clone().add(dirTo(e, w).multiplyScalar(D.foreArm)); p['e' + s] = ne; p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
+    else { let ne = sh.clone().add(dirTo(sh, e).multiplyScalar(D.upArm)), nw = ne.clone().add(dirTo(e, w).multiplyScalar(D.foreArm));
+      if (widen > .002 && keep > 0) { const out = acr.clone().multiplyScalar(s === 'L' ? widen : -widen), sh2 = sh.clone().add(out), tw = nw.clone().addScaledVector(out, 1 - keep);
+        ne = ik2(sh2, tw, D.upArm, D.foreArm, ne.clone().add(out)); nw = tw; p['s' + s] = sh2; }
+      p['e' + s] = ne; p['w' + s] = nw; p['f' + s] = nw.clone().add(fw); }
   }
   // hands planted on the floor, a wall or a seat: the collarbones must not drag them off it (see Rig.apply)
   const pl = s => low('e' + s) ? 'elbow' : low('w' + s) ? 'hand' : ''; // forearm planted (side plank, forearms on a wall) or only the hand
@@ -706,7 +713,7 @@ export class Rig {
     const len = (a, b) => a && b ? wpos(a).distanceTo(wpos(b)) : 0, jt = o => { const j = J.find(x => x.obj === o); return j && j.tip; };
     const avg = (a, b) => (a + b) / 2 || a || b;
     this.dims = { thigh: avg(len(F.upLegL, F.lowLegL), len(F.upLegR, F.lowLegR)), shin: avg(len(F.lowLegL, jt(F.lowLegL)), len(F.lowLegR, jt(F.lowLegR))),
-      upArm: avg(len(F.upArmL, F.lowArmL), len(F.upArmR, F.lowArmR)), foreArm: avg(len(F.lowArmL, jt(F.lowArmL)), len(F.lowArmR, jt(F.lowArmR))) };
+      upArm: avg(len(F.upArmL, F.lowArmL), len(F.upArmR, F.lowArmR)), foreArm: avg(len(F.lowArmL, jt(F.lowArmL)), len(F.lowArmR, jt(F.lowArmR))), shW: len(F.upArmL, F.upArmR) };
     // palm direction: from the index and little/ring/middle finger bones, if the hand has them
     for (const s of ['L', 'R']) {
       const la = F['lowArm' + s], j = J.find(x => x.obj === la); if (!j || !j.restDir) continue;
