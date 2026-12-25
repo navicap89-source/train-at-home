@@ -1111,7 +1111,7 @@ export class Stage {
     { const H = rig.holding = { L: null, R: null }, e = this.ex; // which handle each hand closes round (its fingers then wrap that handle)
       if (e.db === true) H.L = H.R = 'db'; else if (e.db === 'L' || e.db === 'R') H[e.db] = 'db';
       for (const pr of e.props || []) { const hs = pr.hand === 'both' ? ['L', 'R'] : [pr.hand || 'R'];
-        if (pr.type === 'bar') H.L = H.R = 'bar'; else if (pr.type === 'kb' && pr.hold !== 'goblet' && pr.hold !== 'pinch') hs.forEach(h => H[h] = 'kb'); } }
+        if (pr.type === 'bar') H.L = H.R = 'bar'; else if (pr.type === 'kb' && pr.hold !== 'pinch') hs.forEach(h => H[h] = 'kb'); } }
     const ex = this.run = rig.ok ? this.pinToMat(this.ex) : this.ex; // the clip as played on this body
     this.dur = ex.keys[ex.keys.length - 1][0];
     if (rig.dumbbells) rig.dumbbells.forEach(d => d.visible = ex.db === true || ex.db === d.userData.side); // db: true for both hands, 'L' or 'R' for one
@@ -1290,13 +1290,13 @@ export class Stage {
         const fore = A.fore.clone().add(B.fore).normalize(), across = B.c.clone().sub(A.c).normalize();
         P.obj.position.copy(A.c).add(B.c).multiplyScalar(.5); P.obj.quaternion.copy(frameQ(fore.sub(across.clone().multiplyScalar(fore.dot(across))).normalize(), across));
       } else if (P.type === 'kb' || P.type === 'db') {
-        const two = P.hand === 'both', ty = P.type === 'kb' && P.hold !== 'goblet' ? 'kb' : 'db', A = palm(two ? 'L' : P.hand || 'R', ty), B = two ? palm('R', ty) : null; if (!A) continue;
+        const two = P.hand === 'both', ty = P.type === 'kb' ? 'kb' : 'db', A = palm(two ? 'L' : P.hand || 'R', ty), B = two ? palm('R', ty) : null; if (!A) continue;
         const c = B ? A.c.clone().add(B.c).multiplyScalar(.5) : A.c, fore = B ? A.fore.clone().add(B.fore).normalize() : A.fore;
         let across = B && B.c.distanceTo(A.c) > .03 * s ? B.c.clone().sub(A.c).normalize() : A.across.clone();
         across.sub(fore.clone().multiplyScalar(across.dot(fore))).normalize();
         P.obj.position.copy(c);
         const up = V(0, 1, 0), flat = across.clone().setY(0).normalize();
-        if (P.hold === 'goblet' && P.type === 'kb') P.obj.quaternion.copy(frameQ(flat, up)); // by the horns, the bell hangs straight down against the chest
+        if (P.hold === 'goblet' && P.type === 'kb') { P.obj.quaternion.copy(frameQ(flat, up)); P.obj.position.addScaledVector(up, .055 * s); } // by the horns: the palms on the middle of the two sides of the handle, the bell upright against the chest
         else if (P.hold === 'goblet') { P.obj.quaternion.copy(frameQ(flat, up)); P.obj.position.addScaledVector(up, -.1 * s); } // upright, the top end cupped in the hands
         else if (P.hold === 'rack') { const back = across.clone().cross(fore).normalize().multiplyScalar(P.flip ? -1 : 1); P.obj.quaternion.copy(frameQ(across, fore)); P.obj.position.addScaledVector(back, .05 * s); } // the bell rests on the back of the forearm
         else if (P.hold === 'pinch') { P.obj.quaternion.copy(frameQ(across, fore)); P.obj.position.copy(wpos(F['hand' + (P.hand || 'R')])).addScaledVector(fore, .19 * s); } // hanging from the fingertips by its top end

@@ -52,6 +52,12 @@ const both = (b, wl, wr, pl, pr, fd) => ({ ...arm(b, 'L', wl, pl, fd), ...arm(b,
 const hang = (b, dx = .03, dz = -.06) => both(b, b.sL.clone().add(V(dx, -.5, .02 + dz)), b.sR.clone().add(V(dx, -.5, -.02 - dz)), V(-1, 0, -.3), V(-1, 0, .3)); // beside the thighs
 const reach = b => both(b, b.sL.clone().add(V(.5, 0, .04)), b.sR.clone().add(V(.5, 0, -.04)), V(0, -1, -.3), V(0, -1, .3)); // straight forward
 // hands together in front of the chest (a goblet hold, or clasped)
+// a kettlebell held by its horns at the chest: palms facing, thumbs up, the fingers pointing forward round the two sides of the handle
+// (wrists about 20 cm apart, so the palms sit on the horns 15 cm apart); elbows down
+export function horns(b, lean, out = .13, down = .14) {
+  const d = dir(lean), fwd = V(d.y, -d.x, 0), g = b.C.clone().add(fwd.clone().multiplyScalar(out)).add(d.clone().multiplyScalar(-down));
+  return both(b, g.clone().add(V(0, 0, -.1)), g.clone().add(V(0, 0, .1)), V(0, -1, -.6), V(0, -1, .6), fwd);
+}
 function chest(b, lean, gap = .05, out = .14, down = .14) {
   const d = dir(lean), fwd = V(d.y, -d.x, 0), g = b.C.clone().add(fwd.multiplyScalar(out)).add(d.clone().multiplyScalar(-down));
   return both(b, g.clone().add(V(0, 0, -gap)), g.clone().add(V(0, 0, gap)), V(0, -1, -.6), V(0, -1, .6), d);
@@ -67,6 +73,7 @@ const clasp = b => chest(b, b === sqBotB ? 38 : 0, .03, .16, .12);
 const tempoTop = mk(sqTopB, SQ, clasp(sqTopB)), tempoBottom = mk(sqBotB, SQ, clasp(sqBotB));
 // goblet: the bell (or the top end of a dumbbell) at the breastbone, elbows down; at the bottom the elbows sit inside the knees
 const gobTop = mk(sqTopB, SQ, chest(sqTopB, 0, .06, .13, .14)), gobBottom = mk(sqBotB, SQ, chest(sqBotB, 38, .06, .13, .14));
+const kbGobTop = mk(sqTopB, SQ, horns(sqTopB, 0), PALMS_IN), kbGobBottom = mk(sqBotB, SQ, horns(sqBotB, 38), PALMS_IN);
 // front rack: a dumbbell on each shoulder, elbows forward and high; the trunk stays more upright
 const frBotB = trunk(V(-.16, .52, 0), 26, 20);
 const rack = (b, lean) => { const d = dir(lean), fwd = V(d.y, -d.x, 0);
@@ -145,7 +152,7 @@ export default {
   'pause-squat': { ...base, name: 'Pause squat', cue: 'Weight at the chest; freeze at the bottom, then drive straight up.', thumbT: 3.2, contact: FEET, hands: 'grip',
     props: [{ type: 'db', hand: 'both', hold: 'goblet' }], touch: ['handL-handR', 'foreArmL-foreArmR', 'foreArmL-handR', 'handL-foreArmR'], keys: loop(gobTop, gobBottom, .4, 2.2, 4.2, 5.4) },
   'goblet-squat': { ...base, name: 'Goblet squat', cue: 'Bell tight to the chest, elbows inside the knees, torso tall.', thumbT: 2.2, contact: FEET, hands: 'grip',
-    props: [{ type: 'kb', hand: 'both', hold: 'goblet' }], touch: ['handL-handR', 'foreArmL-foreArmR', 'foreArmL-handR', 'handL-foreArmR'], keys: loop(gobTop, gobBottom, .4, 2.0, 2.4, 3.8) },
+    props: [{ type: 'kb', hand: 'both', hold: 'goblet' }], touch: ['handL-handR', 'foreArmL-foreArmR', 'foreArmL-handR', 'handL-foreArmR'], keys: loop(kbGobTop, kbGobBottom, .4, 2.0, 2.4, 3.8) },
   'dumbbell-front-squat': { ...base, name: 'Dumbbell front squat', cue: 'Dumbbells on the shoulders, elbows forward, sit down between the hips.', thumbT: 2.2, contact: FEET, hands: 'grip', db: true,
     keys: loop(frontTop, frontBottom, .4, 2.0, 2.4, 3.8) },
   'kettlebell-rack-squat': { ...base, name: 'Kettlebell rack squat', cue: 'Fist under the chin, wrist straight; don\u2019t lean toward the bell.', thumbT: 2.2, contact: FEET, hands: { L: 'relax', R: 'grip' }, side: 'R',
