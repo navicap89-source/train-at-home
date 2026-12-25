@@ -608,10 +608,13 @@ export function buildBand(s, color = 0x2e9b5f) {
 // a kettlebell (about 10 kg): the grip of the handle sits at the origin along X, the bell hangs toward -Y
 export function buildKettlebell(s) {
   const mat = clay() ? clayMat(PAL.coral, .5) : new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: .55, metalness: .25 }), g = new THREE.Group();
-  const r = .085 * s, hr = .05 * s;
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(hr, .011 * s, 10, 24, Math.PI), mat); handle.position.y = -hr; g.add(handle);
-  const bell = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat); bell.scale.y = .92; bell.position.y = -hr - r * .92; g.add(bell);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(r * .55, r * .55, .012 * s, 20), mat); foot.position.y = -hr - r * 1.8; g.add(foot);
+  // a 20 kg bell: the handle is wide enough for two hands side by side (about 15 cm across the top), its window about 6 cm tall;
+  // the origin is the middle of the handle's top, where the hands close
+  const r = .085 * s, hb = .14 * s;
+  const path = new THREE.CatmullRomCurve3([[-.07, -.096], [-.076, -.05], [-.064, -.014], [-.036, 0], [.036, 0], [.064, -.014], [.076, -.05], [.07, -.096]].map(([x, y]) => new THREE.Vector3(x * s, y * s, 0)));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, .011 * s, 10, false), mat));
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat); bell.scale.y = .92; bell.position.y = -hb; g.add(bell);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(r * .55, r * .55, .012 * s, 20), mat); foot.position.y = -hb - r * .92 + .004 * s; g.add(foot);
   return shadowed(g);
 }
 // one dumbbell for a two-hand hold: the handle runs along Y

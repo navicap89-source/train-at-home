@@ -56,7 +56,7 @@ function chest(b, lean, gap = .05, out = .14, down = .14) {
   const d = dir(lean), fwd = V(d.y, -d.x, 0), g = b.C.clone().add(fwd.multiplyScalar(out)).add(d.clone().multiplyScalar(-down));
   return both(b, g.clone().add(V(0, 0, -gap)), g.clone().add(V(0, 0, gap)), V(0, -1, -.6), V(0, -1, .6), d);
 }
-const PALMS_IN = { pL: V(0, 0, 1), pR: V(0, 0, -1) }, PALMS_DOWN = { pL: V(0, -1, 0), pR: V(0, -1, 0) };
+const PALMS_IN = { pL: V(0, 0, 1), pR: V(0, 0, -1) }, PALMS_BACK = { pL: V(-1, 0, 0), pR: V(-1, 0, 0) }, PALMS_DOWN = { pL: V(0, -1, 0), pR: V(0, -1, 0) };
 const mk = (b, f, arms, palms = PALMS_IN, out, pole) => ({ ...b, ...legs(b, f, out, pole), ...arms, ...palms });
 
 /* ---------- squats ---------- */
@@ -82,11 +82,12 @@ const kbRackTop = mk(sqTopB, SQ, kbRack(sqTopB, 0), { pL: V(0, 0, 1), pR: V(-1, 
 const DL = { ...flat('L', 0, -.2, 12), ...flat('R', 0, .2, 12) };
 const dlTopB = trunk(V(0, .97, 0), 0), dlBotB = trunk(V(-.3, .56, 0), 62, 40);
 const bellHands = (b, x, y) => both(b, V(x, y, -.045), V(x, y, .045), V(-1, 0, -.4), V(-1, 0, .4), V(0, -1, 0));
-const kbDlTop = mk(dlTopB, DL, bellHands(dlTopB, .15, .76), PALMS_IN, .3), kbDlBottom = mk(dlBotB, DL, bellHands(dlBotB, .1, .25), PALMS_IN, .3);
+// overhand on the bell's handle: palms toward the body, knuckles forward, the hands side by side
+const kbDlTop = mk(dlTopB, DL, bellHands(dlTopB, .15, .76), PALMS_BACK, .3), kbDlBottom = mk(dlBotB, DL, bellHands(dlBotB, .1, .25), PALMS_BACK, .3);
 // sumo: wide stance, toes out, knees pushed out over the toes, chest higher
 const SUMO = { ...flat('L', 0, -.34, 30), ...flat('R', 0, .34, 30) };
 const suTopB = trunk(V(0, .93, 0), 0), suBotB = trunk(V(-.12, .44, 0), 36, 25);
-const sumoTop = mk(suTopB, SUMO, bellHands(suTopB, .15, .74), PALMS_IN, .35), sumoBottom = mk(suBotB, SUMO, bellHands(suBotB, .06, .25), PALMS_IN, .35);
+const sumoTop = mk(suTopB, SUMO, bellHands(suTopB, .15, .74), PALMS_BACK, .35), sumoBottom = mk(suBotB, SUMO, bellHands(suBotB, .06, .25), PALMS_BACK, .35);
 // staggered-stance RDL: left foot flat in front, right foot back on its toes as a kickstand; a dumbbell in each hand
 const STAG = { ...flat('L', .06, -.1, 5), ...toes('R', -.24, .12) };
 const stTopB = trunk(V(-.04, .96, 0), 0), stBotB = trunk(V(-.2, .9, 0), 68, 40);
