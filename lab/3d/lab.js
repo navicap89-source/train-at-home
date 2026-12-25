@@ -876,12 +876,15 @@ export class Rig {
     for (const { mesh, idx, reg } of this.floorPts) idx.forEach((i, n) => { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const r = reg[n], c = out[r]; if (!c || v.y < c.y) out[r] = v.clone(); });
     return out;
   }
-  shapeHands() { // each finger's curl (index, middle, ring, little) and the thumb's, in degrees at the middle joints
+  shapeHands(p) { // each finger's curl (index, middle, ring, little) and the thumb's, in degrees at the middle joints
     // flat: palm on the floor; relax: soft curl, more toward the little finger; grip: round a handle or a shin; fist;
     // pinch: thumb and first two fingers holding something small; point: index straight
     const A = { flat: [[3, 3, 3, 3], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
     const I = { index: 0, middle: 1, ring: 2, pinky: 3 };
-    for (const s of ['L', 'R']) { const [f, t] = A[this.hands[s]] || A.relax;
+    for (const s of ['L', 'R']) { let k = this.hands[s];
+      // a relaxed hand that rests palm-down on the floor lies flat on it, fingers straight (as a real one does on hands and knees)
+      if (k === 'relax' && p && p['w' + s] && p['p' + s] && p['w' + s].y < LOW && p['p' + s].y < -.6) k = 'flat';
+      const [f, t] = A[k] || A.relax;
       const G = this.hands[s] === 'grip' && this.holding && this.holding[s] && this.grips && this.grips[s][this.holding[s]];
       for (const g of this.fingers[s]) { const deg = G && G.deg[g.name] ? G.deg[g.name][g.n - 1] : g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
@@ -971,7 +974,7 @@ export class Rig {
       const ang = f0.angleTo(g), qG = new THREE.Quaternion().slerp(full, ang > 0 ? Math.min(1, 55 * Math.PI / 180 / ang) : 0);
       const wq = qG.multiply(head.getWorldQuaternion(new THREE.Quaternion())); head.parent.getWorldQuaternion(_q); head.quaternion.copy(_q.invert().multiply(wq)); head.updateMatrixWorld(true);
     }
-    if (this.fingers) { this.shapeHands(); this.model.updateMatrixWorld(true); }
+    if (this.fingers) { this.shapeHands(p); this.model.updateMatrixWorld(true); }
   }
 }
 
@@ -1072,7 +1075,10 @@ export class Stage {
   }
   setBackground(c) {
     this.ground.material.color.set(c);
-    if (this.useRoom) { const h = {}; new THREE.Color(c).getHSL(h); this.mat.material.color.setHSL(h.h, this.look === 'clay' ? Math.min(.45, h.s + .2) : Math.min(.3, h.s + .1), this.look === 'clay' ? .7 : .6); } // mat takes the move's colour
+    if (this.useRoom) { const h = {}; new THREE.Color(c).getHSL(h);
+      // the mat takes the move's colour, unless that is the floor's own warm tone (peach, sand), where it would vanish: then sage
+      if (this.room && this.room.inside && Math.abs(h.h * 360 - 34) < 28) new THREE.Color(PAL.mat).getHSL(h);
+      this.mat.material.color.setHSL(h.h, this.look === 'clay' ? Math.min(.45, h.s + .2) : Math.min(.3, h.s + .1), this.look === 'clay' ? .7 : .6); }
     this.dirty = true;
   }
   // light the room for an hour of the day (0–24); null follows the clock
@@ -1381,6 +1387,9 @@ export class Stage {
     if (this.doorK) dir.z = Math.abs(dir.z) * this.doorK; // in the doorway: from the side of the arm on the frame
     const vf = THREE.MathUtils.degToRad(this.camera.fov) / 2, hf = Math.atan(Math.tan(vf) * this.camera.aspect);
     const dist = r / Math.sin(Math.min(vf, hf)) * .92 * (this.look === 'clay' ? (this.room && this.room.inside ? 1.1 : 1.3) : 1); // the clay diorama stands back a little, to show it
+    // a tall picture (desktop's half of the screen) has room to spare above and below: aim a little higher, so the figure sits
+    // lower and the room shows over it, rather than a band of bare floor under it
+    if (ins && v !== 'top' && this.camera.aspect < 1) c.y += Math.min(.25 * r, .3 * (dist * Math.tan(vf) - r));
     const to = c.clone().add(dir.multiplyScalar(dist));
     this.controls.minDistance = dist * .35; this.controls.maxDistance = dist * 2.5;
     if (instant) { this.camera.position.copy(to); this.controls.target.copy(c); this.controls.update(); this.camAnim = null; }
