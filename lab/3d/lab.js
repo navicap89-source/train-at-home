@@ -598,8 +598,8 @@ export class Rig {
           const ease = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
           for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix);
             const dh = Math.min(...hips.map(h => v.distanceTo(h))) / L, da = ankles.length ? Math.min(...ankles.map(h => v.distanceTo(h))) / L : 9;
-            const dk = knees.length ? Math.min(...knees.map(h => v.distanceTo(h))) / L : 9; // a deep knee bend rounds the kneecap out a few cm: half and half there
-            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * (.5 + .5 * ease(dk, .12, .3)); } } // the whole foot, toes included, stays linear
+            const dk = knees.length ? Math.min(...knees.map(h => v.distanceTo(h))) / L : 9; // a deep knee bend rounds the kneecap out a few cm: linear there
+            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * ease(dk, .12, .3); } } // the whole foot, toes included, stays linear
         o.geometry.setAttribute('dqsMix', new THREE.BufferAttribute(m, 1)); });
     }
     this.toes = {};
