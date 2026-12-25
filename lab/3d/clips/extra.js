@@ -133,7 +133,7 @@ export default {
   'overhead-block-reach': { ...base, name: 'Supine overhead block reach', cue: 'Low back quiet on the mat; lower the block behind the head, pause, breathe out.', thumbT: 3.2, hands: 'flat',
     props: [{ type: 'block', hold: 'hands' }], contact: ['torso', 'head', 'pelvis', 'footL', 'footR'], keys: [[0, obUp], [.4, obUp], [2.4, obLow], [4.4, obLow], [6.2, obUp]] },
   'couch-stretch': { ...base, steady: 'all', view: 'side', side: 'R', name: 'Couch stretch', cue: 'Tuck the tailbone first, then come upright only as far as is comfortable.', thumbT: 5.0, hands: 'flat', pin: ['aR', 'tR'],
-    limits: { hip: [-45, 150] }, contact: ['footL'], touch: ['handL-thighL', 'handR-thighL', 'handL-shinL', 'foreArmL-thighL', 'foreArmR-thighL', 'foreArmL-shinL', 'torso-foreArmR', 'torso-foreArmL'],
+    limits: { hip: [-45, 150] }, contact: ['footL'], touch: ['handL-thighL', 'handR-thighL', 'handL-shinL', 'handR-shinL', 'foreArmL-thighL', 'foreArmR-thighL', 'foreArmL-shinL', 'torso-foreArmR', 'torso-foreArmL'],
     props: [{ type: 'chair', on: ['footR'], back: 'x-', dx: -.08 }], keys: hold(csLean, csTall, .6, 3.0, 8.0, 2.0) },
   'towel-grip-hold': { ...base, name: 'Towel kettlebell grip hold', cue: 'Stand tall, towel straight; squeeze the cloth hard and breathe.', thumbT: 1.5, hands: 'grip',
     contact: FEET, touch: ['handL-handR', 'foreArmL-foreArmR'], props: [{ type: 'kb', hand: 'both', towel: true }], keys: [[0, twA], [1.5, twTight], [3, twA]] },
