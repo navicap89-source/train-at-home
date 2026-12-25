@@ -589,17 +589,18 @@ export class Rig {
     // toes: the ball of each foot bends when the heel lifts, so the toes stay flat on the floor
     // skinning zones: dual quaternions everywhere but around the hips and ankles, where they bulge; easing in down the thigh (from about 45% of its
     // length to 80%, so the knee is fully covered) and up from the foot
-    if (DQS_MIX > 0 && F.upLegL && F.upLegR && F.lowLegL && F.footL && F.footR) {
+    if (DQS_MIX > 0 && F.upLegL && F.upLegR && F.lowLegL && F.footL && F.footR && F.handL && F.handR) {
       const v = new THREE.Vector3(), bi = new THREE.Matrix4();
       model.traverse(o => { if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return; o.userData.rig = this;
         const sk = o.skeleton, at = b => { const i = sk.bones.indexOf(b); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(bi.copy(sk.boneInverses[i]).invert()); }; // a joint where the skin was bound to it
-        const hips = [at(F.upLegL), at(F.upLegR)].filter(Boolean), ankles = [at(F.footL), at(F.footR)].filter(Boolean), knees = [at(F.lowLegL), at(F.lowLegR)].filter(Boolean), knee = at(F.lowLegL), pos = o.geometry.attributes.position, n = pos.count, m = new Float32Array(n).fill(1);
+        const hips = [at(F.upLegL), at(F.upLegR)].filter(Boolean), ankles = [at(F.footL), at(F.footR)].filter(Boolean), knees = [at(F.lowLegL), at(F.lowLegR)].filter(Boolean), wrists = [at(F.handL), at(F.handR)].filter(Boolean), knee = at(F.lowLegL), pos = o.geometry.attributes.position, n = pos.count, m = new Float32Array(n).fill(1);
         if (hips.length && knee) { const L = hips[0].distanceTo(knee);
           const ease = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
           for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix);
             const dh = Math.min(...hips.map(h => v.distanceTo(h))) / L, da = ankles.length ? Math.min(...ankles.map(h => v.distanceTo(h))) / L : 9;
             const dk = knees.length ? Math.min(...knees.map(h => v.distanceTo(h))) / L : 9; // a deep knee bend rounds the kneecap out a few cm: linear there
-            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * ease(dk, .12, .3); } } // the whole foot, toes included, stays linear
+            const dw = wrists.length ? Math.min(...wrists.map(h => v.distanceTo(h))) / L : 9; // a hand bent back flat on the floor bulges the same way (the forearm's twist is at the elbow, not here)
+            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * ease(dk, .12, .3) * ease(dw, .12, .3); } } // the whole foot, toes included, stays linear
         o.geometry.setAttribute('dqsMix', new THREE.BufferAttribute(m, 1)); });
     }
     this.toes = {};
