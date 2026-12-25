@@ -905,7 +905,7 @@ export class Rig {
       const a = wpos(T.foot).add(off), t = wpos(T.leaf).add(off), Bn = wpos(T.ball).add(off), by = T.hb;
       // only with the heel up and the toes down, faded in over a few cm rather than switched, so the clean-up has nothing to flip
       // between (a ball already on the floor just gets flat toes)
-      const wt = THREE.MathUtils.clamp((.1 - t.y) / .03, 0, 1) * THREE.MathUtils.clamp((a.y - t.y - .075) / .03, 0, 1); if (wt <= 0) continue;
+      const wt = THREE.MathUtils.clamp((.1 - t.y) / .03, 0, 1) * THREE.MathUtils.clamp((a.y - t.y - .075) / .015, 0, 1); if (wt <= 0) continue;
       const part = (cur, tgt) => cur.clone().normalize().lerp(tgt.clone().normalize(), wt);
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
       // the foot tips toward upright until the ball reaches the floor; with the ankle higher than that (a plank, a push-up) it stands
