@@ -903,16 +903,19 @@ export class Rig {
     for (const s of ['L', 'R']) {
       const T = this.toes && this.toes[s]; if (!T) continue;
       const a = wpos(T.foot).add(off), t = wpos(T.leaf).add(off), Bn = wpos(T.ball).add(off), by = T.hb;
-      if (t.y > .07 || a.y - t.y < .075) continue; // only with the heel up and the toes down (a ball already on the floor just gets flat toes: no switch for the clean-up to flip on)
+      // only with the heel up and the toes down, faded in over a few cm rather than switched, so the clean-up has nothing to flip
+      // between (a ball already on the floor just gets flat toes)
+      const wt = THREE.MathUtils.clamp((.07 - t.y) / .025, 0, 1) * THREE.MathUtils.clamp((a.y - t.y - .075) / .03, 0, 1); if (wt <= 0) continue;
+      const part = (cur, tgt) => cur.clone().normalize().lerp(tgt.clone().normalize(), wt);
       const h = t.clone().sub(a).setY(0); if (h.lengthSq() < 1e-6) continue; h.normalize();
       // the foot tips toward upright until the ball reaches the floor; with the ankle higher than that (a plank, a push-up) it stands
       // upright and the toes still bend, sloping down from the ball to the floor, rather than the foot standing on their tips
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
-      turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
+      { const cur = wpos(T.ball).sub(wpos(T.foot)); turnTo(T.foot, cur, part(cur, B.clone().sub(a))); }
       // the toes slope down from the ball until their pads meet the floor: lying flat, the tip sits its own sole height up;
       // sloping, the pad under it is thinner seen from below (about 30% of that when steep), so the tip goes lower
       const dy = Math.min(T.Lt * .95, Math.max(0, (Math.max(by, B.y) - T.ht) / (1 - .7 * T.ht / T.Lt)));
-      turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), h.clone().multiplyScalar(Math.sqrt(T.Lt * T.Lt - dy * dy)).setY(-dy));
+      { const cur = wpos(T.leaf).sub(wpos(T.ball)); turnTo(T.ball, cur, part(cur, h.clone().multiplyScalar(Math.sqrt(T.Lt * T.Lt - dy * dy)).setY(-dy))); }
     }
     // gaze: a key G (a point) turns the head to look at it, up to 55° from where the neck points; the neck keeps its line
     const head = this.info.found.head;
