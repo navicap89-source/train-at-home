@@ -63,7 +63,8 @@ const IW = [[0, iwStand], [.4, iwStand], [1.8, iwFold], [2.5, iw1], [3.1, iw2], 
 
 /* ---------- world's greatest stretch: a long lunge with the left foot, hands inside it; the left elbow drops to the instep,
    the left arm opens to the ceiling, then the hips push back over a straight front leg ---------- */
-const WB = { ...toes('R', -.12, .12) }; // the back foot stays where it stood and rolls onto its toes
+// the back foot stays where it stood and rolls up onto the ball, nearly upright with the toes bent flat, so the back knee stays off the mat
+const WB = { aR: V(-.2, .18, .12), tR: V(-.09, .03, .12) };
 const wgStandB = trunk(V(-.23, .97, 0), 0), wgStand = mk(wgStandB, { ...flat('L', -.23, -.1, 5), ...flat('R', -.23, .1, 5) }, hang(wgStandB));
 const wgStepB = trunk(V(.0, .9, 0), 12), wgStep = mk(wgStepB, { ...lifted('L', V(.4, .18, -.12), V(.54, .14, -.12)), ...flat('R', -.23, .1, 5) }, hang(wgStepB), PALMS_IN, .05);
 const WF = { ...flat('L', 1.05, -.12, 5), ...WB };
