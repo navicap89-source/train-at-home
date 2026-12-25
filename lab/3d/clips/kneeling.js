@@ -103,7 +103,7 @@ const haloKeys = (() => { const k = [[0, haloFront], [.3, haloFront]], st = 4 / 
 // wood chop: one dumbbell in both hands from outside the right hip, diagonally up past the left shoulder
 // at the bottom the bell is out in front of the right hip, the left forearm clear of the belly
 const chopLow = pose(halfKneel, { H: V(.04, 1.22, .04),
-  ...arm('L', V(.06, 1.0, -.16), V(.18, .8, .04), V(.16, .62, .25), V(.18, .53, .27)), ...arm('R', V(-.05, 1.0, .18), V(.03, .78, .29), V(.12, .6, .31), V(.14, .51, .33)), pL: V(0, 0, 1), pR: V(0, 0, -1) });
+  ...arm('L', V(.06, 1.0, -.16), V(.22, .8, .05), V(.21, .62, .26), V(.23, .53, .28)), ...arm('R', V(-.05, 1.0, .18), V(.06, .78, .3), V(.17, .6, .32), V(.19, .51, .34)), pL: V(0, 0, 1), pR: V(0, 0, -1) });
 const chopHigh = pose(halfKneel, { H: V(.05, 1.24, -.04),
   ...arm('L', V(-.05, 1.0, -.18), V(.06, 1.22, -.3), V(.2, 1.4, -.27), V(.24, 1.48, -.26)), ...arm('R', V(.06, 1.0, .16), V(.16, 1.2, -.02), V(.22, 1.36, -.2), V(.26, 1.44, -.21)), pL: V(0, 0, 1), pR: V(0, 0, -1) });
 
