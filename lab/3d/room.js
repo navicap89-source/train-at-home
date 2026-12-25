@@ -516,10 +516,11 @@ export function buildRoom() {
  * vertex's position in the standing rest pose.
  * ------------------------------------------------------------------ */
 export const OUTFITS = {
+  // neck: [front height, where the curve up to the shoulders starts and ends, from the centre]
   // barefoot (shoe: null), as on a mat at home: a shoe painted on the foot shows every toe, like a toe sock
-  man:   { top: '#35596f', bottom: '#2b2c31', shoe: null, sole: '#9a9a9a', sleeve: .32, topHem: .93, botHem: .6, waist: 1.0, crop: false },
+  man:   { top: '#35596f', bottom: '#2b2c31', shoe: null, sole: '#9a9a9a', sleeve: .32, topHem: .93, botHem: .6, waist: 1.0, crop: false, neck: [1.47, 0, .11] },
   // high-waisted, ankle-length leggings: the waistband covers the model's own underwear, the hem sits clear of the ankle bone
-  woman: { top: '#c86a55', bottom: '#2c3047', shoe: null, sole: '#9a9a9a', sleeve: 0, topHem: 1.16, botHem: .17, waist: 1.07, crop: true },
+  woman: { top: '#c86a55', bottom: '#2c3047', shoe: null, sole: '#9a9a9a', sleeve: 0, topHem: 1.16, botHem: .17, waist: 1.07, crop: true, neck: [1.39, .07, .12] },
 };
 export function dress(body, outfit) {
   if (!body || !body.isSkinnedMesh || body.userData.dressed) return;
@@ -534,13 +535,14 @@ export function dress(body, outfit) {
     uTop: { value: C(o.top) }, uBot: { value: C(o.bottom) }, uShoe: { value: C(o.shoe || o.sole) }, uSole: { value: C(o.sole) },
     uCut: { value: new THREE.Vector4(o.sleeve, o.topHem, o.botHem, o.crop ? 1 : 0) },
     uMore: { value: new THREE.Vector4(o.waist || 1, o.shoe ? 1 : 0, 0, 0) },
+    uNeck: { value: new THREE.Vector3(...(o.neck || [1.39, .07, .12])) },
   };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; uniform vec3 uTop, uBot, uShoe, uSole; uniform vec4 uCut, uMore;
+varying vec3 vRest; uniform vec3 uTop, uBot, uShoe, uSole; uniform vec4 uCut, uMore; uniform vec3 uNeck;
 // a soft edge one pixel wide, so hems and necklines are smooth lines rather than stair steps
 float edge(float e, float x) { float w = max(fwidth(x), 1e-4); return smoothstep(e - w, e + w, x); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -554,7 +556,9 @@ float edge(float e, float x) { float w = max(fwidth(x), 1e-4); return smoothstep
   // bottoms: from the hem up to the waist (arms are out to the side in the rest pose)
   float bot = edge(uCut.z, y) * (1.0 - edge(uMore.x, y)) * (1.0 - edge(.3, ax));
   // top: from the hem to the neckline; sleeves end at uCut.x from the centre (0 = no sleeves)
-  float neck = mix(1.43 - .04 * front, 1.62, smoothstep(.07, .12, ax));
+  // neckline: its height at the front (the back sits 4 cm higher), curving up to the shoulders between two distances from the centre
+  // (from the middle for a round crew neck, a straight-sided square neck otherwise)
+  float neck = mix(uNeck.x + .04 * (1.0 - front), 1.62, smoothstep(uNeck.y, uNeck.z, ax));
   float strap = uCut.w > .5 ? 1.0 - edge(.17, ax) * edge(1.4, y) : 1.0; // crop top: no shoulder cap
   float arm = uCut.x > 0.0 ? 1.0 - edge(uCut.x, ax) : 1.0 - edge(.2, ax);
   float top = edge(uCut.y, y) * (1.0 - edge(neck, y)) * arm * strap;
