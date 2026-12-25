@@ -349,23 +349,24 @@ function strokes(ex) {
 }
 for (const id in EXERCISES) EXERCISES[id] = strokes(retime(EXERCISES[id]));
 
+// the pose at a point x along the path through the keys (in the clip's own time, but straight from key to key: no speed curve)
+export function poseOnPath(ex, x) {
+  const K = ex.keys; let j = 0; while (j < K.length - 2 && x > K[j + 1][0]) j++;
+  const [s0, a] = K[j], [s1, b] = K[j + 1], f = Math.min(1, Math.max(0, (x - s0) / (s1 - s0 || 1)));
+  const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
+  return o;
+}
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const tm = K[i + 1][2], clamp = x => Math.min(1, Math.max(0, x)),
     curve = u => tm && tm.shape ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u),
     T0 = K[tm ? tm.c0 : i][0], T1 = K[tm ? tm.c1 : i + 1][0],
-    prog = x => T0 + curve(clamp((x - T0) / (T1 - T0 || 1))) * (T1 - T0), // how far along the stroke, in the clip's own time
-    at = prog(t);
-  let j = tm ? tm.c0 : i; while (j < (tm ? tm.c1 : i + 1) - 1 && at > K[j + 1][0]) j++;
-  const [s0, a] = K[j], [s1, b] = K[j + 1], f = clamp((at - s0) / (s1 - s0 || 1));
-  const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
-  if (ex.adj) { // the clean-up's offsets for this body, blended between the moments it measured
-    const A = ex.adj;
-    // each offset was measured where the pose was at that moment: along this stroke that is prog(time), elsewhere the time itself
-    const q = x => x >= T0 - 1e-6 && x <= T1 + 1e-6 ? prog(x) : x;
-    let n = 0; while (n < A.length - 2 && at > q(A[n + 1][0])) n++;
-    const [u0, d0] = A[n], [u1, d1] = A[n + 1], p0 = q(u0), p1 = q(u1), g = p1 - p0 > 1e-6 ? clamp((at - p0) / (p1 - p0)) : 0;
+    at = T0 + curve(clamp((t - T0) / (T1 - T0 || 1))) * (T1 - T0); // how far along the path the stroke has got
+  const o = poseOnPath(ex, at);
+  if (ex.adj) { // the clean-up's offsets for this body, measured at points along the path, blended between them
+    const A = ex.adj; let n = 0; while (n < A.length - 2 && at > A[n + 1][0]) n++;
+    const [p0, d0] = A[n], [p1, d1] = A[n + 1], g = p1 - p0 > 1e-6 ? clamp((at - p0) / (p1 - p0)) : 0;
     for (const k in d0) o[k].addScaledVector(d0[k], 1 - g); for (const k in d1) o[k].addScaledVector(d1[k], g);
   }
   return o;
@@ -1143,8 +1144,9 @@ export class Stage {
     };
     // measure at each key and halfway between keys (a hand can dip below the knees mid-move); play the raw keys plus these offsets
     const K = ex.keys, T = K.flatMap(([t, p], i) => { if (!i || p === K[i - 1][1]) return [t]; // a hold needs no extra look
-      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / (K[i][2] && K[i][2].shape ? .35 : .5)); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); }); // a timed rep (speed curve) bends its path more, so it is looked at more often
-    const adjAt = t => { const p0 = poseAt(ex, t), key = K.find(k => Math.abs(k[0] - t) < 1e-6), id = key && key[1];
+      const t0 = K[i - 1][0], n = Math.ceil((t - t0) / .5); return [...Array(n).keys()].map(j => t0 + (t - t0) * (j + 1) / n); });
+    // t: a point along the path (a key, or evenly between keys)
+    const adjAt = t => { const p0 = poseOnPath(ex, t), key = K.find(k => Math.abs(k[0] - t) < 1e-6), id = key && key[1];
       if (id && done.has(id)) return [t, done.get(id)];
       const q = fix(p0), o = {}; for (const k in q) if (!/^p[LR]$/.test(k)) { const d = q[k].clone().sub(p0[k]); if (d.lengthSq() > 1e-10) o[k] = d; }
       if (id) done.set(id, o); return [t, o]; };
