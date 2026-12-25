@@ -518,7 +518,7 @@ export function buildRoom() {
 export const OUTFITS = {
   // neck: [front height, where the curve up to the shoulders starts and ends, from the centre]
   // barefoot (shoe: null), as on a mat at home: a shoe painted on the foot shows every toe, like a toe sock
-  man:   { top: '#35596f', bottom: '#2b2c31', shoe: null, sole: '#9a9a9a', sleeve: .32, topHem: .93, botHem: .6, waist: 1.0, crop: false, neck: [1.47, 0, .11] },
+  man:   { top: '#35596f', bottom: '#2b2c31', shoe: null, sole: '#9a9a9a', sleeve: .32, topHem: .93, botHem: .6, waist: 1.0, crop: false, neck: [1.45, .075, .13] },
   // high-waisted, ankle-length leggings: the waistband covers the model's own underwear, the hem sits clear of the ankle bone
   woman: { top: '#c86a55', bottom: '#2c3047', shoe: null, sole: '#9a9a9a', sleeve: 0, topHem: 1.16, botHem: .17, waist: 1.07, crop: true, neck: [1.39, .07, .12] },
 };
@@ -557,7 +557,7 @@ float edge(float e, float x) { float w = max(fwidth(x), 1e-4); return smoothstep
   float bot = edge(uCut.z, y) * (1.0 - edge(uMore.x, y)) * (1.0 - edge(.3, ax));
   // top: from the hem to the neckline; sleeves end at uCut.x from the centre (0 = no sleeves)
   // neckline: its height at the front (the back sits 4 cm higher), curving up to the shoulders between two distances from the centre
-  // (from the middle for a round crew neck, a straight-sided square neck otherwise)
+  // (a crew neck stays low across the neck's width and curves up beyond it; a square neck has steep sides)
   float neck = mix(uNeck.x + .04 * (1.0 - front), 1.62, smoothstep(uNeck.y, uNeck.z, ax));
   float strap = uCut.w > .5 ? 1.0 - edge(.17, ax) * edge(1.4, y) : 1.0; // crop top: no shoulder cap
   float arm = uCut.x > 0.0 ? 1.0 - edge(uCut.x, ax) : 1.0 - edge(.2, ax);

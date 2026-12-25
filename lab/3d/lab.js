@@ -656,12 +656,12 @@ function addEyes(body, head, E, k) {
     const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3()), ext = (ax) => { let lo = Infinity, hi = -Infinity;
       for (const p of pts) { const d = p.clone().sub(c).dot(ax); lo = Math.min(lo, d); hi = Math.max(hi, d); } return [lo, hi]; };
     const [s0, s1] = ext(side), R = .38 * (s1 - s0), rim = ext(fwd)[1];
-    const at = c.clone().addScaledVector(fwd, rim + .002 * k - R);
+    const at = c.clone().addScaledVector(fwd, rim + .001 * k - R);
     const eye = new THREE.Group(); eye.userData.notBone = true; // not part of the skeleton: the rig must not take it for the head's end
     eye.add(new THREE.Mesh(new THREE.SphereGeometry(R, 32, 24), white));
-    // caps round the eyeball's +Y, which faces forward: the iris about 30° across its half-width, the pupil about 11°
-    eye.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.004, 32, 6, 0, Math.PI * 2, 0, .5), iris));
-    eye.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.008, 24, 4, 0, Math.PI * 2, 0, .19), pupil));
+    // caps round the eyeball's +Y, which faces forward: the iris about 34° across its half-width, the pupil about 13°
+    eye.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.004, 32, 6, 0, Math.PI * 2, 0, .6), iris));
+    eye.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.008, 24, 4, 0, Math.PI * 2, 0, .22), pupil));
     inv.clone().multiply(new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1))).decompose(eye.position, eye.quaternion, eye.scale);
     head.add(eye); out.push(eye);
   }
