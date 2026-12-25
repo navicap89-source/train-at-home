@@ -254,6 +254,13 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 .pg-img .stbox.noanim{height:min(30vh,240px);flex-direction:column;gap:12px;color:var(--ink)}.pg-img .bigic{display:flex;opacity:.45;color:var(--ink)}.pg-img .bigic svg{width:72px;height:72px}.stbox.noanim .soon{font-size:.82rem;color:var(--mut)}
 .pg-img .view{left:auto;right:16px;top:calc(env(safe-area-inset-top) + 24px)}
 .pg-body{max-width:680px;margin:0 auto;padding:20px 18px 40px}
+/* desktop: a move's page splits in two, the 3D filling the left half and the page as on the phone scrolling on its own on the right */
+@media (min-width:900px){
+#page:has(>.scroll>.pg-img) .pg-img{position:fixed;left:0;top:0;bottom:0;width:50vw;padding-top:0;align-items:center}
+#page:has(>.scroll>.pg-img) .pg-img svg{height:min(72vh,680px);max-width:none}
+#page:has(>.scroll>.pg-img) .scroll,#page:has(>.scroll>.pg-img) .foot{margin-left:50vw}
+#page:has(>.scroll>.pg-img) .pg-body{padding-top:calc(env(safe-area-inset-top) + 64px)}
+}
 .wk-top{padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;background:var(--bg)}
 .segs{display:flex;gap:4px}
 .segs i{flex:1;height:4px;border-radius:2px;background:var(--line)}
