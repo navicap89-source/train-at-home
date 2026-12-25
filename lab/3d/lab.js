@@ -593,12 +593,13 @@ export class Rig {
       const v = new THREE.Vector3(), bi = new THREE.Matrix4();
       model.traverse(o => { if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return; o.userData.rig = this;
         const sk = o.skeleton, at = b => { const i = sk.bones.indexOf(b); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(bi.copy(sk.boneInverses[i]).invert()); }; // a joint where the skin was bound to it
-        const hips = [at(F.upLegL), at(F.upLegR)].filter(Boolean), ankles = [at(F.footL), at(F.footR)].filter(Boolean), knee = at(F.lowLegL), pos = o.geometry.attributes.position, n = pos.count, m = new Float32Array(n).fill(1);
+        const hips = [at(F.upLegL), at(F.upLegR)].filter(Boolean), ankles = [at(F.footL), at(F.footR)].filter(Boolean), knees = [at(F.lowLegL), at(F.lowLegR)].filter(Boolean), knee = at(F.lowLegL), pos = o.geometry.attributes.position, n = pos.count, m = new Float32Array(n).fill(1);
         if (hips.length && knee) { const L = hips[0].distanceTo(knee);
           const ease = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
           for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix);
             const dh = Math.min(...hips.map(h => v.distanceTo(h))) / L, da = ankles.length ? Math.min(...ankles.map(h => v.distanceTo(h))) / L : 9;
-            m[i] = ease(dh, .45, .8) * ease(da, .5, .75); } } // the whole foot, toes included, stays linear
+            const dk = knees.length ? Math.min(...knees.map(h => v.distanceTo(h))) / L : 9; // a deep knee bend rounds the kneecap out a few cm: half and half there
+            m[i] = ease(dh, .45, .8) * ease(da, .5, .75) * (.5 + .5 * ease(dk, .12, .3)); } } // the whole foot, toes included, stays linear
         o.geometry.setAttribute('dqsMix', new THREE.BufferAttribute(m, 1)); });
     }
     this.toes = {};
