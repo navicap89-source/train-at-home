@@ -56,7 +56,7 @@ const iwPose = (P, xl, xr, heel) => { // hips at P, the hands planted at xl and 
 const IA = iwToes.aL.clone().setZ(0), IWX = 1.42, ish = V(IWX, .6, 0), iP = IA.clone().add(ish.clone().sub(IA).normalize().multiplyScalar(.9));
 const iwStandB = trunk(V(0, .97, 0), 0), iwStand = mk(iwStandB, iwFlat, hang(iwStandB));
 const iwFold = iwPose(V(.04, .84, 0), .36, .36, 0);
-const iw1 = iwPose(V(.18, .8, 0), .62, .36, 0), iw2 = iwPose(V(.3, .76, 0), .62, .88, .2), iw3 = iwPose(V(.5, .66, 0), 1.14, .88, .55);
+const iw1 = iwPose(V(.18, .8, 0), .62, .36, 0), iw2 = iwPose(V(.3, .76, 0), .62, .88, .2), iw3 = iwPose(V(.5, .68, 0), 1.14, .88, .8);
 const iw4 = iwPose(V(.66, .58, 0), 1.14, IWX, .85), iwPlank = iwPose(iP, IWX, IWX, 1);
 const IW = [[0, iwStand], [.4, iwStand], [1.8, iwFold], [2.5, iw1], [3.1, iw2], [3.7, iw3], [4.3, iw4], [4.9, iwPlank], [6.1, iwPlank],
   [6.7, iw4], [7.3, iw3], [7.9, iw2], [8.5, iw1], [9.1, iwFold], [10.6, iwStand], [11, iwStand]];
