@@ -280,10 +280,62 @@ export const EXERCISES = {
 };
 Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL, BARBELL, LOWER2, FLOOR3, EXTRA); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
 const ease = t => t * t * (3 - 2 * t);
+
+/* Rep timing. Between two key poses the body used to glide at one even
+ * rhythm. Real reps don't: the lift (the body or weight going up against
+ * gravity) is quicker, speeds up fast and slows into the top; the lowering is
+ * slower and steady, easing in and out. Each moving segment is sorted by how
+ * far it raises the body's centre of mass (weights in the hands count):
+ * lifting, lowering, or neither (stretches, circles, steps). Then
+ *  - the lifting and lowering segments of a move share their time up to
+ *    1 : 1.6, unless the clip is already timed that way (tempo squat, curls);
+ *  - each gets its speed curve: velocity rising and falling on smooth ramps
+ *    (short ramp up, long ramp down for a lift; equal ones for a lowering).
+ * The cycle keeps its length and holds keep theirs. Stretches (any hold of
+ * 3 s or more) and clips with tempo: false (swings, which snap, and the
+ * mobility flows, which move evenly both ways) keep the even glide. */
+const ramp = x => x * x * x - x * x * x * x / 2; // the distance covered while speed rises smoothly from 0 to 1 over x in 0..1, per unit of time
+function speedCurve(u, a1, a2) { // 0..1 → 0..1: speed ramps up over a1, holds, ramps down over a2
+  const v = 1 / (1 - (a1 + a2) / 2);
+  if (u < a1) return v * a1 * ramp(u / a1);
+  if (u > 1 - a2) return 1 - v * a2 * ramp((1 - u) / a2);
+  return v * (a1 / 2 + u - a1);
+}
+const SHAPE = { up: [.2, .42], down: [.32, .32] };
+function centreY(p, load) { // the body's centre of mass height (rough segment masses), with any weight in the hands
+  const mid = (a, b) => a && b ? (a.y + b.y) / 2 : (a || b || { y: 0 }).y, parts = [[mid(p.P, p.C), .43], [p.H && p.H.y, .08]];
+  for (const s of 'LR') parts.push([mid(p['h' + s] || p.P, p['k' + s]), .1], [mid(p['k' + s], p['a' + s]), .045], [p['a' + s] && p['a' + s].y, .015],
+    [mid(p['s' + s], p['e' + s]), .028], [mid(p['e' + s], p['w' + s]), .022], [p['w' + s] && p['w' + s].y, load[s]]);
+  let y = 0, m = 0; for (const [h, w] of parts) if (h != null && w) { y += h * w; m += w; } return y / m;
+}
+function handLoad(ex) { // weights held, as a share of body mass
+  const h = { L: 0, R: 0 };
+  for (const q of ex.props || []) { const w = { bar: .3, kb: .15, db: .12 }[q.type]; if (!w) continue;
+    if (q.hand === 'both' || q.type === 'bar') { h.L += w / 2; h.R += w / 2; } else h[q.hand || 'R'] += w; }
+  if (ex.db === true) { h.L += .1; h.R += .1; } else if (ex.db) h[ex.db] += .1;
+  return h;
+}
+export function retime(ex) {
+  const K = ex.keys; if (!K || ex.tempo === false || K.some((k, i) => i && k[1] === K[i - 1][1] && k[0] - K[i - 1][0] >= 3)) return ex;
+  const load = handLoad(ex), seg = K.slice(1).map((k, i) => { const d = k[0] - K[i][0], hold = k[1] === K[i][1], dy = hold ? 0 : centreY(k[1], load) - centreY(K[i][1], load);
+    const s = Math.min(1, Math.max(0, (Math.abs(dy) - .015) / .05)); return { d, dy, s, kind: s > 0 ? (dy > 0 ? 'up' : 'down') : '' }; });
+  const big = Math.max(...seg.map(g => Math.abs(g.dy))); if (big < .04) return ex; // nothing much lifts: leave it
+  const Tu = seg.reduce((a, g) => a + (g.kind === 'up' ? g.d : 0), 0), Td = seg.reduce((a, g) => a + (g.kind === 'down' ? g.d : 0), 0);
+  const R = 1 + .6 * Math.min(1, (big - .04) / .06); // lowering : lifting, up to 1.6
+  if (Tu > 0 && Td > 0 && Td / Tu < R) { const a = (Tu + Td) / ((1 + R) * Tu), b = R * a * Tu / Td; for (const g of seg) g.d *= g.kind === 'up' ? a : g.kind === 'down' ? b : 1; }
+  const T = [K[0][0]]; for (const g of seg) T.push(T[T.length - 1] + g.d);
+  const remap = t => { if (t == null) return t; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const f = (t - K[i][0]) / (K[i + 1][0] - K[i][0] || 1); return T[i] + (T[i + 1] - T[i]) * Math.min(1, Math.max(0, f)); };
+  const keys = K.map((k, i) => { const g = seg[i - 1], out = [+T[i].toFixed(4), k[1]]; if (g && g.kind) out.push({ shape: SHAPE[g.kind], s: g.s }); return out; });
+  const props = ex.props && ex.props.map(q => q.t != null ? { ...q, t: remap(q.t) } : q);
+  return { ...ex, keys, thumbT: remap(ex.thumbT), ...(props ? { props } : {}), timedFrom: K };
+}
+for (const id in EXERCISES) EXERCISES[id] = retime(EXERCISES[id]);
+
 export function poseAt(ex, time) {
   const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [t0, a] = K[i], [t1, b] = K[i + 1], f = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))));
+  const [t0, a] = K[i], [t1, b, tm] = K[i + 1], u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))),
+    f = tm ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u);
   const o = {}; for (const k in a) o[k] = b[k] ? a[k].clone().lerp(b[k], f) : a[k].clone(); for (const k in b) if (!a[k]) o[k] = b[k].clone(); // optional keys (qL, qR) may be on one pose only
   if (ex.adj) { // the clean-up's offsets for this body, blended straight between the times it measured
     const A = ex.adj; let j = 0; while (j < A.length - 2 && t > A[j + 1][0]) j++;

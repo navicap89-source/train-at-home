@@ -158,7 +158,7 @@ export default {
     contact: FEET, props: [{ type: 'wall', side: 'front', on: ['handL', 'handR'] }], keys: hold(cwOff, cwOn, .6, 2.4, 6.4) },
   'wall-angel': { ...base, view: 'front', name: 'Wall angel', cue: 'Low back softly on the wall; slide the arms up only as far as the ribs stay down.', thumbT: 2.4, hands: 'relax',
     contact: FEET, props: [{ type: 'wall', side: 'back', place: ['torso', 'pelvis', 'head'], on: [] }], keys: hold(waLow, waUp, .4, 2.2, 2.8) },
-  'knee-to-wall-ankle': { ...base, side: 'L', name: 'Knee-to-wall ankle mobility', cue: 'Heel stays down; drive the knee over the second toe to tap the wall, pause.', thumbT: 2.2, hands: 'relax', mat: true,
+  'knee-to-wall-ankle': { tempo: false, ...base, side: 'L', name: 'Knee-to-wall ankle mobility', cue: 'Heel stays down; drive the knee over the second toe to tap the wall, pause.', thumbT: 2.2, hands: 'relax', mat: true,
     limits: { hip: [-45, 150] }, contact: ['shinR', 'footR', 'footL'], props: [{ type: 'wall', side: 'front', t: 2.0, on: ['shinL'], when: [1.6, 3.6] }], keys: hold(kwBack, kwFwd, .4, 1.6, 3.6, 1.2) },
   /* door */
   'doorway-chest-stretch': { ...base, view: 'front', frontDir: V(-.8, .4, .75), side: 'R', name: 'Doorway chest stretch', cue: 'Forearm on the frame, ribs down; lean through gently and turn the chest a little away.', thumbT: 4.0, hands: { L: 'relax', R: 'flat' }, pin: ['eR', 'wR'],

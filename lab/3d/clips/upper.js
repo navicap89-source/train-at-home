@@ -100,7 +100,7 @@ export default {
   'gorilla-row': { ...base, view: 'side', limits: { hip: [-30, 158] }, // a deep hinge with the bells on the floor between the feet
     name: 'Gorilla row', cue: 'Press the other hand into its bell; row the working bell to the hip.', thumbT: 1.4, contact: FEET, hands: 'grip', side: 'R',
     props: [{ type: 'kb', hand: 'L' }, { type: 'kb', hand: 'R' }], touch: ['upArmR-torso', 'foreArmR-torso', 'upArmL-thighL', 'upArmR-thighR', 'foreArmL-thighL', 'handL-thighL', 'foreArmR-thighR', 'handR-thighR'], keys: loop(goBot, goTop, .4, 1.3, 1.6, 2.6) },
-  'single-arm-kb-swing': { ...base, view: 'side', name: 'Single-arm kettlebell swing', cue: 'Shoulders square; the free arm mirrors, the hips snap.', thumbT: .65, contact: FEET, hands: { L: 'relax', R: 'grip' }, side: 'R',
+  'single-arm-kb-swing': { tempo: false, ...base, view: 'side', name: 'Single-arm kettlebell swing', cue: 'Shoulders square; the free arm mirrors, the hips snap.', thumbT: .65, contact: FEET, hands: { L: 'relax', R: 'grip' }, side: 'R',
     props: [{ type: 'kb', hand: 'R' }], touch: ['foreArmR-thighR', 'handR-thighR', 'foreArmR-thighL', 'handR-thighL', 'foreArmL-thighL', 'handL-thighL'],
     keys: [[0, s1Hike], [.55, s1Top], [.75, s1Top], [1.3, s1Hike]] },
   /* holds and carries */

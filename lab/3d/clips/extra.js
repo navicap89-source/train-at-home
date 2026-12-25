@@ -110,9 +110,9 @@ const phA = mk(stB, HIP, phArms(stB)), phTight = pose(phA, { sR: add(phA.sR, -.0
 export default {
   'bent-knee-soleus-raise': { ...base, view: 'side', name: 'Bent-knee soleus raise', cue: 'Knees stay bent the same; lift the heels high, lower slowly.', thumbT: 1.8, hands: 'relax', pin: ['wL', 'wR'],
     contact: FEET, props: [{ type: 'wall', side: 'front', on: ['handL', 'handR'] }], keys: hold(srDown, srUp, .4, 1.4, 2.4, 1.6) },
-  'squat-to-stand': { ...base, view: 'side', limits: { hip: [-30, 168] }, touch: ['handL-thighL', 'handR-thighR', 'foreArmL-thighL', 'foreArmR-thighR', 'upArmL-thighL', 'upArmR-thighR', 'handL-shinL', 'handR-shinR', 'foreArmL-shinL', 'foreArmR-shinR'], name: 'Squat-to-stand', cue: 'Hold the shins, sink the hips with the chest up, then lift the hips to stretch the hamstrings.', thumbT: 3.6, hands: 'grip',
+  'squat-to-stand': { tempo: false, ...base, view: 'side', limits: { hip: [-30, 168] }, touch: ['handL-thighL', 'handR-thighR', 'foreArmL-thighL', 'foreArmR-thighR', 'upArmL-thighL', 'upArmR-thighR', 'handL-shinL', 'handR-shinR', 'foreArmL-shinL', 'foreArmR-shinR'], name: 'Squat-to-stand', cue: 'Hold the shins, sink the hips with the chest up, then lift the hips to stretch the hamstrings.', thumbT: 3.6, hands: 'grip',
     contact: FEET, keys: [[0, sqStand], [.4, sqStand], [1.8, sqFold], [2.2, sqFold], [3.4, sqLow], [4.6, sqLow], [5.8, sqHips], [6.8, sqHips], [8.4, sqStand]] },
-  'hinge-to-overhead-reach': { ...base, view: 'side', name: 'Hinge to overhead reach', cue: 'Push the hips back, stand and squeeze, then sweep the arms up, ribs down.', thumbT: 4.4, hands: 'relax',
+  'hinge-to-overhead-reach': { tempo: false, ...base, view: 'side', name: 'Hinge to overhead reach', cue: 'Push the hips back, stand and squeeze, then sweep the arms up, ribs down.', thumbT: 4.4, hands: 'relax',
     contact: FEET, keys: [[0, hiStart], [.4, hiStart], [1.6, hiLow], [2.0, hiLow], [3.2, hiStart], [4.2, hiTop], [4.8, hiTop], [5.8, hiStart]] },
   'shoulder-cars': { ...base, view: 'front', frontDir: V(.8, .2, -.6), side: 'L', name: 'Shoulder CARs', cue: 'Ribs still; draw the biggest slow circle you can without pain, then reverse.', thumbT: 3.4,
     hands: { L: 'fist', R: 'relax' }, contact: FEET, keys: carKeys },

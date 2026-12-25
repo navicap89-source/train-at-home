@@ -121,7 +121,7 @@ export default {
     props: [{ type: 'block' }], contact: ['torso', 'head', 'footL', 'footR', 'handL', 'handR'], keys: bridgeKeys(bridgeDown(), bridgeUp()) },
   'band-glute-bridge': { ...base, name: 'Banded glute bridge', cue: 'Press the knees out into the band as you lift.', thumbT: 2.4, hands: 'flat',
     props: [{ type: 'band', at: .82 }], contact: ['torso', 'head', 'footL', 'footR', 'handL', 'handR'], keys: bridgeKeys(bridgeDown({ kz: .15, az: .11 }), bridgeUp({ kz: .15, az: .11 })) },
-  'dead-bug': { ...base, name: 'Dead bug', cue: 'Low back stays heavy – reach the opposite arm and leg long and low.', thumbT: 2.4, hands: 'relax',
+  'dead-bug': { tempo: false, ...base, name: 'Dead bug', cue: 'Low back stays heavy – reach the opposite arm and leg long and low.', thumbT: 2.4, hands: 'relax',
     contact: ['torso', 'head'], keys: [[0, bugTable], [.4, bugTable], [2.0, bugReach], [2.8, bugReach], [4.4, bugTable], [4.8, bugTable], [6.4, mirror(bugReach)], [7.2, mirror(bugReach)], [8.8, bugTable]] },
   'dead-bug-heel-tap': { ...base, name: 'Dead bug heel tap', cue: 'Keep the knee bent and lower the heel to tap the mat.', thumbT: 1.8, hands: 'flat',
     contact: ['torso', 'head', 'handL', 'handR'], keys: [[0, tapTable], [.4, tapTable], [1.6, tapL], [1.9, tapL], [3.1, tapTable], [3.4, tapTable], [4.6, mirror(tapL)], [4.9, mirror(tapL)], [6.1, tapTable]] },

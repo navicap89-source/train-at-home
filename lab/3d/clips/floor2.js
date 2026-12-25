@@ -208,12 +208,12 @@ export default {
   'sleeper-stretch': { ...base, frontDir: V(0, .15, 1), side: 'R', name: 'Gentle sleeper stretch', cue: 'Ease the wrist down gently; stop well before any pinch.', thumbT: 4.0, hands: { L: 'grip', R: 'relax' },
     props: [{ type: 'block', under: 'head', tall: true }], contact: ['upArmR', 'thighR'], touch: ['footL-footR', 'shinL-shinR', 'handL-handR', 'handL-foreArmR', 'foreArmL-foreArmR', 'foreArmL-handR'],
     keys: hold(slStart, slStretch, .6, 2.6, 6.0) },
-  'open-book': { ...base, frontDir: V(0, .5, 1), side: 'L', name: 'Open book', cue: 'Knees stay together; sweep the top arm open and follow the hand with your eyes.', thumbT: 3.0, hands: { L: 'flat', R: 'flat' },
+  'open-book': { tempo: false, ...base, frontDir: V(0, .5, 1), side: 'L', name: 'Open book', cue: 'Knees stay together; sweep the top arm open and follow the hand with your eyes.', thumbT: 3.0, hands: { L: 'flat', R: 'flat' },
     contact: ['upArmR', 'thighR', 'handR'], touch: ['footL-footR', 'shinL-shinR', 'thighL-thighR', 'handL-handR', 'foreArmL-foreArmR', 'handL-foreArmR', 'foreArmL-handR', 'foreArmL-upArmR', 'upArmL-upArmR'], keys: [[0, obShut], [.4, obShut], [1.8, obUp], [3.0, obOpen], [5.0, obOpen], [6.2, obUp], [7.6, obShut]] },
   /* floor stretch and standing mobility */
   'pigeon-pose': { ...base, side: 'L', name: 'Pigeon pose', cue: 'Hips square to the front; hinge forward slowly, spine long.', thumbT: 4.0, hands: 'flat',
     limits: { hip: [-40, 158] }, slideOk: ['handL', 'handR'], contact: ['shinL', 'shinR', 'footR', 'handL', 'handR'], touch: ['shinL-thighR', 'footL-thighR', 'foreArmL-thighL'], keys: hold(pgTall, pgFold, .6, 2.6, 6.6) },
-  'cossack-squat-mobility': { ...base, view: 'front', name: 'Cossack squat', cue: 'Planted heel stays down, straight leg\u2019s toes point up; shift low and slow.', thumbT: 2.0, hands: 'grip',
+  'cossack-squat-mobility': { tempo: false, ...base, view: 'front', name: 'Cossack squat', cue: 'Planted heel stays down, straight leg\u2019s toes point up; shift low and slow.', thumbT: 2.0, hands: 'grip',
     contact: ['footL', 'footR'], touch: ['handL-handR', 'foreArmL-foreArmR', 'foreArmL-handR', 'handL-foreArmR'],
     keys: [[0, coMid], [.4, coMid], [2.0, coLeft], [2.8, coLeft], [4.4, coMid], [4.8, coMid], [6.4, mirror(coLeft)], [7.2, mirror(coLeft)], [8.8, coMid]] },
 };
