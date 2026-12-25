@@ -111,7 +111,7 @@ const hamHold = { ...halfKneel, P: V(-.2, .5, 0), C: V(.15, .85, 0), H: V(.29, .
   ...leg('L', V(-.2, .5, -.1), V(.2, .34, -.12), V(.58, .07, -.12), V(.61, .22, -.12)), // a soft front knee: never locked back ...leg('R', V(-.2, .5, .1), V(0, .08, .12), V(-.46, .07, .12), V(-.6, .03, .12)), // the kneeling leg stays put: the hips move back over it
   ...arm('L', V(.15, .85, -.18), V(.17, .6, -.24), V(.12, .4, -.18), V(.17, .36, -.15)), ...arm('R', V(.15, .85, .18), V(.17, .6, .14), V(.1, .41, -.04), V(.15, .38, -.06)), pL: V(0, -1, 0), pR: V(0, -1, 0) };
 // on the way in and out the hands reach for the front leg early, ahead of the hips (they'd brush through the kneeling thigh otherwise)
-const hamMid = (() => { const o = {}, arms = /^[sewfp][LR]$/; for (const k in hamHold) { const a = halfKneel[k] || hamHold[k];
+const hamMid = (() => { const o = {}, arms = /^[ewfp][LR]$/; for (const k in hamHold) { const a = halfKneel[k] || hamHold[k];
   o[k] = arms.test(k) ? a.clone().lerp(hamHold[k], .8) : a.clone().lerp(hamHold[k], .35); } return o; })();
 
 // kneeling ankle stretch: kneel with the tops of the feet flat, then sit back toward the heels, hands on the thighs
