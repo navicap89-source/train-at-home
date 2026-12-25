@@ -909,7 +909,9 @@ export class Rig {
       // upright and the toes still bend, sloping down from the ball to the floor, rather than the foot standing on their tips
       const sn = THREE.MathUtils.clamp((a.y - by) / T.La, 0, 1), B = a.clone().addScaledVector(h, T.La * Math.sqrt(1 - sn * sn)).add(new THREE.Vector3(0, -T.La * sn, 0));
       turnTo(T.foot, wpos(T.ball).sub(wpos(T.foot)), B.clone().sub(a));
-      const dy = Math.min(T.Lt * .95, Math.max(0, Math.max(by, B.y) - T.ht)); // the toes slope down from the ball to their own sole height
+      // the toes slope down from the ball until their pads meet the floor: lying flat, the tip sits its own sole height up;
+      // sloping, the pad under it is thinner seen from below (about 30% of that when steep), so the tip goes lower
+      const dy = Math.min(T.Lt * .95, Math.max(0, (Math.max(by, B.y) - T.ht) / (1 - .7 * T.ht / T.Lt)));
       turnTo(T.ball, wpos(T.leaf).sub(wpos(T.ball)), h.clone().multiplyScalar(Math.sqrt(T.Lt * T.Lt - dy * dy)).setY(-dy));
     }
     // gaze: a key G (a point) turns the head to look at it, up to 55° from where the neck points; the neck keeps its line
