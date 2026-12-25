@@ -71,7 +71,7 @@ const WF = { ...flat('L', 1.05, -.12, 5), ...WB };
 const planted = (b, s, w, pole) => ({ ...arm(b, s, w, pole), ['f' + s]: add(w, .1, -.005, 0) });
 const wgLungeB = trunk(V(.45, .47, .03), 75, 30);
 const wgLunge = mk(wgLungeB, WF, { ...planted(wgLungeB, 'L', V(1.12, .1, -.01), V(-1, 0, -.3)), ...planted(wgLungeB, 'R', V(1.06, .1, .16), V(-1, 0, .3)) }, PALMS_DOWN, .05, { R: V(0, -1, 0) });
-const wgElbowB = trunk(V(.43, .43, .12), 84, 40);
+const wgElbowB = trunk(V(.43, .47, .12), 84, 40); // low, but the back knee stays off the mat
 const wgElbow = mk(wgElbowB, WF, { eL: V(.92, .14, -.02), wL: V(1.16, .1, -.02), fL: V(1.26, .095, -.02), ...planted(wgElbowB, 'R', V(1.06, .1, .2), V(-1, 0, .3)) }, PALMS_DOWN, .05, { R: V(0, -1, 0) });
 const wgOpen = (() => { const q = turn(wgLunge, ['sL', 'sR', 'H'], wgLungeB.P, wgLungeB.C.clone().sub(wgLungeB.P), 70);
   const s = q.sL; return { ...q, eL: add(s, 0, .26, 0), wL: add(s, 0, .515, 0), fL: add(s, 0, .615, 0), pL: V(1, 0, 0),
