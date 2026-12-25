@@ -516,10 +516,12 @@ export function buildRoom() {
  * vertex's position in the standing rest pose.
  * ------------------------------------------------------------------ */
 export const OUTFITS = {
+  // neck: [front height, then for a square neck where its sides curve up to the shoulders (from the centre); for a crew neck
+  // (-1) the neck's radius: the round hole the neck comes out of]
   // barefoot (shoe: null), as on a mat at home: a shoe painted on the foot shows every toe, like a toe sock
-  man:   { top: '#35596f', bottom: '#2b2c31', shoe: null, sole: '#9a9a9a', sleeve: .32, topHem: .93, botHem: .6, waist: 1.0, crop: false },
+  man:   { top: '#35596f', bottom: '#2b2c31', shoe: null, sole: '#9a9a9a', sleeve: .32, topHem: .93, botHem: .6, waist: 1.0, crop: false, neck: [1.45, -1, .075] },
   // high-waisted, ankle-length leggings: the waistband covers the model's own underwear, the hem sits clear of the ankle bone
-  woman: { top: '#c86a55', bottom: '#2c3047', shoe: null, sole: '#9a9a9a', sleeve: 0, topHem: 1.16, botHem: .17, waist: 1.07, crop: true },
+  woman: { top: '#c86a55', bottom: '#2c3047', shoe: null, sole: '#9a9a9a', sleeve: 0, topHem: 1.16, botHem: .17, waist: 1.07, crop: true, neck: [1.39, .07, .12] },
 };
 export function dress(body, outfit) {
   if (!body || !body.isSkinnedMesh || body.userData.dressed) return;
@@ -534,13 +536,14 @@ export function dress(body, outfit) {
     uTop: { value: C(o.top) }, uBot: { value: C(o.bottom) }, uShoe: { value: C(o.shoe || o.sole) }, uSole: { value: C(o.sole) },
     uCut: { value: new THREE.Vector4(o.sleeve, o.topHem, o.botHem, o.crop ? 1 : 0) },
     uMore: { value: new THREE.Vector4(o.waist || 1, o.shoe ? 1 : 0, 0, 0) },
+    uNeck: { value: new THREE.Vector3(...(o.neck || [1.39, .07, .12])) },
   };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; uniform vec3 uTop, uBot, uShoe, uSole; uniform vec4 uCut, uMore;
+varying vec3 vRest; uniform vec3 uTop, uBot, uShoe, uSole; uniform vec4 uCut, uMore; uniform vec3 uNeck;
 // a soft edge one pixel wide, so hems and necklines are smooth lines rather than stair steps
 float edge(float e, float x) { float w = max(fwidth(x), 1e-4); return smoothstep(e - w, e + w, x); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -554,13 +557,19 @@ float edge(float e, float x) { float w = max(fwidth(x), 1e-4); return smoothstep
   // bottoms: from the hem up to the waist (arms are out to the side in the rest pose)
   float bot = edge(uCut.z, y) * (1.0 - edge(uMore.x, y)) * (1.0 - edge(.3, ax));
   // top: from the hem to the neckline; sleeves end at uCut.x from the centre (0 = no sleeves)
-  float neck = mix(1.43 - .04 * front, 1.62, smoothstep(.07, .12, ax));
+  // neckline: a square neck sits at its front height (the back 4 cm higher) and curves up to the shoulders; a crew neck is a round
+  // hole the neck comes out of, the shirt up to the shoulders round it, dipping 2 cm at the front
+  float neck = mix(uNeck.x + .04 * (1.0 - front), 1.62, smoothstep(uNeck.y, uNeck.z, ax));
+  float crew = 0.0;
+  // (the neck is an oval a little behind the centre line, shallower front to back; the shirt never reaches above the shoulders)
+  float nr = length(vec2(vRest.x, (vRest.z + .01) * 1.15));
+  if (uNeck.y < 0.0) { neck = 1.53; crew = edge(uNeck.x - .02 * smoothstep(.0, .05, vRest.z), y) * (1.0 - edge(uNeck.z, nr)); }
   float strap = uCut.w > .5 ? 1.0 - edge(.17, ax) * edge(1.4, y) : 1.0; // crop top: no shoulder cap
   float arm = uCut.x > 0.0 ? 1.0 - edge(uCut.x, ax) : 1.0 - edge(.2, ax);
-  float top = edge(uCut.y, y) * (1.0 - edge(neck, y)) * arm * strap;
+  float top = edge(uCut.y, y) * (1.0 - edge(neck, y)) * arm * strap * (1.0 - crew);
   // hems and the waistband a shade darker, as a folded or stitched edge is
   float botHem = 1.0 - edge(uCut.z + .012, y), band = edge(uMore.x - .035, y);
-  float topHem = 1.0 - edge(uCut.y + .012, y), cuff = uCut.x > 0.0 ? edge(uCut.x - .012, ax) : 0.0, collar = edge(neck - .01, y);
+  float topHem = 1.0 - edge(uCut.y + .012, y), cuff = uCut.x > 0.0 ? edge(uCut.x - .012, ax) : 0.0, collar = uNeck.y < 0.0 ? edge(uNeck.z - .012, nr) * edge(uNeck.x - .035, y) : edge(neck - .01, y);
   vec3 c = diffuseColor.rgb;
   c = mix(c, uBot * shade * (1.0 - .1 * max(botHem, band)), bot);
   c = mix(c, uTop * shade * (1.0 - .1 * max(max(topHem, cuff), collar)), top);

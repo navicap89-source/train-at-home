@@ -565,7 +565,7 @@ function frameQ(left, up) {
 }
 function farthestChild(o) {
   let best = null, bd = 1e-9; const p = wpos(o);
-  o.traverse(c => { if (c === o || c.isMesh) return; const d = wpos(c).distanceTo(p); if (d > bd && depth(c) <= depth(o) + 2) { bd = d; best = c; } });
+  o.traverse(c => { if (c === o || c.isMesh || c.userData.notBone) return; const d = wpos(c).distanceTo(p); if (d > bd && depth(c) <= depth(o) + 2) { bd = d; best = c; } });
   return best;
 }
 
@@ -632,6 +632,42 @@ export function autoRig(src) {
   return root;
 }
 
+// where each eye socket is: its inside as the texture paints it (pixels of the 1024 map, u to the right and v down), and the iris colour
+const EYES = {
+  man: { boxes: [[125, 830, 155, 858], [225, 830, 255, 858]], iris: 0x5a3f2c },
+  woman: { boxes: [[115, 827, 152, 852], [222, 827, 262, 852]], iris: 0x4a2e1e },
+};
+// An eyeball fills each socket, its front just proud of the lid rim so the lids frame it, looking straight ahead; the iris and pupil
+// are caps on its front. Built in the rest pose and parented to the head bone, so the eyes go wherever the head turns.
+function addEyes(body, head, E, k) {
+  const uv = body.geometry.attributes.uv, v = new THREE.Vector3(), out = [];
+  body.updateMatrixWorld(true); head.updateMatrixWorld(true);
+  const sets = E.boxes.map(b => { const pts = [];
+    for (let i = 0; i < uv.count; i++) { const x = uv.getX(i) * 1024, y = uv.getY(i) * 1024;
+      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) { body.getVertexPosition(i, v); pts.push(v.clone().applyMatrix4(body.matrixWorld)); } }
+    return pts; });
+  if (sets.some(p => p.length < 8)) return out;
+  const all = sets.flat(), mid = all.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / all.length);
+  const fwd = mid.clone().sub(head.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(up, fwd);
+  const white = new THREE.MeshStandardMaterial({ color: 0xebe5dd, roughness: .2 }), iris = new THREE.MeshStandardMaterial({ color: E.iris, roughness: .28 }),
+    pupil = new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: .15 });
+  const q = new THREE.Quaternion().setFromUnitVectors(up, fwd), inv = head.matrixWorld.clone().invert();
+  for (const pts of sets) {
+    const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3()), ext = (ax) => { let lo = Infinity, hi = -Infinity;
+      for (const p of pts) { const d = p.clone().sub(c).dot(ax); lo = Math.min(lo, d); hi = Math.max(hi, d); } return [lo, hi]; };
+    const [s0, s1] = ext(side), R = .38 * (s1 - s0), rim = ext(fwd)[1];
+    const at = c.clone().addScaledVector(fwd, rim + .001 * k - R);
+    const eye = new THREE.Group(); eye.userData.notBone = true; // not part of the skeleton: the rig must not take it for the head's end
+    eye.add(new THREE.Mesh(new THREE.SphereGeometry(R, 32, 24), white));
+    // caps round the eyeball's +Y, which faces forward: the iris about 34° across its half-width, the pupil about 13°
+    eye.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.004, 32, 6, 0, Math.PI * 2, 0, .6), iris));
+    eye.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.008, 24, 4, 0, Math.PI * 2, 0, .22), pupil));
+    inv.clone().multiply(new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1))).decompose(eye.position, eye.quaternion, eye.scale);
+    head.add(eye); out.push(eye);
+  }
+  return out;
+}
+
 export class Rig {
   constructor(model, gltf) {
     let has = false; model.traverse(o => { if (o.isBone) has = true; });
@@ -646,6 +682,11 @@ export class Rig {
     this.height = Math.max(.01, box.max.y - box.min.y);
     this.restBox = box;
     if (!this.ok) return;
+    // eyes: these characters were made with separate eyeballs that their files leave out, so the sockets show bare (their texture
+    // there is socket lining). An eyeball goes in each socket, carried by the head bone
+    { let body = null, E = null; model.traverse(o => { const n = o.isSkinnedMesh && o.material && o.material.name || '';
+        if (!body && /Superhero_(Fe)?male/i.test(n)) { body = o; E = /Female/i.test(n) ? EYES.woman : EYES.man; } });
+      if (body && this.info.found.head && body.geometry.attributes.uv) this.eyes = addEyes(body, this.info.found.head, E, this.height / 1.75); }
     const F = this.info.found;
     // pelvis = the bone that holds both legs and the spine
     const anc = []; for (let p = F.upLegL.parent; p; p = p.parent) anc.push(p);
