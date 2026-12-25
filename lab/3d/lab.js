@@ -924,6 +924,11 @@ export class Rig {
         if (j.palmN0 && p[j.palmKey]) { // roll the forearm so the palm faces the right way
           const f = j.restDir.clone().applyQuaternion(d), n = j.palmN0.clone().applyQuaternion(d), t = p[j.palmKey].clone();
           n.sub(f.clone().multiplyScalar(n.dot(f))); t.sub(f.clone().multiplyScalar(t.dot(f)));
+          // a palm facing along the forearm (flat on the floor under an upright forearm) says nothing about the roll: then the fingers do.
+          // The wrist bends back to lay the hand flat, so the forearm's palm side faces away from where the fingers point
+          const sd = j.palmKey.slice(1), w = p['w' + sd], fi = p['f' + sd];
+          if (w && fi && t.lengthSq() < .3) { const b = w.clone().sub(fi); b.sub(f.clone().multiplyScalar(b.dot(f)));
+            if (b.lengthSq() > 1e-6) t.addScaledVector(b.normalize(), 1 - t.lengthSq() / .3); }
           if (n.lengthSq() > .04 && t.lengthSq() > .1) { n.normalize(); t.normalize();
             const ang = Math.atan2(f.dot(new THREE.Vector3().crossVectors(n, t)), n.dot(t));
             d = new THREE.Quaternion().setFromAxisAngle(f, ang).multiply(d); }
