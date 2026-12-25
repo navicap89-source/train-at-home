@@ -717,22 +717,6 @@ export class Rig {
       j.palmN0 = new THREE.Vector3().crossVectors(j.restDir, across.normalize()).normalize().multiplyScalar(s === 'L' ? 1 : -1);
       j.palmKey = 'p' + s;
     }
-    // dumbbells, held across each palm (shown for exercises that use them)
-    this.dumbbells = [];
-    for (const s of ['L', 'R']) {
-      const hand = F['hand' + s], hj = J.find(x => x.obj === hand); if (!hand || !hj || !hj.tip) continue;
-      const w0 = wpos(hand), tip = wpos(hj.tip), pick = re => { let best = null, bd = -1; hand.traverse(o => { if (o !== hand && !o.isMesh && re.test(o.name.toLowerCase())) { const d = wpos(o).distanceTo(w0); if (d > bd) { bd = d; best = o; } } }); return best; };
-      const a = pick(/index/), b = pick(/pinky|little/) || pick(/ring/);
-      const along = tip.clone().sub(w0).normalize(), across = a && b ? wpos(a).sub(wpos(b)) : new THREE.Vector3(0, 0, 1);
-      across.sub(along.clone().multiplyScalar(across.dot(along))).normalize();
-      const k = this.height / 1.75, g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: .5, metalness: .3 });
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(.016 * k, .016 * k, .16 * k, 12), mat); g.add(bar);
-      for (const e of [-1, 1]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.05 * k, .05 * k, .045 * k, 18), mat); pl.position.y = e * .09 * k; g.add(pl); }
-      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.prop = true; } });
-      g.position.copy(w0.clone().add(tip.clone().sub(w0).multiplyScalar(.5)));
-      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), across);
-      this.holder.add(g); g.updateMatrixWorld(true); hand.attach(g); g.visible = false; g.userData.side = s; this.dumbbells.push(g);
-    }
     // detached feet follow the tip of their lower leg
     for (const j of J) if (j.detachedFrom) { const lj = J.find(x => x.obj === j.detachedFrom); j.legTip = lj && lj.tipLocal; }
     const PL = F.upLegL, PR = F.upLegR;
@@ -776,6 +760,54 @@ export class Rig {
         this.fingers[s].push({ o, axis, thumb: key.startsWith('thumb'), name: key.slice(0, -1), n: +key.slice(-1) });
       }
     }
+    // grips: where a handle sits in each palm and how far each finger curls round it, worked out once on this hand.
+    // The handle lies across the palm just below the knuckles, slanting from the index to the little finger like a real fist;
+    // then each finger closes joint by joint (knuckle, middle, end) until it meets the handle, the thumb wraps over the other side
+    this.grips = { L: {}, R: {} };
+    const k = this.height / 1.75, Y = new THREE.Vector3(0, 1, 0), R0 = { db: .016, kb: .011, bar: .014 };
+    for (const s of ['L', 'R']) {
+      const hand = F['hand' + s], lj = J.find(x => x.obj === F['lowArm' + s]), ch = {};
+      for (const g of this.fingers[s]) (ch[g.name] = ch[g.name] || [])[g.n - 1] = g;
+      const full = c => c && c[0] && c[1] && c[2];
+      if (!hand || !lj || !lj.palmN0 || !full(ch.index) || !full(ch.middle) || !full(ch.pinky)) continue;
+      const tipOf = c => { const t = farthestChild(c[2].o); return t ? wpos(t) : wpos(c[2].o).multiplyScalar(1.8).sub(wpos(c[1].o).multiplyScalar(.8)); };
+      const curl = (c, d) => { c.forEach((g, i) => g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, (d[i] || 0) * Math.PI / 180))); hand.updateMatrixWorld(true); };
+      const chains = Object.entries(ch).filter(([, c]) => full(c));
+      chains.forEach(([, c]) => curl(c, [0, 0, 0]));
+      const w0 = wpos(hand), i1 = wpos(ch.index[0].o), p1 = wpos(ch.pinky[0].o), axis = i1.clone().sub(p1).normalize();
+      const along = wpos(ch.middle[0].o).sub(w0); along.sub(axis.clone().multiplyScalar(along.dot(axis))).normalize();
+      const pd = new THREE.Vector3().crossVectors(along, axis); // toward the palm: the side the thumb sits on
+      if (full(ch.thumb) && tipOf(ch.thumb).sub(i1).dot(pd) < 0) pd.negate();
+      const mid = i1.clone().add(p1).multiplyScalar(.5);
+      for (const type in R0) {
+        const R = R0[type] * k, gap = (r, p, c) => { const q = p.clone().sub(c); return q.sub(axis.clone().multiplyScalar(q.dot(axis))).length() - R - r; };
+        const touches = (c, cen, upto) => { const P = [...c.map(g => wpos(g.o)), tipOf(c)], rf = [.013, .0115, .01];
+          for (let i = 0; i < 3; i++) for (let j = 1; j <= 6; j++) if (i >= upto - 1 && gap(rf[i] * k, P[i].clone().lerp(P[i + 1], j / 6), cen) < 0) return true; return false; };
+        const close = (c, cen, cap) => { const d = [0, 0, 0]; for (let i = 0; i < 3; i++) { for (let a = 0; a <= cap[i]; a += 2) { d[i] = a; curl(c, d); if (touches(c, cen, i + 1)) { d[i] = Math.max(0, a - 2); break; } } curl(c, d); } return d; };
+        const wrap = (c, cen) => { const q = tipOf(c).sub(cen), x = -q.dot(pd), y = q.dot(along); let a = Math.atan2(y, x) * 180 / Math.PI; if (a < -45) a += 360; return a; };
+        let best = null;
+        for (let da = -.015; da <= .0051; da += .005) {
+          const cen = mid.clone().addScaledVector(pd, .017 * k + R).addScaledVector(along, da * k), deg = {}; let score = 0, n = 0;
+          for (const [name, c] of chains) { if (name === 'thumb') continue; deg[name] = close(c, cen, [85, 105, 75]); score += wrap(c, cen); n++; curl(c, [0, 0, 0]); }
+          if (!best || score / n > best.score + 2) best = { score: score / n, cen, deg, da };
+        }
+        if (full(ch.thumb)) { best.deg.thumb = close(ch.thumb, best.cen, [20, 55, 65]); curl(ch.thumb, [0, 0, 0]); }
+        const inv = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+        this.grips[s][type] = { pos: hand.worldToLocal(best.cen.clone()), axis: axis.clone().applyQuaternion(inv), deg: best.deg, wrap: Math.round(best.score), da: +(best.da * 100).toFixed(1) };
+      }
+    }
+    // dumbbells, held in each palm (shown for exercises that use them)
+    this.dumbbells = [];
+    for (const s of ['L', 'R']) {
+      const hand = F['hand' + s], G = this.grips[s].db; if (!hand || !G) continue;
+      const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: .5, metalness: .3 });
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(.016 * k, .016 * k, .16 * k, 12), mat); g.add(bar);
+      for (const e of [-1, 1]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.05 * k, .05 * k, .045 * k, 18), mat); pl.position.y = e * .09 * k; g.add(pl); }
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.prop = true; } });
+      g.position.copy(hand.localToWorld(G.pos.clone()));
+      g.quaternion.setFromUnitVectors(Y, G.axis.clone().applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize());
+      this.holder.add(g); g.updateMatrixWorld(true); hand.attach(g); g.visible = false; g.userData.side = s; this.dumbbells.push(g);
+    }
     this.hands = { L: 'relax', R: 'relax' };
     this.restFrame = frameQ(wpos(PL).sub(wpos(PR)), wpos(F.neck).sub(wpos(PL).add(wpos(PR)).multiplyScalar(.5)));
     this.restPelvis = this.pelvis.getWorldPosition(new THREE.Vector3());
@@ -802,7 +834,8 @@ export class Rig {
     const A = { flat: [[3, 3, 3, 3], 2], relax: [[10, 14, 19, 24], 10], grip: [[60, 62, 64, 66], 30], fist: [[85, 85, 85, 85], 40], pinch: [[36, 40, 30, 26], 30], point: [[5, 80, 85, 85], 35] };
     const I = { index: 0, middle: 1, ring: 2, pinky: 3 };
     for (const s of ['L', 'R']) { const [f, t] = A[this.hands[s]] || A.relax;
-      for (const g of this.fingers[s]) { const deg = g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
+      const G = this.hands[s] === 'grip' && this.holding && this.holding[s] && this.grips && this.grips[s][this.holding[s]];
+      for (const g of this.fingers[s]) { const deg = G && G.deg[g.name] ? G.deg[g.name][g.n - 1] : g.thumb ? t * (g.n === 1 ? .4 : 1) : f[I[g.name] ?? 1] * (g.n === 1 ? .75 : 1); g.o.quaternion.copy(g.o.userData.restQ).multiply(new THREE.Quaternion().setFromAxisAngle(g.axis, deg * Math.PI / 180)); }
     }
   }
   reset() { this.poseVer = (this.poseVer || 0) + 1; this.model.traverse(o => { if (o.userData.restQ) { o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP); } }); }
@@ -1068,6 +1101,10 @@ export class Stage {
     const rig = this.rig; if (!rig || !this.ex) return;
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
     const h0 = this.ex.hands; rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: 'relax', R: 'relax', ...(h0 || {}) }; // before the clean-up, which measures the hands
+    { const H = rig.holding = { L: null, R: null }, e = this.ex; // which handle each hand closes round (its fingers then wrap that handle)
+      if (e.db === true) H.L = H.R = 'db'; else if (e.db === 'L' || e.db === 'R') H[e.db] = 'db';
+      for (const pr of e.props || []) { const hs = pr.hand === 'both' ? ['L', 'R'] : [pr.hand || 'R'];
+        if (pr.type === 'bar') H.L = H.R = 'bar'; else if (pr.type === 'kb' && pr.hold !== 'goblet' && pr.hold !== 'pinch') hs.forEach(h => H[h] = 'kb'); } }
     const ex = this.run = rig.ok ? this.pinToMat(this.ex) : this.ex; // the clip as played on this body
     this.dur = ex.keys[ex.keys.length - 1][0];
     if (rig.dumbbells) rig.dumbbells.forEach(d => d.visible = ex.db === true || ex.db === d.userData.side); // db: true for both hands, 'L' or 'R' for one
@@ -1221,8 +1258,8 @@ export class Stage {
     if (!this.propList || !this.propList.length) return;
     const F = this.rig.info.found, s = this.scale || this.rig.height / 1.75; this.rig.holder.updateMatrixWorld(true);
     // the middle of each palm, the line across it (index to little finger side) and the way the forearm points
-    const palm = sd => { const d = (this.rig.dumbbells || []).find(x => x.userData.side === sd); if (!d) return null;
-      const q = d.getWorldQuaternion(new THREE.Quaternion()); return { c: wpos(d), across: V(0, 1, 0).applyQuaternion(q), fore: wpos(F['hand' + sd]).sub(wpos(F['lowArm' + sd])).normalize() }; };
+    const palm = (sd, type = 'db') => { const h = F['hand' + sd], G = this.rig.grips && this.rig.grips[sd][type]; if (!h || !G) return null;
+      return { c: h.localToWorld(G.pos.clone()), across: G.axis.clone().applyQuaternion(h.getWorldQuaternion(new THREE.Quaternion())).normalize(), fore: wpos(h).sub(wpos(F['lowArm' + sd])).normalize() }; };
     const kL = wpos(F.lowLegL), kR = wpos(F.lowLegR), hL = wpos(F.upLegL), hR = wpos(F.upLegR);
     for (const P of this.propList) {
       if (P.type === 'block' && P.under) continue; // it stays where it was put
@@ -1242,11 +1279,11 @@ export class Stage {
         P.obj.scale.set(w / P.obj.userData.w, 1, 1); P.obj.position.copy(kL).add(kR).multiplyScalar(.5).add(thigh.clone().multiplyScalar(.06 * s));
         P.obj.quaternion.copy(frameQ(across.normalize(), thigh)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2));
       } else if (P.type === 'bar') { // a barbell across both palms
-        const A = palm('L'), B = palm('R'); if (!A || !B) continue;
+        const A = palm('L', 'bar'), B = palm('R', 'bar'); if (!A || !B) continue;
         const fore = A.fore.clone().add(B.fore).normalize(), across = B.c.clone().sub(A.c).normalize();
         P.obj.position.copy(A.c).add(B.c).multiplyScalar(.5); P.obj.quaternion.copy(frameQ(fore.sub(across.clone().multiplyScalar(fore.dot(across))).normalize(), across));
       } else if (P.type === 'kb' || P.type === 'db') {
-        const two = P.hand === 'both', A = palm(two ? 'L' : P.hand || 'R'), B = two ? palm('R') : null; if (!A) continue;
+        const two = P.hand === 'both', ty = P.type === 'kb' && P.hold !== 'goblet' ? 'kb' : 'db', A = palm(two ? 'L' : P.hand || 'R', ty), B = two ? palm('R', ty) : null; if (!A) continue;
         const c = B ? A.c.clone().add(B.c).multiplyScalar(.5) : A.c, fore = B ? A.fore.clone().add(B.fore).normalize() : A.fore;
         let across = B && B.c.distanceTo(A.c) > .03 * s ? B.c.clone().sub(A.c).normalize() : A.across.clone();
         across.sub(fore.clone().multiplyScalar(across.dot(fore))).normalize();
