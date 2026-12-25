@@ -1210,7 +1210,7 @@ const ARCHIVED=new Set(['neck-iso-flexion','neck-iso-extension','neck-iso-latera
 const libAll=kind=>ALL.filter(e=>e.kind===kind&&!ARCHIVED.has(e.id));
 function libList(kind){const f=LIBF[kind],P=kind==='s'?STR:MOBX,lv=e=>LVL[e.lib&&e.lib.level]||0;
   const xs=libAll(kind).filter(e=>libMatch(e,f)).sort((a,b)=>(P.includes(b)-P.includes(a))||(lv(a)-lv(b))||a.name.localeCompare(b.name));
-  if(!xs.length)return '<p class="mut libnone">No moves match. Try fewer filters.</p>';
+  if(!xs.length)return `<p class="mut libnone">No moves match. ${f.q&&nFilt(f)?'Try another word or fewer filters.':f.q?'Try another word.':'Try fewer filters.'}</p>`;
   return libSecs(kind,xs).map(([id,lbl,g])=>`<div class="lgh" data-sec="${id}">${lbl}<span>${g.length}</span></div>`+g.map(e=>moveRow(e,0,1)).join('')).join('')}
 // the sections of the moves list that have moves in them: [id, label, moves]
 const libSecs=(kind,xs)=>AREAS[kind].concat([['other','Other']]).map(([id,lbl])=>[id,lbl,xs.filter(e=>areaOf(e)[0]===id)]).filter(x=>x[2].length);
