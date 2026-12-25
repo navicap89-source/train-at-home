@@ -101,8 +101,9 @@ const haloKeys = (() => { const k = [[0, haloFront], [.3, haloFront]], st = 4 / 
   haloRound.slice(0, -1).reverse().forEach((p, i) => k.push([4.6 + st * (i + 1), p])); return k.map(([t, p]) => [Math.round(t * 100) / 100, p]); })();
 
 // wood chop: one dumbbell in both hands from outside the right hip, diagonally up past the left shoulder
+// at the bottom the bell is out in front of the right hip, the left forearm clear of the belly
 const chopLow = pose(halfKneel, { H: V(.04, 1.22, .04),
-  ...arm('L', V(.06, 1.0, -.16), V(.14, .8, .02), V(.1, .62, .22), V(.12, .53, .24)), ...arm('R', V(-.05, 1.0, .18), V(.0, .78, .27), V(.06, .6, .28), V(.08, .51, .3)), pL: V(0, 0, 1), pR: V(0, 0, -1) });
+  ...arm('L', V(.06, 1.0, -.16), V(.22, .8, .05), V(.21, .62, .26), V(.23, .53, .28)), ...arm('R', V(-.05, 1.0, .18), V(.06, .78, .3), V(.17, .6, .32), V(.19, .51, .34)), pL: V(0, 0, 1), pR: V(0, 0, -1) });
 const chopHigh = pose(halfKneel, { H: V(.05, 1.24, -.04),
   ...arm('L', V(-.05, 1.0, -.18), V(.06, 1.22, -.3), V(.2, 1.4, -.27), V(.24, 1.48, -.26)), ...arm('R', V(.06, 1.0, .16), V(.16, 1.2, -.02), V(.22, 1.36, -.2), V(.26, 1.44, -.21)), pL: V(0, 0, 1), pR: V(0, 0, -1) });
 
@@ -154,10 +155,10 @@ export default {
   'kb-bottoms-up-press': { ...base, name: 'Kettlebell bottoms-up press', cue: 'Crush the handle, wrist straight, press slowly.', thumbT: 2.9, side: 'R', hands: { L: 'relax', R: 'fist' },
     props: [{ type: 'kb', hand: 'R' }], contact: KNEEL, keys: [[0, ohpRack], [.6, ohpRack], [2.6, ohpTop], [3.2, ohpTop], [5.2, ohpRack]] },
   'half-kneeling-kb-halo': { ...base, name: 'Half-kneeling kettlebell halo', cue: 'Circle the bell close around the top of the head, ribs still.', thumbT: 2.3, view: 'front', hands: 'grip',
-    props: [{ type: 'kb', hand: 'both' }], contact: KNEEL, touch: ['handL-handR', 'foreArmL-handR', 'foreArmR-handL', 'foreArmL-foreArmR', 'head-handL', 'head-handR'],
+    props: [{ type: 'kb', hand: 'both' }], contact: KNEEL, touch: ['handL-handR', 'foreArmL-handR', 'foreArmR-handL', 'foreArmL-foreArmR', 'head-handL', 'head-handR', 'head-foreArmL', 'head-foreArmR'],
     keys: haloKeys },
   'half-kneeling-wood-chop': { ...base, name: 'Half-kneeling wood chop', cue: 'Turn the chest, hips stay square; lower slowly.', thumbT: 1.8, side: 'R', hands: 'grip',
-    props: [{ type: 'db', hand: 'both' }], contact: KNEEL, touch: ['handL-handR', 'foreArmL-handR', 'foreArmR-handL', 'foreArmL-foreArmR'],
+    props: [{ type: 'db', hand: 'both' }], contact: KNEEL, touch: ['handL-handR', 'foreArmL-handR', 'foreArmR-handL', 'foreArmL-foreArmR', 'torso-foreArmL'],
     keys: [[0, chopLow], [.4, chopLow], [1.6, chopHigh], [2.0, chopHigh], [3.8, chopLow]] },
   'half-kneeling-hamstring': { ...base, name: 'Half-kneeling hamstring stretch', cue: 'Slide the heel forward, toes up, hinge with a long back.', thumbT: 4.5, view: 'side', side: 'L', hands: 'flat',
     contact: KNEEL, slideOk: ['footL'], touch: ['handL-thighL', 'handR-thighL', 'foreArmL-thighL', 'foreArmR-thighL'],

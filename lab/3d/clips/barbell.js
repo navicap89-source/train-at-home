@@ -10,13 +10,14 @@ const FEET = ['footL', 'footR'], GZ = .24, PLATE = .2, BAR = [{ type: 'bar' }], 
 const OVER = { pL: V(-1, 0, 0), pR: V(-1, 0, 0) }; // overhand, palms toward the body
 const UP = { pL: V(0, 1, 0), pR: V(0, 1, 0) };
 const loop = (a, b, t1, t2, t3, t4) => [[0, a], [t1, a], [t2, b], [t3, b], [t4, a]];
-// hands hanging on a bar whose middle is at (x, y): fingers down, the wrist a hand's width above the bar
-const onBar = (b, x, y, pole = V(-1, 0, 0), gz = GZ) => both(b, V(x, y + .07, -gz), V(x, y + .07, gz), pole.clone().add(V(0, 0, -.3)), pole.clone().add(V(0, 0, .3)), V(0, -1, 0));
+// hands hanging on a bar whose middle is at (x, y): fingers down, the wrist a little above the bar and in front of it
+// (the bar sits in the palm, between the palm and the fingers, so the wrist is a palm's depth forward of it)
+const onBar = (b, x, y, pole = V(-1, 0, 0), gz = GZ) => both(b, V(x + .03, y + .055, -gz), V(x + .03, y + .055, gz), pole.clone().add(V(0, 0, -.3)), pole.clone().add(V(0, 0, .3)), V(0, -1, 0));
 
 /* ---------- deadlifts ---------- */
 // conventional: feet under the hips, the bar over the middle of the foot, shins close; it travels straight up the legs
 const DLF = { ...flat('L', 0, -.11, 6), ...flat('R', 0, .11, 6) };
-const dlBotB = trunk(V(-.34, .625, 0), 66, 38), dlKneeB = trunk(V(-.36, .76, 0), 55, 30), dlTopB = trunk(V(0, .97, 0), 0, 0);
+const dlBotB = trunk(V(-.34, .605, 0), 66, 38), dlKneeB = trunk(V(-.36, .76, 0), 55, 30), dlTopB = trunk(V(0, .97, 0), 0, 0);
 const dlBottom = mk(dlBotB, DLF, onBar(dlBotB, .1, PLATE, undefined, .27), OVER, 0);
 const dlKnee = mk(dlKneeB, DLF, onBar(dlKneeB, .11, .55, undefined, .27), OVER, 0);
 const dlTop = mk(dlTopB, DLF, onBar(dlTopB, .13, .86, undefined, .27), OVER, 0);
@@ -47,7 +48,8 @@ const borUp = (() => { const d = dir(52), belly = borB.P.clone().add(d.clone().m
 /* ---------- bridges with the bar over the hips (lying, head toward -X) ---------- */
 // the bar rests in the hip crease, the hands hold it either side; at the bottom the plates touch the floor
 const hipX = (y, c = .12) => -.5 + Math.sqrt(.25 - (y - c) ** 2);
-const barArms = (x, y, shY = .10) => { const o = {}; for (const [sd, z] of [['L', -GZ], ['R', GZ]]) { const sh = armsDown['s' + sd].clone().setY(shY), w = V(x - .05, y + .13, z), e = ik(sh, w, .26, .255, V(0, -1, z * 2));
+// palms down on a bar at (x, y): it sits in the palm, a palm's depth below the wrist
+const barArms = (x, y, shY = .10) => { const o = {}; for (const [sd, z] of [['L', -GZ], ['R', GZ]]) { const sh = armsDown['s' + sd].clone().setY(shY), w = V(x - .05, y + .158, z), e = ik(sh, w, .26, .255, V(0, -1, z * 2));
   Object.assign(o, { ['s' + sd]: sh, ['e' + sd]: e, ['w' + sd]: w, ['f' + sd]: w.clone().add(V(.08, -.04, 0)) }); } return { ...o, pL: V(0, -1, .2), pR: V(0, -1, -.2) }; };
 const fbDown = { ...SUPINE, ...barArms(-.04, PLATE + .002), ...legBent('L'), ...legBent('R') };
 const fbUp = (() => { const y = .33, hx = hipX(y); return { ...SUPINE, P: V(hx, y, 0), C: V(-.5, .12, 0), H: V(-.72, .16, 0), ...barArms(hx - .04, y + .13),

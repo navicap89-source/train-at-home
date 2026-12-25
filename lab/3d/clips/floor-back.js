@@ -135,7 +135,7 @@ export default {
     contact: ['torso', 'head'], touch: ['shinL-shinR', 'shinR-thighL', 'footR-thighL', 'footR-shinL', 'handL-thighL', 'handR-thighL', 'foreArmR-thighL', 'handR-shinR', 'foreArmR-shinR', 'handR-footR'],
     keys: [[0, f4Cross], [.6, f4Cross], [1.6, f4Reach], [2.8, f4Pull], [6.8, f4Pull], [7.8, f4Reach], [8.8, f4Cross]] },
   'lying-glute-hug': { ...base, side: 'R', name: 'Lying knee hug', cue: 'Draw the knee softly toward the same shoulder.', thumbT: 4.0, hands: 'grip',
-    contact: ['torso', 'head'], touch: [...HUG, 'foreArmL-thighL', 'foreArmR-thighR', 'foreArmL-thighR', 'foreArmR-thighL', 'handL-shinL', 'handR-shinL', 'foreArmL-shinL', 'foreArmR-shinL', 'handL-thighL', 'handR-thighL'],
+    contact: ['torso', 'head'], touch: [...HUG, 'handL-handR', 'foreArmL-thighL', 'foreArmR-thighR', 'foreArmL-thighR', 'foreArmR-thighL', 'handL-shinL', 'handR-shinL', 'foreArmL-shinL', 'foreArmR-shinL', 'handL-thighL', 'handR-thighL'],
     keys: [[0, ghFlat], [.5, ghFlat], [2.5, ghHug], [6.0, ghHug], [8.0, ghFlat], [8.4, ghFlat], [10.4, mirror(ghHug)], [13.9, mirror(ghHug)], [15.9, ghFlat]] },
   'knees-to-chest-rock': { ...base, name: 'Knees-to-chest rock', cue: 'Hold the shins and rock gently side to side.', thumbT: .1, hands: 'grip',
     contact: ['torso'], touch: [...HUG, 'foreArmL-thighL', 'foreArmR-thighR', 'handL-shinL', 'handR-shinL', 'foreArmL-shinL', 'foreArmR-shinL', 'handL-thighL', 'handR-thighL', 'thighL-thighR', 'shinL-shinR'],
