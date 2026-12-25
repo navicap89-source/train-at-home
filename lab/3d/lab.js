@@ -359,7 +359,7 @@ export function poseOnPath(ex, x) {
 export function poseAt(ex, time) { return poseOn(ex, pathAt(ex, time)); }
 // how far along the path through the keys the body is at a time: each stroke follows its speed curve
 export function pathAt(ex, time) {
-  const K = ex.keys, dur = K[K.length - 1][0], t = ((time % dur) + dur) % dur;
+  const K = ex.keys, dur = K[K.length - 1][0], t = time >= 0 && time <= dur ? time : ((time % dur) + dur) % dur; // the very end stays the end
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const tm = K[i + 1][2], clamp = x => Math.min(1, Math.max(0, x)),
     curve = u => tm && tm.shape ? ease(u) + (speedCurve(u, ...tm.shape) - ease(u)) * tm.s : ease(u),
