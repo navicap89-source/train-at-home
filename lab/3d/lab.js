@@ -181,8 +181,8 @@ const hipStretch = {
 };
 // Cat-cow: on hands and knees, the middle of the back (M) drops then rounds up
 const table = { ...birdTable, M: V(.25, .56, 0) };
-const cow = pose(table, { M: V(.25, .47, 0), H: V(.7, .7, 0) });
-const cat = pose(table, { M: V(.25, .67, 0), C: V(.5, .53, 0), H: V(.6, .4, 0) });
+const cow = pose(table, { M: V(.25, .47, 0), H: V(.66, .77, 0) }); // chest forward, looking ahead
+const cat = pose(table, { M: V(.25, .67, 0), C: V(.5, .53, 0), H: V(.64, .43, 0) }); // head drops gently, looking back towards the knees
 // 90/90 hip switches: sitting, hands behind, both knees swing from one side to the other
 const sit = {
   P: V(0, .12, 0), C: V(-.12, .61, 0), H: V(-.1, .81, 0),
@@ -577,6 +577,9 @@ function findBones(model, gltf) {
  * ------------------------------------------------------------------ */
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const wpos = o => o.getWorldPosition(new THREE.Vector3());
+// a quadratic curve from the hips (P) to the chest (C) that passes through the middle of the back (M) half way
+const spineCurve = p => { const Q = p.M.clone().multiplyScalar(2).sub(p.P.clone().add(p.C).multiplyScalar(.5));
+  return u => p.P.clone().multiplyScalar((1 - u) * (1 - u)).addScaledVector(Q, 2 * (1 - u) * u).addScaledVector(p.C, u * u); };
 function frameQ(left, up) {
   const x = left.clone().normalize(), y = up.clone().sub(x.clone().multiplyScalar(up.dot(x))).normalize(), z = new THREE.Vector3().crossVectors(x, y);
   return new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(x, y, z));
@@ -931,11 +934,15 @@ export class Rig {
         const qC = rot(1);
         d = qC.clone().multiply(pd);
       } else if (j.frame) {
-        d = frameQ(p.hL.clone().sub(p.hR), p.C.clone().sub(p.P)).multiply(this.restFrame.clone().invert());
+        // with a curved back (cat-cow) the pelvis tips with the curve: tailbone tucked under in cat, lifted in cow
+        const pu = p.M ? spineCurve(p)(.2).sub(p.P) : p.C.clone().sub(p.P);
+        d = frameQ(p.hL.clone().sub(p.hR), pu).multiply(this.restFrame.clone().invert());
       } else if (j.restDir) {
-        let from = j.from, to = j.to;
-        if (j.spineN && p.M) [from, to] = j.spineI < j.spineN / 2 ? ['P', 'M'] : ['M', 'C']; // curved back (cat-cow)
-        const cur = j.restDir.clone().applyQuaternion(pd), tgt = p[to].clone().sub(p[from]);
+        const from = j.from, to = j.to;
+        // curved back (cat-cow): the spine follows one smooth curve from the hips (P) through the middle of the back (M) to the chest (C),
+        // each spine bone taking its share of the bend, rather than two straight pieces with a kink at M
+        const curve = j.spineN && p.M ? spineCurve(p) : null;
+        const cur = j.restDir.clone().applyQuaternion(pd), tgt = curve ? curve((j.spineI + 1) / j.spineN).sub(curve(j.spineI / j.spineN)) : p[to].clone().sub(p[from]);
         d = tgt.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(cur, tgt.normalize()).multiply(pd) : pd.clone();
         if (j.square) { // twist about the bone so the chest and head face the same way as the shoulders, feet as the hips
           const f = tgt, n = this.left0[j.square].clone().applyQuaternion(d), t = p[j.square + 'L'].clone().sub(p[j.square + 'R']);
