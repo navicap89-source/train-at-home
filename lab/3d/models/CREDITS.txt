@@ -2,7 +2,8 @@ hero-man.glb, hero-woman.glb - built in Blender with MPFB (MakeHuman for Blender
   (released as CC0 by Data Collection AB, Joel Palmius and Jonas Hauquier, September 2020, unless noted):
   base body and shape targets; bodies male_muscle_13290 and female_muscle_13442; skins young_caucasian_male2 and young_african_female;
   eyes high-poly (brownlight, brown); eyebrows eyebrow001 and eyebrow010; eyelashes eyelashes01 and eyelashes02; hair short02 and ponytail01;
-  clothes female_sportsuit01 (cut into shorts for the man) and T-shirt_basic_tucked (shirts01 pack, by MRT, CC0).
+  clothes female_sportsuit01 (cut into shorts for the man and a crop top for the woman), T-shirt_basic_tucked (shirts01 pack, by MRT, CC0)
+  and matcreator_mc-skinsuit_2022 (suits02 pack, by MatCreator, CC0; cut into the woman's leggings).
   Shaped, tinted, rigged with the game-engine skeleton, textures resized and saved as WebP.
 ../skins/*.jpg - the app's skin-tone choices: MakeHuman skins young_caucasian_male2, young_asian_male, young_african_male,
   young_caucasian_female, young_asian_female and young_african_female, CC0 1.0 (as above), resized to 1024 px JPEG.
