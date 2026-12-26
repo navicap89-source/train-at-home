@@ -52,7 +52,7 @@ export function checkClip(stage, id) {
       for (const r in X) { const d = sg * (X[r].x - x0); if (W.type === 'door' && !on.includes(r)) continue; if (d > .015 * s) wallIn[r] = Math.max(wallIn[r] || 0, d); }
     }
     if (bar) { // the plates' lowest point, and how far the bar sinks into the shins or thighs
-      stage.updateProps(); const o = bar.obj; o.updateMatrixWorld(true); { const m = new THREE.Box3().setFromObject(o).min.y; if (m < barLow) { barLow = m; out.barLowAt = +t.toFixed(2); } }
+      stage.updateProps(); const o = bar.obj; o.updateMatrixWorld(true); { const m = new THREE.Box3().setFromObject(o, true).min.y; /* exact: a spun plate's quick box reaches 41% past its rim */ if (m < barLow) { barLow = m; out.barLowAt = +t.toFixed(2); } }
       const ax = new V3(0, 1, 0).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())), c = W(o), e1 = c.clone().addScaledVector(ax, -.46 * s), e2 = c.clone().addScaledVector(ax, .46 * s), F = rig.info.found;
       for (const [nm, a, b, r] of [['shinL', F.lowLegL, F.footL, .048], ['shinR', F.lowLegR, F.footR, .048], ['thighL', F.upLegL, F.lowLegL, .07], ['thighR', F.upLegR, F.lowLegR, .07]]) {
         if (!a || !b) continue; const d = (r + .014) * s - segDist(e1, e2, W(a), W(b)); if (d > .02 * s) barIn[nm] = Math.max(barIn[nm] || 0, d); } }

@@ -371,7 +371,7 @@ export function pathAt(ex, time) {
   return at;
 }
 function poseOn(ex, at) { // the pose at a point along the path, with the clean-up's offsets for this body
-  const clamp = x => Math.min(1, Math.max(0, x)), o = poseOnPath(ex, at);
+  const clamp = x => Math.min(1, Math.max(0, x)), o = markW(poseOnPath(ex, at));
   if (ex.adj) { // the clean-up's offsets for this body, measured at points along the path, blended between them
     const A = ex.adj; let n = 0; while (n < A.length - 2 && at > A[n + 1][0]) n++;
     const [p0, d0] = A[n], [p1, d1] = A[n + 1], g = p1 - p0 > 1e-6 ? clamp((at - p0) / (p1 - p0)) : 0;
@@ -385,7 +385,12 @@ function poseOn(ex, at) { // the pose at a point along the path, with the clean-
  * to ankle). Each character gets them scaled to its size, then adjusted
  * to its own limb lengths so whatever touches the floor stays on it.
  * ------------------------------------------------------------------ */
-const REF_LEG = .92, LOW = .12;
+const REF_LEG = .92, LOW = .12, LOW_W = .17;
+// a wrist planted in the clip (below LOW there) stays planted up to LOW_W once the clean-up lifts it: the body's own chest can sit lower
+// than the pose's (a rounded back), and its straight arms then need the hand higher. Wrists the clip holds up, or whose forearm lies
+// on the floor too, are judged as before
+const markW = (o, src = o) => { if (o.wL || o.wR) Object.defineProperty(o, 'wp', { value: { L: !!src.wL && src.wL.y < LOW && !(src.eL && src.eL.y < LOW), R: !!src.wR && src.wR.y < LOW && !(src.eR && src.eR.y < LOW) }, enumerable: false, configurable: true }); return o; };
+const lowOf = (p, k) => p[k].y < (k[0] === 'w' && p.wp && p.wp[k[1]] ? LOW_W : LOW);
 const dirTo = (a, b) => b.clone().sub(a).normalize();
 function ik2(root, end, l1, l2, poleAt) { // knee/elbow position for a two-bone limb
   const d = end.clone().sub(root), dist = Math.min(d.length(), (l1 + l2) * .999), u = d.normalize();
@@ -398,7 +403,7 @@ export function fitPose(p0, D, pins, bendArms) { // pins: joints held where the 
   // bendArms: planted hands keep the elbows as posed (push-ups), rather than straightening the arm under the shoulder
   const sc = (D.thigh + D.shin) / REF_LEG, p = {};
   for (const k in p0) p[k] = /^[pq][LR]$/.test(k) ? p0[k].clone() : p0[k].clone().multiplyScalar(sc);
-  const low = k => p0[k].y < LOW || !!(pins && pins.includes(k)), shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
+  const low = k => lowOf(p0, k) || !!(pins && pins.includes(k)), shift = (keys, dy) => keys.forEach(k => { if (p[k]) p[k].y += dy; });
   // legs: a kneeling knee sets the hip height; a planted foot bends the knee to reach it
   const dys = [];
   for (const s of ['L', 'R']) { // the hip sits a thigh's length from the knee, keeping its distance along the floor (upright, or sitting back toward the heels)
@@ -775,7 +780,7 @@ export class Rig {
     const nearestBone = o => { for (let p = o.parent; p; p = p.parent) if (p.isBone || solved.has(p)) return p; return null; };
     this.floorPts = [];
     model.traverse(o => {
-      if (!o.isMesh || o.userData.prop || !o.geometry.attributes.position) return;
+      if (!o.isMesh || o.userData.prop || !o.geometry.attributes.position || /hair|brow|lash/i.test(o.name + " " + (o.material && o.material.name || ""))) return; // hair and lashes give way on the mat; they never hold the body up
       const n = o.geometry.attributes.position.count, step = Math.max(1, Math.ceil(n / 6000)), idx = [];
       if (o.isSkinnedMesh && o.geometry.attributes.skinIndex) {
         const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, bones = o.skeleton.bones;
@@ -1113,7 +1118,7 @@ export class Stage {
   livePose(t, clock = t) {
     const ex = this.run, q = poseAt(ex, t), rig = this.rig, sc = (rig.dims.thigh + rig.dims.shin) / REF_LEG;
     if (this.life === false || ex.life === false || !q.P || !q.C || !q.H || !q.sL || !q.sR) return { p: fitPose(q, rig.dims, ex.pin, ex.bendArms), v: null };
-    const off = this.lifeOff || {}, V3 = THREE.Vector3, TAU = Math.PI * 2, pins = ex.pin || [], low = k => !!q[k] && (q[k].y < LOW || pins.includes(k));
+    const off = this.lifeOff || {}, V3 = THREE.Vector3, TAU = Math.PI * 2, pins = ex.pin || [], low = k => !!q[k] && (lowOf(q, k) || pins.includes(k));
     const add = (keys, d, k = 1) => { for (const n of keys) if (q[n]) q[n].addScaledVector(d, k); };
     const up = q.C.clone().sub(q.P).normalize(), left = q.sL.clone().sub(q.sR); left.sub(up.clone().multiplyScalar(left.dot(up))).normalize();
     const fwd = new V3().crossVectors(left, up), lying = up.y < .5 && q.C.y < .5; // trunk along the floor (on the back, front or side, on all fours)
@@ -1227,19 +1232,22 @@ export class Stage {
     const UPPER = ['C', 'H', 'sL', 'sR', 'eL', 'wL', 'fL', 'eR', 'wR', 'fR'], LOWER = ['P', 'M', 'hL', 'hR', 'kL', 'kR', 'aL', 'aR', 'tL', 'tR'];
     const SIDE_PARTS = { upArmL: UPPER, upArmR: UPPER, thighL: LOWER, thighR: LOWER };
     const Y0 = (R, r) => R[r] ? R[r].y : 0;
+    const barP = (ex.props || []).find(pr => pr.type === 'bar'), s0 = rig.height / 1.75, BAR_BODY = ['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'];
+    const barMid = () => { const F = rig.info.found, m = []; for (const sd of ['L', 'R']) { const G = rig.grips && rig.grips[sd] && rig.grips[sd].bar, h = F['hand' + sd]; if (!G || !h) return null; m.push(h.localToWorld(G.pos.clone())); }
+      return m[0].add(m[1]).multiplyScalar(.5); };
     let adj, k0; // how far each joint has been moved, capped so a part that cannot reach the mat is left alone rather than chased
     // a planted knee, foot, elbow or hand (below LOW) stays planted, and a raised one stays raised: fitPose treats the two differently
     const move = (q, keys, g, cap = .06, free) => { for (const k of keys) if (q[k]) { const a = adj[k] || 0; let n = Math.max(-cap, Math.min(cap, a - g / sc));
-      if (!free && /^[kawe][LR]$/.test(k)) n = k0[k].y < LOW ? Math.min(n, LOW - .002 - k0[k].y) : Math.max(n, LOW + .002 - k0[k].y);
+      if (!free && /^[kawe][LR]$/.test(k)) n = k0[k].y < LOW ? Math.min(n, (k[0] === 'w' && q.wp && q.wp[k[1]] ? LOW_W : LOW) - .002 - k0[k].y) : Math.max(n, LOW + .002 - k0[k].y);
       q[k] = q[k].clone().setY(q[k].y + n - a); adj[k] = n; } };
     // the pose's floor is y = 0: the holder puts the pelvis where the pose says, so each part's gap is its own height
     const fix = p0 => {
-      const q = pose(p0, {}); adj = {}; k0 = p0;
+      const q = markW(pose(p0, {}), p0); adj = {}; k0 = p0; let barAdj = 0;
       for (let it = 0; it < 16; it++) {
         const p = fitPose(q, rig.dims, ex.pin, ex.bendArms); rig.apply(p); const hp = wpos(rig.pelvis);
         rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
         const R = rig.floorByRegion(), legsUp = !ex.pin && !['shinL', 'shinR', 'footL', 'footR'].some(on), seat = legsUp && Y0(R, 'pelvis') < 0 ? Y0(R, 'pelvis') : 0;
-        const Y = r => R[r] ? R[r].y - (r === 'torso' ? seat : 0) : NaN, off = (r, d) => !isNaN(d) && (on(r) ? Math.abs(d) > .003 : d < -.003); // lying with the legs up, the back lies level with the seat
+        const Y = r => R[r] ? R[r].y - (r === 'torso' || on('torso') ? seat : 0) : NaN, off = (r, d) => !isNaN(d) && (on(r) ? Math.abs(d) > .003 : d < -.003); // lying with the legs up, the back lies level with the seat, and the head and hands with it (the frame is then lifted onto them all)
         let moved = false;
         if (on('torso') && off('torso', Y('torso'))) { // lying: tip the upper body about the pelvis; arms on the floor re-bend at the elbow
           const d = Y('torso'); moved = true; move(q, ['C', 'H', 'sL', 'sR'], d); if (q.M) move(q, ['M'], d * .5);
@@ -1254,7 +1262,19 @@ export class Stage {
           const th = q['h' + sd].clone().sub(q['k' + sd]).normalize();
           if (th.y < .7) move(q, ['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', ...['L', 'R'].flatMap(a => on('hand' + a) || on('foreArm' + a) ? [] : ['e' + a, 'w' + a, 'f' + a])], d * .5, .1);
         }
-        for (const r in PARTS) { const d = Y(r); if (off(r, d)) { moved = true; move(q, PARTS[r], d, /^hand|^foreArm/.test(r) ? .08 : .06); } }
+        for (const r in PARTS) { const d = Y(r); if (off(r, d)) { moved = true; move(q, PARTS[r], d, /^hand|^foreArm/.test(r) ? .12 : .06); } }
+        if (barP) { // a barbell: the plates (40 cm across) never go into the floor, and where the clip starts them on it they reach it.
+          // Standing, the whole body rises or sinks over the planted feet (the knees bend less or more). Lying, the hands take the bar
+          // down into the hip crease, on a slant toward the head so it clears the thighs
+          const c = barMid(); if (c) { const lying = on('torso'); let g = c.y - .2 * s0;
+            if (lying) { const F = rig.info.found, thighIn = Math.max(...['L', 'R'].map(sd => { // how far the bar (across the body) sinks into a thigh, seen from the side
+              const a = wpos(F['upLeg' + sd]).setZ(0), b = wpos(F['lowLeg' + sd]).setZ(0), p = c.clone().setZ(0), ab = b.clone().sub(a), u = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.lengthSq()));
+              return .068 * s0 - p.distanceTo(a.add(ab.multiplyScalar(u))); })); // the bar (1.4 cm) may press a little into the soft thigh (7 cm)
+              if (thighIn > .003) g = -thighIn; else if (g > 0) g = Math.min(g, -thighIn); } // down only as far as the thighs allow
+            if (g < -.003 || (barP.floor && g > .003 && g < (lying ? .14 : .08) * s0)) { moved = true;
+              if (!lying) move(q, BAR_BODY, g, .08);
+              else { const n = Math.max(-.12, Math.min(.12, barAdj - g / sc)), dn = n - barAdj, hx = Math.sign(q.H.x - q.P.x) || -1; barAdj = n;
+                for (const k of ['eL', 'eR', 'wL', 'wR', 'fL', 'fR']) if (q[k]) q[k] = q[k].clone().add(new THREE.Vector3(-dn * .6 * hx, dn * (k[0] === 'e' ? .5 : 1), 0)); } } } }
         for (const r in SIDE_PARTS) { const d = Y(r); if (on(r) && off(r, d)) { moved = true; move(q, SIDE_PARTS[r], d, .15, r.startsWith('upArm')); } } // the arm moves as one piece
         if (!moved) break;
       }
