@@ -292,6 +292,9 @@ Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, 
 // standing at rest, for the character preview in the app's settings (breathing comes from the life layer)
 EXERCISES.idle = { name: 'Standing', cue: 'Relaxed and tall.', frontDir: V(.35, .12, 1), view: 'front', thumbT: 0, keys: [[0, stand], [6, stand]] };
 const ease = t => t * t * (3 - 2 * t);
+// corrective shapes the models carry: where the left upper arm points (elbow from shoulder, in the chest bone's frame) when the shape is
+// fully on, the chest's side-to-side axis (to mirror it for the right arm), and the angles over which it fades in. From out/correct.js
+const CORRECTIVES = { fixShoulder: { dir: [-0.7047, -0.5476, 0.4511], side: [0.9904, -0.1331, -0.0364], near: 15, far: 50 } };
 
 /* Rep timing. Between two key poses the body used to glide at one even
  * rhythm. Real reps don't: the lift (the body or weight going up against
@@ -1173,7 +1176,23 @@ export class Stage {
     const rig = this.rig, { p, v } = this.livePose(t, clock); rig.apply(p);
     const u = t / this.dur * (this.samples.length - 1), i = Math.min(Math.floor(u), this.samples.length - 1), f = u - i, a = this.samples[i], b = this.samples[Math.min(i + 1, this.samples.length - 1)];
     rig.holder.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); if (v) rig.holder.position.add(v);
-    rig.holder.updateMatrixWorld(true); return p;
+    rig.holder.updateMatrixWorld(true); this.correctives(); return p;
+  }
+  // corrective shapes (built in Blender from out/correct.js): a model may carry a shape for an arm position its skinning gets wrong,
+  // named <fix>L / <fix>R. Each blends in as that upper arm comes within 'far' degrees of the position, fully by 'near'
+  correctives() {
+    const rig = this.rig; if (!rig || !rig.ok) return;
+    const C = rig._cor || (rig._cor = (() => { const M = [], B = {}; rig.model.traverse(o => { if (o.isSkinnedMesh && o.morphTargetDictionary) M.push(o); if (o.isBone) B[o.name] = o; }); return { M, B }; })());
+    if (!C.M.length || !C.B.spine_03) return;
+    const inv = new THREE.Matrix4().extractRotation(C.B.spine_03.matrixWorld).invert(), w = {};
+    for (const [fix, F] of Object.entries(CORRECTIVES)) for (const sd of ['L', 'R']) {
+      const u = C.B['upperarm_' + sd.toLowerCase()], l = C.B['lowerarm_' + sd.toLowerCase()]; if (!u || !l) continue;
+      const d = new THREE.Vector3().setFromMatrixPosition(l.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(u.matrixWorld)).applyMatrix4(inv).normalize();
+      const r = new THREE.Vector3(...F.dir), n = new THREE.Vector3(...F.side); if (sd === 'R') r.addScaledVector(n, -2 * r.dot(n)); // mirrored across the body
+      const c0 = Math.cos(F.far * Math.PI / 180), c1 = Math.cos(F.near * Math.PI / 180), k = Math.min(1, Math.max(0, (d.dot(r) - c0) / (c1 - c0)));
+      w[fix + sd] = k * k * (3 - 2 * k);
+    }
+    for (const m of C.M) for (const [name, i] of Object.entries(m.morphTargetDictionary)) if (name in w) m.morphTargetInfluences[i] = w[name];
   }
   // per-side moves: a clip works one side (ex.side, 'L' unless it says 'R'); mirror it to show the other
   setSide(side) { const m = !!side && !!this.ex && side !== (this.ex.side || 'L'); if (m !== this.actor.scale.z < 0) { this.actor.scale.z = m ? -1 : 1; this.dirty = true;
