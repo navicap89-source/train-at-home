@@ -183,6 +183,7 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 .sech{margin:34px 0 4px}.sech:first-of-type{margin-top:26px}
 .chcard{padding:10px 10px 14px}.ch-img{position:relative;height:min(46vh,360px);border-radius:18px;overflow:hidden;background:var(--bg);margin-bottom:12px}
 .chcard .sub{text-align:center;margin:0 0 12px}
+.s3stale{position:absolute;inset:auto 14px 14px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--mut);font-size:14px;text-align:center}
 .swatches{display:flex;flex-wrap:wrap;gap:12px;margin:2px 0 6px}.swatch{width:44px;height:44px;border-radius:50%;background:var(--c);border:1px solid var(--line);padding:0}.swatch.on{outline:3px solid var(--acc);outline-offset:3px}
 #page .look-img{padding-top:calc(env(safe-area-inset-top) + 56px);height:min(52vh,460px)}
 .lt{flex:1;min-width:0}
@@ -674,6 +675,9 @@ let S3tok=0;
 const S3cur=()=>{const top=LAYERS[LAYERS.length-1];return $('ov').classList.contains('on')?$('ovStage'):top==='wk'?$('wk').querySelector('.wk-img'):top==='page'?$('page').querySelector('.pg-img'):!LAYERS.length&&TAB==='settings'?$('v-settings').querySelector('.ch-img'):null}; // the character preview in Settings too
 // fetch the 3D engine and character in the background, so a move opens straight into 3D
 setTimeout(()=>{if(!S3.failed)s3init().then(()=>S3.mod&&s3rig(SET.char==='woman'?'woman':'man')).catch(()=>{})},1200);
+// after an update a phone can briefly hold the new page with the old 3D code; that copy lacks what the page now asks of it
+const S3stale=()=>!!S3.mod&&!(S3.mod.applyLook&&S3.mod.LOOK_OPTIONS&&S3.mod.EXERCISES.idle);
+const STALE_MSG='<div class="s3stale">Finishing an update. Close the app and open it again to see the character.</div>';
 async function s3mount(){
   const tok=++S3tok,top=LAYERS[LAYERS.length-1];
   clearTimeout(S3.wd);S3.wd=setTimeout(()=>{const h=S3cur();if(h&&h.dataset.ex&&!h.classList.contains('has3d')&&(S3.tries=(S3.tries||0)+1)<4)s3mount()},3500);
@@ -683,7 +687,7 @@ async function s3mount(){
   await s3init();if(S3.failed||tok!==S3tok)return;
   let rig;try{rig=await s3rig(SET.char==='woman'?'woman':'man')}catch(e){return}
   if(tok!==S3tok||!host.isConnected||!rig.ok)return;
-  const st=S3.stage,ex=host.dataset.ex,E=S3.mod.EXERCISES[ex];if(!E)return;
+  const st=S3.stage,ex=host.dataset.ex,E=S3.mod.EXERCISES[ex];if(!E){if(S3stale()&&!host.querySelector('.s3stale'))host.insertAdjacentHTML('beforeend',STALE_MSG);return}
   if(st.rig!==rig){st.setCharacter(rig);S3.ex=null}
   if(S3.ex!==ex){st.setExercise(ex);S3.ex=ex}
   const sg=host.id==='ovStage'&&HO.segs[HO.i],still=!!sg&&(sg.kind==='prep'||sg.kind==='rest');
@@ -1137,9 +1141,9 @@ function drawLook(){ // the appearance page: the character on top, the choices u
   <div class="fsl">Hair colour</div><div class="swatches">${orig('hair')}${O.hair.map(([c,l])=>sw('hair',c,c,l,L.hair===c)).join('')}</div>
   <div class="fsl">${ch==='man'?'T-shirt':'Outfit'} colour</div><div class="swatches">${orig('top')}${O.top.map(([c,l])=>sw('top',c,c,l,L.top===c)).join('')}</div>
   <div class="fsl">Hair style</div><p class="mut" style="margin:2px 0 0">More hair styles and clothes are on the way.</p>
-  <button class="pill ghost block" style="margin-top:26px" data-a="lookreset">Back to the original look</button>`:`<p class="mut">${S3.failed?'3D isn’t available on this device.':'Loading…'}</p>`}
+  <button class="pill ghost block" style="margin-top:26px" data-a="lookreset">Back to the original look</button>`:`<p class="mut">${S3.failed?'3D isn’t available on this device.':S3stale()?'Finishing an update. Close the app and open it again to change the look.':'Loading…'}</p>`}
   </div></div>`;
-  if(!O&&!S3.failed)s3init().then(()=>{if(LAYERS[LAYERS.length-1]==='page'&&PGST[PGST.length-1]===drawLook)drawLook()});
+  if(!O&&!S3.mod&&!S3.failed)s3init().then(()=>{if(S3.mod&&S3.mod.LOOK_OPTIONS&&LAYERS[LAYERS.length-1]==='page'&&PGST[PGST.length-1]===drawLook)drawLook()}); // once, when the 3D code arrives (an out-of-date copy lacks the options: S3stale says so)
   s3mount();
 }
 const everyTxt=n=>n===1?'Every day':`Every ${n} days`;

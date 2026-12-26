@@ -198,7 +198,7 @@ const sit9090 = pose(sit, {
 const sideDown = {
   P: V(0, .22, 0), C: V(-.5, .24, 0), H: V(-.72, .2, 0),
   sR: V(-.48, .08, 0), eR: V(-.76, .07, 0), wR: V(-1.02, .07, 0), fR: V(-1.12, .07, 0),
-  sL: V(-.48, .42, 0), eL: V(-.42, .24, .2), wL: V(-.38, .04, .3), fL: V(-.36, .02, .4), pL: V(0, -1, 0), pR: V(0, 1, 0),
+  sL: V(-.48, .42, 0), eL: V(-.43, .26, .16), wL: V(-.4, .03, .24), fL: V(-.38, .01, .34), pL: V(0, -1, 0), pR: V(0, 1, 0),
   // both legs straight at full length (a short pose leg bends at the knee); the top one rests on the bottom one, ankle on ankle
   hR: V(0, .12, 0), kR: V(.465, .1, 0), aR: V(.93, .08, 0), tR: V(.96, .04, .14),
   hL: V(0, .32, 0), kL: V(.465, .26, 0), aL: V(.93, .19, 0), tL: V(.96, .15, .14),
@@ -292,9 +292,6 @@ Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, 
 // standing at rest, for the character preview in the app's settings (breathing comes from the life layer)
 EXERCISES.idle = { name: 'Standing', cue: 'Relaxed and tall.', frontDir: V(.35, .12, 1), view: 'front', thumbT: 0, keys: [[0, stand], [6, stand]] };
 const ease = t => t * t * (3 - 2 * t);
-// corrective shapes the models carry: where the left upper arm points (elbow from shoulder, in the chest bone's frame) when the shape is
-// fully on, the chest's side-to-side axis (to mirror it for the right arm), and the angles over which it fades in. From out/correct.js
-const CORRECTIVES = { fixShoulder: { dir: [-0.7047, -0.5476, 0.4511], side: [0.9904, -0.1331, -0.0364], near: 15, far: 50 } };
 
 /* Rep timing. Between two key poses the body used to glide at one even
  * rhythm. Real reps don't: the lift (the body or weight going up against
@@ -1179,13 +1176,18 @@ export class Stage {
     rig.holder.updateMatrixWorld(true); this.correctives(); return p;
   }
   // corrective shapes (built in Blender from out/correct.js): a model may carry a shape for an arm position its skinning gets wrong,
-  // named <fix>L / <fix>R. Each blends in as that upper arm comes within 'far' degrees of the position, fully by 'near'
+  // named <fix>L / <fix>R, and in its extras ('correctives') where the left upper arm points for it (in the chest bone's frame), the
+  // chest's side-to-side axis (to mirror it for the right arm), and the angles: each blends in as that upper arm comes within 'far'
+  // degrees of the position, fully by 'near'
   correctives() {
     const rig = this.rig; if (!rig || !rig.ok) return;
-    const C = rig._cor || (rig._cor = (() => { const M = [], B = {}; rig.model.traverse(o => { if (o.isSkinnedMesh && o.morphTargetDictionary) M.push(o); if (o.isBone) B[o.name] = o; }); return { M, B }; })());
+    const C = rig._cor || (rig._cor = (() => { const M = [], B = {}; let F = {};
+      rig.model.traverse(o => { if (o.isSkinnedMesh && o.morphTargetDictionary) M.push(o); if (o.isBone) B[o.name] = o;
+        const x = o.userData && o.userData.correctives; if (x) try { Object.assign(F, typeof x === 'string' ? JSON.parse(x) : x); } catch (e) {} });
+      return { M, B, F }; })());
     if (!C.M.length || !C.B.spine_03) return;
     const inv = new THREE.Matrix4().extractRotation(C.B.spine_03.matrixWorld).invert(), w = {};
-    for (const [fix, F] of Object.entries(CORRECTIVES)) for (const sd of ['L', 'R']) {
+    for (const [fix, F] of Object.entries(C.F)) for (const sd of ['L', 'R']) {
       const u = C.B['upperarm_' + sd.toLowerCase()], l = C.B['lowerarm_' + sd.toLowerCase()]; if (!u || !l) continue;
       const d = new THREE.Vector3().setFromMatrixPosition(l.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(u.matrixWorld)).applyMatrix4(inv).normalize();
       const r = new THREE.Vector3(...F.dir), n = new THREE.Vector3(...F.side); if (sd === 'R') r.addScaledVector(n, -2 * r.dot(n)); // mirrored across the body
