@@ -1120,7 +1120,7 @@ export class Stage {
     if (this.rig) this.actor.remove(this.rig.holder);
     this.rig = rig; this.actor.add(rig.holder); this.dressKit(rig); this.prepare();
   }
-  setExercise(id) { this.ex = EXERCISES[id]; this.exId = id; this.time = 0; this.prepare(); }
+  setExercise(id) { this.ex = EXERCISES[id]; this.exId = id; this.time = 0; this.intro = null; this.prepare(); }
   /* Life: the small motions a real body makes that the key poses leave out, added on top of the clip.
    * Breathing lifts the chest; standing, the body sways over planted feet (seated or kneeling, only the trunk);
    * the head leads a movement a little and free hands trail it; the head never quite stops. Holds stay holds,
@@ -1447,6 +1447,34 @@ export class Stage {
     else this.camAnim = { p0: this.camera.position.clone(), t0: this.controls.target.clone(), p1: to, t1: c, s: performance.now() };
     this.dirty = true;
   }
+  // intro: a move starts from standing at rest and eases into its first position. Floor moves get down by way of a half-kneel
+  // (and hands and knees, for those lying down) rather than tipping over. Each waypoint is its clip's first pose, placed on the
+  // floor; the blend turns each bone from one to the next, so limbs keep their length
+  snapOf(id) {
+    const rig = this.rig, C = rig._snaps || (rig._snaps = {}); if (C[id]) return C[id]; const ex = EXERCISES[id]; if (!ex) return null;
+    const p = fitPose(poseAt(ex, 0), rig.dims, ex.pin, ex.bendArms); rig.apply(p); const hp = rig.pelvis.getWorldPosition(new THREE.Vector3());
+    rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true); rig.holder.position.y -= rig.floorY() - (ex.mat ? .006 : 0);
+    rig.holder.updateMatrixWorld(true); const sn = this.snap(); sn.box = new THREE.Box3().setFromObject(rig.holder, true); return C[id] = sn;
+  }
+  snap() { const B = this.rig._bones || (this.rig._bones = (() => { const L = []; this.rig.model.traverse(o => { if (o.isBone) L.push(o); }); return L; })());
+    return { q: B.map(b => b.quaternion.clone()), p: B.map(b => b.position.clone()), at: this.rig.holder.position.clone() }; }
+  startIntro(secs = 1.6) {
+    const rig = this.rig; if (!rig || !rig.ok || !this.ex || this.exId === 'idle') { this.intro = null; return; }
+    const k0 = poseAt(this.ex, 0), low = k0.P ? k0.P.y : 1, lying = !!(this.ex.contact || []).includes('torso') || low < .3;
+    const back = lying && k0.H && k0.P && k0.H.x < k0.P.x; // lying with the head behind (on the back, on the side): sit down first, then lie back
+    const mz = this.actor.scale.z; if (mz < 0) { this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); }
+    const way = ['idle', ...(low < .62 ? ['hipflex'] : []), ...(lying ? [back ? 'hips9090' : 'birddog'] : [])].map(id => this.snapOf(id)).filter(Boolean);
+    if (mz < 0) { this.actor.scale.z = mz; this.actor.updateMatrixWorld(true); }
+    this.intro = { t: 0, D: secs * way.length, way, box: this.box }; this.time = 0; this.dirty = true;
+    if (this.box) { const b = this.box.clone(); for (const w of way) if (w.box) b.union(w.box); this.box = b; this.setView(this.view, true); this.box = this.intro.box; } // stand back to show them standing
+  }
+  blendIntro(dt) {
+    const I = this.intro, B = this.rig._bones, tgt = this.snap(), pts = [...I.way, tgt], n = pts.length - 1;
+    I.t += dt; const u = Math.max(0, Math.min(1, I.t / I.D)) * n, i = Math.min(n - 1, Math.floor(u)), f = ease(u - i), A = pts[i], Z = pts[i + 1];
+    B.forEach((b, k) => { b.quaternion.slerpQuaternions(A.q[k], Z.q[k], f); b.position.lerpVectors(A.p[k], Z.p[k], f); });
+    this.rig.holder.position.lerpVectors(A.at, Z.at, f); this.rig.holder.updateMatrixWorld(true);
+    if (I.t >= I.D) { this.intro = null; this.setView(this.view); } // then ease in to the move's own framing
+  }
   tick(now) {
     const dt = Math.min(.1, (now - this.last) / 1000); this.last = now;
     if (document.hidden || !this.canvas.isConnected) return;
@@ -1459,10 +1487,11 @@ export class Stage {
     if (this.hour == null && now - this._lightAt > 60000) this.applyLight(); // follow the clock
     const rig = this.rig;
     if (rig && this.ex) {
-      if (this.playing && rig.ok) { this.time = (this.time + dt * this.speed) % this.dur; this.clock = (this.clock || 0) + dt; this.dirty = true; }
+      if (this.playing && rig.ok) { if (this.intro) this.time = 0; else this.time = (this.time + dt * this.speed) % this.dur; this.clock = (this.clock || 0) + dt; this.dirty = true; }
       if (this.dirty && rig.ok) {
         const mz = this.actor.scale.z; if (mz < 0) { this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); } // pose it unmirrored: bone angles come from world rotations, which a flip spoils
         this.frame(this.time, this.clock || 0);
+        if (this.intro) { this.blendIntro(dt); this.dirty = true; } // runs while the timer holds the start position too
         this.updateProps();
         // a clip that travels (a walking lunge) fades out at the end of its loop and back in, rather than jumping back
         const fd = this.run.fade; this.setFade(fd && this.playing ? Math.min(1, Math.min(this.time, this.dur - this.time) / fd) : 1);

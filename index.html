@@ -678,7 +678,7 @@ async function s3mount(){
   const tok=++S3tok,top=LAYERS[LAYERS.length-1];
   clearTimeout(S3.wd);S3.wd=setTimeout(()=>{const h=S3cur();if(h&&h.dataset.ex&&!h.classList.contains('has3d')&&(S3.tries=(S3.tries||0)+1)<4)s3mount()},3500);
   const host=S3cur();
-  if(!host||!host.dataset.ex){if(S3.canvas)S3.canvas.remove();S3.host=null;return}
+  if(!host||!host.dataset.ex){if(S3.canvas)S3.canvas.remove();S3.host=null;S3.shown=null;return}
   if(S3.failed)return;
   await s3init();if(S3.failed||tok!==S3tok)return;
   let rig;try{rig=await s3rig(SET.char==='woman'?'woman':'man')}catch(e){return}
@@ -691,7 +691,8 @@ async function s3mount(){
   if(still&&HO.s3seg!==HO.i){HO.s3seg=HO.i;st.time=0;st.dirty=true} // hold the start position until the timer runs
   st.setSide&&st.setSide(sg&&/right side/i.test(sg.label)?'R':sg&&/left side/i.test(sg.label)?'L':null); // show the side the timer is on
   const bg=getComputedStyle(host).backgroundColor;if(bg&&!/rgba\(0, 0, 0, 0\)|transparent/.test(bg))st.setBackground(bg);
-  if(S3.canvas.parentNode!==host){host.appendChild(S3.canvas);host.classList.add('has3d');st.resize();st.setView(E.view||'angle',true)}
+  if(S3.canvas.parentNode!==host){host.appendChild(S3.canvas);host.classList.add('has3d');st.resize();st.setView(E.view||'angle',true);if(ex!=='idle'&&S3.shown!==ex&&st.startIntro)st.startIntro()} // a move shown afresh starts from standing at rest (not again when its timer opens)
+  S3.shown=ex;
   S3.host=host;S3.tries=0;
 }
 
