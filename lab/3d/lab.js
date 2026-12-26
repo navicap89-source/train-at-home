@@ -27,6 +27,9 @@ import EXTRA from './clips/extra.js';
  * two methods (1: dual quaternions only).
  * ------------------------------------------------------------------ */
 export const DQS_MIX = globalThis.LAB_DQS_MIX ?? 1;
+// share of a forearm's turn (to face the palm) taken by the upper arm rolling in the shoulder while the elbow is near straight
+export const ROLL_SHARE = globalThis.LAB_ROLL_SHARE ?? .5; // at most ROLL_MAX (radians) of it
+export const ROLL_MAX = (globalThis.LAB_ROLL_MAX ?? 45) * Math.PI / 180;
 if (DQS_MIX > 0) {
   const C = THREE.ShaderChunk;
   C.skinning_pars_vertex += /* glsl */`
@@ -950,7 +953,16 @@ export class Rig {
             if (b.lengthSq() > 1e-6) t.addScaledVector(b.normalize(), 1 - t.lengthSq() / .3); }
           if (n.lengthSq() > .04 && t.lengthSq() > .1) { n.normalize(); t.normalize();
             const ang = Math.atan2(f.dot(new THREE.Vector3().crossVectors(n, t)), n.dot(t));
-            d = new THREE.Quaternion().setFromAxisAngle(f, ang).multiply(d); }
+            d = new THREE.Quaternion().setFromAxisAngle(f, ang).multiply(d);
+            // a real arm turns the palm partly by rolling the upper arm in the shoulder, not only the forearm: with no twist bones the
+            // whole turn would wring the skin at the elbow. While the elbow is nearly straight the upper arm's own roll changes no joint's
+            // position, so it takes a share of the turn (bent, its roll sets which way the elbow bends, so it is left as it is)
+            const U = o.parent; if (ROLL_SHARE > 0 && U && U.isBone) {
+              const fu = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(U.matrixWorld));
+              if (fu.lengthSq() > 1e-8) { fu.normalize();
+                const k = THREE.MathUtils.clamp((f.clone().normalize().dot(fu) - Math.cos(35 * Math.PI / 180)) / (Math.cos(15 * Math.PI / 180) - Math.cos(35 * Math.PI / 180)), 0, 1);
+                if (k > 0) { const uq = new THREE.Quaternion().setFromAxisAngle(fu, THREE.MathUtils.clamp(ang * ROLL_SHARE, -ROLL_MAX, ROLL_MAX) * k * k * (3 - 2 * k)).multiply(U.getWorldQuaternion(new THREE.Quaternion()));
+                  U.parent.updateWorldMatrix(true, false); U.quaternion.copy(U.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(uq)); U.updateMatrixWorld(true); } } } }
         }
       } else d = pd.clone();
       delta.set(o, d);
