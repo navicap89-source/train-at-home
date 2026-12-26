@@ -1192,7 +1192,9 @@ export class Stage {
       const d = new THREE.Vector3().setFromMatrixPosition(l.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(u.matrixWorld)).applyMatrix4(inv).normalize();
       const r = new THREE.Vector3(...F.dir), n = new THREE.Vector3(...F.side); if (sd === 'R') r.addScaledVector(n, -2 * r.dot(n)); // mirrored across the body
       const c0 = Math.cos(F.far * Math.PI / 180), c1 = Math.cos(F.near * Math.PI / 180), k = Math.min(1, Math.max(0, (d.dot(r) - c0) / (c1 - c0)));
-      w[fix + sd] = k * k * (3 - 2 * k);
+      let g = 1; if (F.upright) { // some shapes are only for an upright chest (standing, sitting, kneeling tall): off when lying down
+        const up = new THREE.Vector3(0, 1, 0).transformDirection(C.B.spine_03.matrixWorld).y; g = Math.min(1, Math.max(0, (up - F.upright[0]) / (F.upright[1] - F.upright[0]))); g = g * g * (3 - 2 * g); }
+      w[fix + sd] = k * k * (3 - 2 * k) * g;
     }
     for (const m of C.M) for (const [name, i] of Object.entries(m.morphTargetDictionary)) if (name in w) m.morphTargetInfluences[i] = w[name];
   }
