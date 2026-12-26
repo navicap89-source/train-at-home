@@ -114,10 +114,12 @@ const bridgeDown = {
   hR: V(0, .10, .1), kR: V(.21, .49, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
   pL: V(0, -1, 0), pR: V(0, -1, 0), // palms flat on the mat
 };
+// up: the shoulders, head and arms stay exactly where they were; the hips rise on an arc about the shoulder blades (the trunk keeps
+// its length, so they come a little toward the head) and the knees travel forward over the planted feet
 const bridgeUp = pose(bridgeDown, {
-  P: V(0, .33, 0), C: V(-.44, .12, 0), H: V(-.66, .16, 0), // head stays resting on the mat
-  hL: V(0, .33, -.1), kL: V(.40, .53, -.11), aL: V(.42, .08, -.12), tL: V(.58, .03, -.12),
-  hR: V(0, .33, .1), kR: V(.40, .53, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
+  P: V(-.056, .33, 0),
+  hL: V(-.056, .33, -.1), kL: V(.36, .53, -.11), aL: V(.42, .08, -.12), tL: V(.58, .03, -.12),
+  hR: V(-.056, .33, .1), kR: V(.36, .53, .11), aR: V(.42, .08, .12), tR: V(.58, .03, .12),
 });
 
 // Bird dog: on hands and knees, head toward +X, face down. Character's left is -Z.
@@ -145,21 +147,23 @@ const rdlTop = {
   hL: V(0, .98, -.1), kL: V(.03, .53, -.1), aL: V(0, .08, -.1), tL: V(.15, .02, -.1),
   hR: V(0, .98, .1), kR: V(.03, .53, .1), aR: V(0, .08, .1), tR: V(.15, .02, .1),
 };
+// the bottom: the hips go well back (not the chest forward), the knees keep the same soft bend, the back stays straight at about
+// 65 degrees, and the dumbbells hang at the knees, close to the legs (the arms a touch behind the shoulders)
 const rdlBottom = {
-  P: V(-.14, .9, 0), C: V(.3, 1.14, 0), H: V(.48, 1.22, 0), ...hang(.29, 1.12, .02),
-  hL: V(-.14, .9, -.1), kL: V(.06, .5, -.1), aL: V(0, .08, -.1), tL: V(.15, .02, -.1),
-  hR: V(-.14, .9, .1), kR: V(.06, .5, .1), aR: V(0, .08, .1), tR: V(.15, .02, .1),
+  P: V(-.28, .92, 0), M: V(-.054, 1.026, 0), C: V(.173, 1.131, 0), H: V(.354, 1.246, 0), ...hang(.155, 1.1, -.05),
+  hL: V(-.28, .92, -.1), kL: V(.03, .51, -.1), aL: V(0, .08, -.1), tL: V(.15, .02, -.1),
+  hR: V(-.28, .92, .1), kR: V(.03, .51, .1), aR: V(0, .08, .1), tR: V(.15, .02, .1),
 };
 // Split squat: left foot forward, right heel up behind, drop the back knee toward the floor
 const splitTop = {
   P: V(0, .9, 0), C: V(0, 1.4, 0), H: V(.02, 1.6, 0), ...hang(0, 1.37, 0),
   hL: V(0, .9, -.1), kL: V(.2, .48, -.12), aL: V(.32, .08, -.12), tL: V(.47, .02, -.12),
-  hR: V(0, .9, .1), kR: V(-.16, .48, .12), aR: V(-.46, .14, .12), tR: V(-.36, .02, .12),
+  hR: V(0, .9, .1), kR: V(-.16, .48, .12), aR: V(-.45, .12, .12), tR: V(-.35, .02, .12), // the back toes stay on one spot; the heel rises about them
 };
 const splitBottom = {
   P: V(.02, .56, 0), C: V(.02, 1.06, 0), H: V(.04, 1.26, 0), ...hang(.02, 1.03, 0),
-  hL: V(.02, .56, -.1), kL: V(.44, .5, -.12), aL: V(.36, .08, -.12), tL: V(.51, .02, -.12),
-  hR: V(.02, .56, .1), kR: V(-.08, .12, .12), aR: V(-.52, .17, .12), tR: V(-.4, .02, .12),
+  hL: V(.02, .56, -.1), kL: V(.4, .5, -.12), aL: V(.32, .08, -.12), tL: V(.47, .02, -.12), // the front foot stays where it was at the top
+  hR: V(.02, .56, .1), kR: V(-.08, .12, .12), aR: V(-.41, .148, .12), tR: V(-.35, .02, .12),
 };
 // Half-kneeling hip flexor stretch: right knee down, tuck the pelvis and shift forward
 const hipKneel = {
@@ -195,19 +199,21 @@ const sideDown = {
   P: V(0, .22, 0), C: V(-.5, .24, 0), H: V(-.72, .2, 0),
   sR: V(-.48, .08, 0), eR: V(-.76, .07, 0), wR: V(-1.02, .07, 0), fR: V(-1.12, .07, 0),
   sL: V(-.48, .42, 0), eL: V(-.42, .24, .2), wL: V(-.38, .04, .3), fL: V(-.36, .02, .4), pL: V(0, -1, 0), pR: V(0, 1, 0),
-  hR: V(0, .12, 0), kR: V(.44, .1, 0), aR: V(.9, .08, 0), tR: V(.93, .04, .14),
-  hL: V(0, .32, 0), kL: V(.44, .3, 0), aL: V(.9, .28, 0), tL: V(.93, .24, .14),
+  // both legs straight at full length (a short pose leg bends at the knee); the top one rests on the bottom one, ankle on ankle
+  hR: V(0, .12, 0), kR: V(.465, .1, 0), aR: V(.93, .08, 0), tR: V(.96, .04, .14),
+  hL: V(0, .32, 0), kL: V(.465, .26, 0), aL: V(.93, .19, 0), tL: V(.96, .15, .14),
 };
-const sideUp = pose(sideDown, { kL: V(.41, .5, 0), aL: V(.83, .69, 0), tL: V(.87, .66, .14) });
+const sideUp = pose(sideDown, { kL: V(.4245, .513, 0), aL: V(.849, .7065, 0), tL: V(.889, .676, .14) });
 // Side plank on the right forearm, facing the camera (+Z)
 const plankUp = {
   P: V(0, .36, 0), C: V(-.5, .5, 0), H: V(-.7, .56, 0),
   sR: V(-.5, .32, 0), eR: V(-.5, .04, 0), wR: V(-.5, .04, .27), fR: V(-.5, .03, .37),
   sL: V(-.5, .68, 0), eL: V(-.27, .6, .06), wL: V(-.02, .5, .06), fL: V(.08, .47, .06), pL: V(1, 0, 0), pR: V(0, -1, 0),
-  hR: V(0, .26, 0), kR: V(.45, .16, 0), aR: V(.9, .07, 0), tR: V(.93, .03, .14),
-  hL: V(0, .46, 0), kL: V(.45, .31, 0), aL: V(.92, .17, 0), tL: V(.95, .13, .14),
+  // straight legs at full length, the knees on the line from hip to ankle: lowering bends the body at the hips, never the knees
+  hR: V(0, .26, 0), kR: V(.465, .165, 0), aR: V(.93, .07, 0), tR: V(.96, .03, .14),
+  hL: V(0, .46, 0), kL: V(.47, .315, 0), aL: V(.94, .17, 0), tL: V(.97, .13, .14),
 };
-const plankDown = pose(plankUp, { P: V(0, .13, 0), hR: V(0, .04, 0), hL: V(0, .24, 0), kR: V(.45, .06, 0), kL: V(.45, .24, 0),
+const plankDown = pose(plankUp, { P: V(0, .13, 0), hR: V(0, .04, 0), hL: V(0, .24, 0), kR: V(.465, .055, 0), kL: V(.47, .205, 0),
   wL: V(-.02, .36, .06), eL: V(-.27, .52, .06), fL: V(.08, .33, .06) });
 // Lying spinal twist: on the back, arms out, both knees drop to one side
 const supine = pose(bridgeDown, {
@@ -230,22 +236,23 @@ export const DEBUG_POSES = { stand };
 export const EXERCISES = {
   rdl: {
     name: 'Romanian deadlift', cue: 'Push the hips back, soft knees, back flat – dumbbells close to the legs.',
-    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.9, db: true,
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.9, db: true, hands: 'grip', // the fingers close round the handles
     keys: [[0, rdlTop], [.6, rdlTop], [2.6, rdlBottom], [3.2, rdlBottom], [4.6, rdlTop]],
   },
   side: {
     name: 'Side-lying leg raise', cue: 'Lift the top leg slowly, toes forward – don\u2019t roll back.',
-    frontDir: V(0, .15, 1), mat: true, view: 'side', thumbT: 2.0,
+    frontDir: V(0, .15, 1), mat: true, view: 'side', thumbT: 2.0, hands: 'flat', contact: ['torso', 'upArmR', 'foreArmR', 'shinR', 'footR', 'handL'], // open hands, flat on the mat; the top hand rests on it
     keys: [[0, sideDown], [.5, sideDown], [1.7, sideUp], [2.3, sideUp], [3.6, sideDown]],
   },
   plank: {
     name: 'Side plank', cue: 'Elbow under the shoulder, hips up, one straight line.',
-    frontDir: V(0, .15, 1), mat: true, view: 'angle', thumbT: 3.0, side: 'R',
+    frontDir: V(0, .15, 1), mat: true, view: 'angle', thumbT: 3.0, side: 'R', hands: { R: 'flat' }, // the hand on the floor lies flat
     keys: [[0, plankDown], [.6, plankDown], [1.8, plankUp], [5.0, plankUp], [6.2, plankDown]],
   },
   split: {
     name: 'Split squat', cue: 'Drop straight down, front knee over the foot, chest tall.',
-    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.5, db: true,
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.5, db: true, hands: 'grip', // fingers round the handles
+    pin: ['aR'], contact: ['footL', 'footR'], // the back foot stays planted where it is (the heel lifts, the toes don't slide)
     keys: [[0, splitTop], [.5, splitTop], [2.2, splitBottom], [2.7, splitBottom], [4.2, splitTop]],
   },
   hipflex: {
@@ -270,17 +277,20 @@ export const EXERCISES = {
   },
   bridge: {
     name: 'Glute bridge', cue: 'Squeeze your glutes to lift, ribs down, pause at the top.',
-    frontDir: V(1, .15, 0), mat: true, view: 'angle', thumbT: 2.4,
+    frontDir: V(1, .15, 0), mat: true, view: 'angle', thumbT: 2.4, hands: 'flat', // palms flat on the mat, held there
+    contact: ['torso', 'head', 'handL', 'handR', 'footL', 'footR'], anchor: ['upArmL', 'upArmR'], // the shoulders (and so the arms) never slide
     keys: [[0, bridgeDown], [.5, bridgeDown], [1.8, bridgeUp], [3.0, bridgeUp], [4.3, bridgeDown]],
   },
   birddog: {
     name: 'Bird dog', cue: 'Reach long through the opposite hand and heel – keep the hips level.',
-    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.6, steady: true, hands: 'flat',
+    frontDir: V(1, .15, 0), mat: true, view: 'side', thumbT: 2.6, steady: true, hands: 'flat', toes: false, autoContact: true, // the lifting foot just follows the leg; planted hands sit on the mat
     keys: [[0, birdTable], [.4, birdTable], [1.9, birdReach], [3.4, birdReach], [4.7, birdTable], [5.1, birdTable],
       [6.6, mirror(birdReach)], [8.1, mirror(birdReach)], [9.4, birdTable]],
   },
 };
 Object.assign(EXERCISES, FLOOR_BACK, KNEELING, STANDING, UPPER, PLANKS, FLOOR2, CHAIRWALL, BARBELL, LOWER2, FLOOR3, EXTRA); // batch 1: moves lying on the back; batch 2: hands and knees, kneeling
+// standing at rest, for the character preview in the app's settings (breathing comes from the life layer)
+EXERCISES.idle = { name: 'Standing', cue: 'Relaxed and tall.', frontDir: V(.35, .12, 1), view: 'front', thumbT: 0, keys: [[0, stand], [6, stand]] };
 const ease = t => t * t * (3 - 2 * t);
 
 /* Rep timing. Between two key poses the body used to glide at one even
@@ -956,7 +966,7 @@ export class Rig {
       o.parent.getWorldQuaternion(_q); o.quaternion.copy(_q.invert().multiply(wq)); o.updateMatrixWorld(true); };
     const off = p.P ? p.P.clone().sub(wpos(this.pelvis)) : new THREE.Vector3(); // bone positions in the pose's frame (floor at y = 0), as the holder will place them
     for (const s of ['L', 'R']) {
-      const T = this.toes && this.toes[s]; if (!T) continue;
+      const T = !this.toesOff && this.toes && this.toes[s]; if (!T) continue; // toesOff: a clip whose feet only lift off (bird dog) keeps them as posed
       const a = wpos(T.foot).add(off), t = wpos(T.leaf).add(off), Bn = wpos(T.ball).add(off), by = T.hb;
       // only with the heel up and the toes down, faded in over a few cm rather than switched, so the clean-up has nothing to flip
       // between (a ball already on the floor just gets flat toes)
@@ -1171,6 +1181,7 @@ export class Stage {
   prepare() {
     const rig = this.rig; if (!rig || !this.ex) return;
     const mz = this.actor.scale.z; this.actor.scale.z = 1; this.actor.updateMatrixWorld(true); // work it out unmirrored
+    rig.toesOff = this.ex.toes === false;
     const h0 = this.ex.hands; rig.hands = typeof h0 === 'string' ? { L: h0, R: h0 } : { L: 'relax', R: 'relax', ...(h0 || {}) }; // before the clean-up, which measures the hands
     // a flat hand's thumb lies flat when both hands stay down through the move, each under an upright forearm (cat-cow, push-ups, planks).
     // Push-ups (bendArms: the elbows are posed) qualify however the forearm leans. Where a hand comes up (a shoulder tap, a row), or a
@@ -1224,8 +1235,10 @@ export class Stage {
   // floor pinning: on this body, move each key's hands, feet and head so the parts meant to rest on the mat
   // (ex.contact) touch it at the same level as the back, and nothing else sinks below it
   pinToMat(ex) {
-    const rig = this.rig, C = ex.contact; if (!C || !C.length) return ex;
-    const sc = (rig.dims.thigh + rig.dims.shin) / REF_LEG, done = new Map(), on = r => C.includes(r);
+    const rig = this.rig, C = ex.contact || []; if (!C.length && !ex.autoContact) return ex;
+    // autoContact: a hand planted in the pose itself (as low as in the first key) is a contact there, and stops being one as it lifts (bird dog)
+    const AUTO = { handL: 'wL', handR: 'wR' }; let autoOn = new Set(); // the knees already sit on the mat (fitPose sets the hips over a kneeling knee)
+    const sc = (rig.dims.thigh + rig.dims.shin) / REF_LEG, done = new Map(), on = r => C.includes(r) || autoOn.has(r);
     const PARTS = { head: ['H'], handL: ['wL', 'fL'], handR: ['wR', 'fR'], foreArmL: ['eL', 'wL', 'fL'], foreArmR: ['eR', 'wR', 'fR'], footL: ['aL', 'tL'], footR: ['aR', 'tR'] };
     // lying on the side, only when named as contacts: the bottom arm tips the whole upper body (the arm hangs from the chest, and the
     // head rests on it); the bottom thigh moves the whole lower body
@@ -1235,7 +1248,7 @@ export class Stage {
     const barP = (ex.props || []).find(pr => pr.type === 'bar'), s0 = rig.height / 1.75, BAR_BODY = ['P', 'M', 'C', 'H', 'hL', 'hR', 'sL', 'sR', 'eL', 'eR', 'wL', 'wR', 'fL', 'fR'];
     const barMid = () => { const F = rig.info.found, m = []; for (const sd of ['L', 'R']) { const G = rig.grips && rig.grips[sd] && rig.grips[sd].bar, h = F['hand' + sd]; if (!G || !h) return null; m.push(h.localToWorld(G.pos.clone())); }
       return m[0].add(m[1]).multiplyScalar(.5); };
-    let adj, k0; // how far each joint has been moved, capped so a part that cannot reach the mat is left alone rather than chased
+    let adj, k0, anchorRef = null; // how far each joint has been moved, capped so a part that cannot reach the mat is left alone rather than chased
     // a planted knee, foot, elbow or hand (below LOW) stays planted, and a raised one stays raised: fitPose treats the two differently
     const move = (q, keys, g, cap = .06, free) => { for (const k of keys) if (q[k]) { const a = adj[k] || 0; let n = Math.max(-cap, Math.min(cap, a - g / sc));
       if (!free && /^[kawe][LR]$/.test(k)) n = k0[k].y < LOW ? Math.min(n, (k[0] === 'w' && q.wp && q.wp[k[1]] ? LOW_W : LOW) - .002 - k0[k].y) : Math.max(n, LOW + .002 - k0[k].y);
@@ -1243,6 +1256,7 @@ export class Stage {
     // the pose's floor is y = 0: the holder puts the pelvis where the pose says, so each part's gap is its own height
     const fix = p0 => {
       const q = markW(pose(p0, {}), p0); adj = {}; k0 = p0; let barAdj = 0;
+      autoOn = new Set(ex.autoContact ? Object.keys(AUTO).filter(r => { const j = AUTO[r], k = ex.keys[0][1][j]; return p0[j] && k && p0[j].y < LOW && p0[j].y <= k.y + .01; }) : []); // as low as at the start: a lifting one is free at once
       for (let it = 0; it < 16; it++) {
         const p = fitPose(q, rig.dims, ex.pin, ex.bendArms); rig.apply(p); const hp = wpos(rig.pelvis);
         rig.holder.position.set(p.P.x - hp.x, p.P.y - hp.y, p.P.z - hp.z); rig.holder.updateMatrixWorld(true);
@@ -1250,8 +1264,8 @@ export class Stage {
         const Y = r => R[r] ? R[r].y - (r === 'torso' || on('torso') ? seat : 0) : NaN, off = (r, d) => !isNaN(d) && (on(r) ? Math.abs(d) > .003 : d < -.003); // lying with the legs up, the back lies level with the seat, and the head and hands with it (the frame is then lifted onto them all)
         let moved = false;
         if (on('torso') && off('torso', Y('torso'))) { // lying: tip the upper body about the pelvis; arms on the floor re-bend at the elbow
-          const d = Y('torso'); moved = true; move(q, ['C', 'H', 'sL', 'sR'], d); if (q.M) move(q, ['M'], d * .5);
-          for (const sd of ['L', 'R']) if (p0['w' + sd].y >= .12) move(q, ['e' + sd, 'w' + sd, 'f' + sd], d);
+          const d = Y('torso'), cap = .12; moved = true; move(q, ['C', 'H', 'sL', 'sR'], d, cap); if (q.M) move(q, ['M'], d * .5, cap); // up to 12 cm: a deep chest lying on its side
+          for (const sd of ['L', 'R']) if (p0['w' + sd].y >= .12) move(q, ['e' + sd, 'w' + sd, 'f' + sd], d, cap);
         } else if (ex.pin && Y('pelvis') < -.003) { // feet held up on a chair: a seat in the floor comes up (the knees follow the held feet)
           const d = Y('pelvis'); moved = true; move(q, ['P', 'hL', 'hR'], d); if (q.M) move(q, ['M'], d * .5);
         } else if (Y('pelvis') > .003 && Y('pelvis') < .04 * sc && !on('shinL') && !on('shinR')) { // a seat that is nearly down goes down (a bridge is high on purpose)
@@ -1276,6 +1290,15 @@ export class Stage {
               else { const n = Math.max(-.12, Math.min(.12, barAdj - g / sc)), dn = n - barAdj, hx = Math.sign(q.H.x - q.P.x) || -1; barAdj = n;
                 for (const k of ['eL', 'eR', 'wL', 'wR', 'fL', 'fR']) if (q[k]) q[k] = q[k].clone().add(new THREE.Vector3(-dn * .6 * hx, dn * (k[0] === 'e' ? .5 : 1), 0)); } } } }
         for (const r in SIDE_PARTS) { const d = Y(r); if (on(r) && off(r, d)) { moved = true; move(q, SIDE_PARTS[r], d, .15, r.startsWith('upArm')); } } // the arm moves as one piece
+        if (ex.autoContact) { // knees planted in the pose (as low as at the start) go down together, by their average gap: one at a time they fight
+          // over the hip height that fitPose sets from them
+          const ks = ['L', 'R'].filter(sd => { const k = ex.keys[0][1]['k' + sd]; return p0['k' + sd] && k && p0['k' + sd].y < LOW && p0['k' + sd].y <= k.y + .01; }), ds = ks.map(sd => Y('shin' + sd)).filter(d => !isNaN(d));
+          if (ds.length) { const d = ds.reduce((a, b) => a + b) / ds.length; if (Math.abs(d) > .003) { moved = true; move(q, ks.map(sd => 'k' + sd), d, .06); } } }
+        if (ex.anchor) { // parts that stay put along the mat (a bridge's shoulders): the hips slide under them, the planted feet re-bend the knees
+          const F = rig.info.found, A = ex.anchor.map(k => F[k]).filter(Boolean);
+          if (A.length) { const a = A.reduce((m, b) => m.add(wpos(b)), new THREE.Vector3()).multiplyScalar(1 / A.length);
+            if (!anchorRef) anchorRef = a; else { const dx = a.x - anchorRef.x, dz = a.z - anchorRef.z;
+              if (Math.hypot(dx, dz) > .002) { moved = true; for (const k of ['P', 'M', 'hL', 'hR']) if (q[k]) q[k] = q[k].clone().add(new THREE.Vector3(-dx / sc, 0, -dz / sc)); } } } }
         if (!moved) break;
       }
       return q;
@@ -1472,3 +1495,45 @@ export function loadGLB(src) {
   });
 }
 export { THREE };
+
+/* ------------------------------------------------------------------ *
+ * Looks: the app's appearance choices, applied to a loaded character.
+ * Skin swaps the body texture for another MakeHuman skin (same layout,
+ * files in skins/). Hair and top keep their texture's folds and shading,
+ * turned to grey and coloured. Anything left unset goes back as built.
+ * ------------------------------------------------------------------ */
+export const LOOK_OPTIONS = {
+  // skin: id, label, swatch, texture (skins/<man|woman>-<file>.jpg), colour it is multiplied by
+  skin: [['light', 'Light', '#e6bfa3', 'light', [1, 1, 1]], ['medium', 'Medium', '#c99a72', 'medium', [.95, .8, .66]], ['brown', 'Brown', '#94623f', 'medium', [.64, .47, .36]], ['deep', 'Deep', '#5e3b2a', 'deep', [1, 1, 1]]],
+  hair: [['#1d1815', 'Black'], ['#3b2a20', 'Dark brown'], ['#6b4a32', 'Brown'], ['#7c3b22', 'Auburn'], ['#b8955f', 'Blonde'], ['#8e8b87', 'Grey']],
+  top: [['#24262b', 'Black'], ['#e8e6e1', 'White'], ['#22345a', 'Navy'], ['#3f74c4', 'Blue'], ['#a8322d', 'Red'], ['#2f6b4a', 'Green'], ['#d0743a', 'Orange'], ['#5b4a8a', 'Purple']],
+};
+const _skinTex = {}, _greyTex = new WeakMap();
+function greyOf(tex, floor = 40) { // the texture's brightness alone, its typical coloured part (the median of all but the near-black) brought to 85%; alpha kept
+  const key = _greyTex.get(tex) || {}; if (key[floor]) return key[floor];
+  const img = tex.image, w = img.width, h = img.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); const d = cx.getImageData(0, 0, w, h), a = d.data, hist = new Uint32Array(256); let n = 0;
+  for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 128) { hist[Math.round(.2126 * a[i] + .7152 * a[i + 1] + .0722 * a[i + 2])]++; n++; }
+  let m = 0, med = 128; for (let k = floor; k < 256; k++) m += hist[k]; for (let k = floor, c = 0; k < 256; k++) { c += hist[k]; if (c >= m / 2) { med = k; break; } }
+  if (!m) med = 64; const sc = 217 / med; // black stays black (leggings), the rest takes the colour
+  for (let i = 0; i < a.length; i += 4) { const l = Math.min(255, (.2126 * a[i] + .7152 * a[i + 1] + .0722 * a[i + 2]) * sc); a[i] = a[i + 1] = a[i + 2] = l; }
+  cx.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.flipY = tex.flipY; t.colorSpace = tex.colorSpace; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.channel = tex.channel;
+  key[floor] = t; _greyTex.set(tex, key); return t;
+}
+export function applyLook(model, look = {}, ch = 'man', base = 'lab/3d/') {
+  const jobs = [];
+  model.traverse(o => { if (!o.isMesh || !o.material || !o.material.name) return; const m = o.material, nm = m.name;
+    if (!m.userData.orig) m.userData.orig = { map: m.map, color: m.color.clone() };
+    const O = m.userData.orig, set = (map, col) => { if (m.map !== map) { m.map = map; m.needsUpdate = true; } m.color.copy(col); };
+    const tint = (c, floor) => c && O.map ? set(greyOf(O.map, floor), new THREE.Color(c)) : set(O.map, O.color);
+    if (nm === 'Human.body') {
+      const S = look.skin && LOOK_OPTIONS.skin.find(x => x[0] === look.skin); if (!S) return set(O.map, O.color);
+      const url = base + 'skins/' + ch + '-' + S[3] + '.jpg';
+      const p = _skinTex[url] || (_skinTex[url] = new THREE.TextureLoader().loadAsync(url).then(t => { t.flipY = O.map ? O.map.flipY : false; t.colorSpace = THREE.SRGBColorSpace; if (O.map) t.channel = O.map.channel; return t; }));
+      jobs.push(p.then(t => { if (look === model.userData.look) set(t, new THREE.Color(...S[4])); }).catch(() => set(O.map, O.color)));
+    } else if (/^Hair\./.test(nm)) tint(look.hair, 0); // hair: all of it takes the colour
+    else if (ch === 'man' ? /shirt/i.test(nm) : /sportsuit/i.test(nm)) tint(look.top);
+  });
+  model.userData.look = look; return Promise.all(jobs);
+}

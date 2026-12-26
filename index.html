@@ -125,9 +125,9 @@ section{display:none}section.on{display:block;animation:fade .25s ease}
 .smeta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.88rem;color:var(--mut);font-weight:var(--w-ui)}
 .donepill.sm{font-size:.72rem;padding:3px 9px;align-self:center}
 button.donepill{border:0;cursor:pointer}
-#ovStep{margin:0 0 12px}#ovStep .segs i.cur{background:var(--acc)}
+#ovStep{margin:0 0 12px}#ovStep .segs i.cur{background:var(--acc)}#ovStep .segs i.past{background:var(--accl)}
 #ovStep .segs{align-items:center;gap:5px}#ovStep .segs b{flex:none;width:6px;height:6px;border-radius:50%;background:var(--line)}
-#ovStep .segs b.past{background:var(--ink)}#ovStep .segs b.cur{background:var(--acc)}
+#ovStep .segs b.past{background:var(--accl)}#ovStep .segs b.cur{background:var(--acc)}
 .ring{position:absolute;left:16px;bottom:16px;width:86px;height:86px;z-index:2;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent)}
 .pg-img .ring svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke:var(--line);stroke-width:6}.ring .arc{stroke:var(--acc);stroke-dasharray:282.7;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
@@ -180,6 +180,11 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 .stbox .ph3{width:62%;max-width:260px;opacity:.55;animation:ph3 1.6s ease-in-out infinite alternate}
 @keyframes ph3{to{opacity:.3}}
 .s3{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+.sech{margin:34px 0 4px}.sech:first-of-type{margin-top:26px}
+.chcard{padding:10px 10px 14px}.ch-img{position:relative;height:min(46vh,360px);border-radius:18px;overflow:hidden;background:var(--bg);margin-bottom:12px}
+.chcard .sub{text-align:center;margin:0 0 12px}
+.swatches{display:flex;flex-wrap:wrap;gap:12px;margin:2px 0 6px}.swatch{width:44px;height:44px;border-radius:50%;background:var(--c);border:1px solid var(--line);padding:0}.swatch.on{outline:3px solid var(--acc);outline-offset:3px}
+#page .look-img{padding-top:calc(env(safe-area-inset-top) + 56px);height:min(52vh,460px)}
 .lt{flex:1;min-width:0}
 .lt .ln{font-weight:var(--w-ui);line-height:1.25}
 .lt .ls{font-size:.86rem;color:var(--mut)}
@@ -264,9 +269,11 @@ details.about{margin-top:26px}details.about+div>details.hist,details.about+detai
 .wk-top{padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;background:var(--bg)}
 .segs{display:flex;gap:4px}
 .segs i{flex:1;height:4px;border-radius:2px;background:var(--line)}
-.segs i.past,.segs i.cur{background:var(--ink)}
-.segs i.done{background:var(--acc)}
-.segs i.cur.done{background:color-mix(in srgb,var(--acc) 38%,var(--bg))}
+/* steps: the current one blue, done ones light blue, the rest light grey; with fewer than 4 steps, invisible ones keep the dashes short */
+.segs{--accl:color-mix(in srgb,var(--acc) 38%,var(--bg))}
+.segs i.done{background:var(--accl)}
+.segs i.cur,.segs i.cur.done{background:var(--acc)}
+.segs .ghost{visibility:hidden;pointer-events:none}
 .wk-bar{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .wk-plain{padding-top:calc(env(safe-area-inset-top) + 72px)}
 .wkstep{display:flex;align-items:center;gap:12px;margin-bottom:14px}.wkstep .segs{flex:1}
@@ -659,15 +666,18 @@ function s3init(){
   if(!S3.loading)S3.loading=import('./lab/3d/lab.js').then(m=>{S3.mod=m;S3.canvas=document.createElement('canvas');S3.canvas.className='s3';S3.stage=new m.Stage(S3.canvas);S3.stage.setLook('clay',true,'lodge')}).catch(e=>{S3.failed=true;console.warn('3D unavailable',e)});
   return S3.loading;
 }
-function s3rig(ch){if(!S3.rigs[ch])S3.rigs[ch]=S3.mod.loadGLB('lab/3d/models/'+CHAR3[ch]).then(({model,gltf})=>new S3.mod.Rig(model,gltf)).catch(e=>{delete S3.rigs[ch];throw e});return S3.rigs[ch]}
+function s3rig(ch){if(!S3.rigs[ch])S3.rigs[ch]=S3.mod.loadGLB('lab/3d/models/'+CHAR3[ch]).then(({model,gltf})=>{const r=new S3.mod.Rig(model,gltf);S3.mod.applyLook&&S3.mod.applyLook(model,lookOf(ch),ch);return r}).catch(e=>{delete S3.rigs[ch];throw e});return S3.rigs[ch]}
+// appearance choices, per character: skin (a texture), hair and top colours; unset = as built
+const lookOf=ch=>{SET.look=SET.look||{};return SET.look[ch]||(SET.look[ch]={})};
+function lookApply(ch){store.set(K.set,SET);if(S3.mod&&S3.rigs[ch])S3.rigs[ch].then(r=>{S3.mod.applyLook(r.model,lookOf(ch),ch).then(()=>{if(S3.stage)S3.stage.dirty=true});if(S3.stage)S3.stage.dirty=true}).catch(()=>{})}
 let S3tok=0;
-const S3cur=()=>{const top=LAYERS[LAYERS.length-1];return $('ov').classList.contains('on')?$('ovStage'):top==='wk'?$('wk').querySelector('.wk-img'):top==='page'?$('page').querySelector('.pg-img'):null};
+const S3cur=()=>{const top=LAYERS[LAYERS.length-1];return $('ov').classList.contains('on')?$('ovStage'):top==='wk'?$('wk').querySelector('.wk-img'):top==='page'?$('page').querySelector('.pg-img'):!LAYERS.length&&TAB==='settings'?$('v-settings').querySelector('.ch-img'):null}; // the character preview in Settings too
 // fetch the 3D engine and character in the background, so a move opens straight into 3D
 setTimeout(()=>{if(!S3.failed)s3init().then(()=>S3.mod&&s3rig(SET.char==='woman'?'woman':'man')).catch(()=>{})},1200);
 async function s3mount(){
   const tok=++S3tok,top=LAYERS[LAYERS.length-1];
   clearTimeout(S3.wd);S3.wd=setTimeout(()=>{const h=S3cur();if(h&&h.dataset.ex&&!h.classList.contains('has3d')&&(S3.tries=(S3.tries||0)+1)<4)s3mount()},3500);
-  const host=$('ov').classList.contains('on')?$('ovStage'):top==='wk'?$('wk').querySelector('.wk-img'):top==='page'?$('page').querySelector('.pg-img'):null;
+  const host=S3cur();
   if(!host||!host.dataset.ex){if(S3.canvas)S3.canvas.remove();S3.host=null;return}
   if(S3.failed)return;
   await s3init();if(S3.failed||tok!==S3tok)return;
@@ -718,6 +728,7 @@ function ovSteps(s){const S=HO.segs;let a=HO.i,b=HO.i;while(a>0&&S[a-1].ex===s.e
   const pre=a===0?(S.pre||0):0;let h='',tot=pre,cur=pre;
   for(let k=0;k<pre;k++)h+='<i class="past"></i><b class="past"></b>';
   for(let k=a;k<=b;k++){const dash=S[k].kind==='work'||S[k].kind==='set',c=k<HO.i?'past':k===HO.i?'cur':'';h+=dash?`<i class="${c}"></i>`:`<b class="${c}"></b>`;if(dash){tot++;if(k<HO.i)cur++}}
+  for(let k=tot;k<4;k++)h+=(h.includes('<b')?'<b class="ghost"></b>':'')+'<i class="ghost"></i>'; // fewer than 4 steps: keep the dashes as short as with 4
   $('ovStep').hidden=tot<2&&b===a;$('ovSegs').innerHTML=h;$('ovStepL').textContent=`${Math.min(cur+1,tot)} of ${tot}`}
 function nextSeg(){
   HO.i++;if(HO.i>=HO.segs.length){endHO(true);return}
@@ -1107,9 +1118,28 @@ function themeCard(){const t=SET.theme||'light';
   return `<div class="card" style="margin-top:18px"><h3>Theme</h3>
   <div class="settings">${[['light','Light'],['dark','Dark'],['device','Device']].map(([c,l])=>`<button class="chip ${t===c?'on':''}" data-a="theme" data-c="${c}">${l}</button>`).join('')}</div></div>`;
 }
-function charCard(){
-  return `<div class="card" style="margin-top:18px"><h3>Character</h3><div class="sub">Who demonstrates the exercises.</div>
-  <div class="settings">${[['man','Man'],['woman','Woman']].map(([c,l])=>`<button class="chip ${(SET.char==='woman'?'woman':'man')===c?'on':''}" data-a="char3" data-c="${c}">${l}</button>`).join('')}</div></div>`;
+const curChar=()=>SET.char==='woman'?'woman':'man';
+function charCard(){ // the one who demonstrates the moves, standing in the lodge; drag to turn them round
+  return `<div class="card chcard"><div class="ch-img" data-ex="idle"></div><div class="sub">${curChar()==='woman'?'Woman':'Man'} · drag to turn</div>
+  <button class="pill block" data-a="look">Change appearance</button></div>`;
+}
+const genderChips=()=>[['man','Man'],['woman','Woman']].map(([c,l])=>`<button class="chip ${curChar()===c?'on':''}" data-a="char3" data-c="${c}">${l}</button>`).join('');
+const openLook=()=>pgOpen(drawLook);
+function drawLook(){ // the appearance page: the character on top, the choices under it, each applied as you tap it
+  const ch=curChar(),L=lookOf(ch),O=S3.mod&&S3.mod.LOOK_OPTIONS,built={man:'light',woman:'deep'}[ch];
+  const sw=(k,v,c,l,on)=>`<button class="swatch ${on?'on':''}" style="--c:${c}" data-a="lookset" data-k="${k}" data-v="${v}" aria-label="${l}" title="${l}"></button>`;
+  const orig=k=>`<button class="chip ${L[k]?'':'on'}" data-a="lookset" data-k="${k}" data-v="">Original</button>`;
+  $('page').innerHTML=`<div class="pg-top"><button class="iconbtn" data-a="back" aria-label="Back">${ICON_BACK}</button></div>
+  <div class="scroll"><div class="pg-img look-img" data-ex="idle"></div><div class="pg-body"><h1>Appearance</h1>
+  ${O?`<div class="fsl">Character</div><div class="settings">${genderChips()}</div>
+  <div class="fsl">Skin tone</div><div class="swatches">${O.skin.map(([v,l,c])=>sw('skin',v,c,l,(L.skin||built)===v)).join('')}</div>
+  <div class="fsl">Hair colour</div><div class="swatches">${orig('hair')}${O.hair.map(([c,l])=>sw('hair',c,c,l,L.hair===c)).join('')}</div>
+  <div class="fsl">${ch==='man'?'T-shirt':'Outfit'} colour</div><div class="swatches">${orig('top')}${O.top.map(([c,l])=>sw('top',c,c,l,L.top===c)).join('')}</div>
+  <div class="fsl">Hair style</div><p class="mut" style="margin:2px 0 0">More hair styles and clothes are on the way.</p>
+  <button class="pill ghost block" style="margin-top:26px" data-a="lookreset">Back to the original look</button>`:`<p class="mut">${S3.failed?'3D isn’t available on this device.':'Loading…'}</p>`}
+  </div></div>`;
+  if(!O&&!S3.failed)s3init().then(()=>{if(LAYERS[LAYERS.length-1]==='page'&&PGST[PGST.length-1]===drawLook)drawLook()});
+  s3mount();
 }
 const everyTxt=n=>n===1?'Every day':`Every ${n} days`;
 const schedChips=pid=>SCHED_OPT[pid].map(n=>`<button class="chip ${every(pid)===n?'on':''}" data-a="sched" data-p="${pid}" data-n="${n}">${everyTxt(n)}</button>`).join('');
@@ -1118,7 +1148,7 @@ function schedCard(){
   ${Object.values(PROGS).map(P=>`<div class="fsl">${P.name}</div><div class="settings">${schedChips(P.id)}</div>`).join('')}</div>`}
 function settingsCard(){
   return `<div class="card" style="margin-top:18px"><h3>Rest between sets</h3>
-  <div class="settings">${[30,60,90,120].map(s=>`<button class="chip ${String(SET.rest)===String(s)?'on':''}" data-a="restset" data-s="${s}">${s} s</button>`).join('')}
+  <div class="settings">${[30,45,60,90,120].map(s=>`<button class="chip ${String(SET.rest)===String(s)?'on':''}" data-a="restset" data-s="${s}">${s} s</button>`).join('')}
   <button class="chip ${SET.sound?'on':''}" data-a="sound">Sound ${SET.sound?'on':'off'}</button></div></div>`;
 }
 function rulesCard(){
@@ -1292,7 +1322,7 @@ function startWk(i,p){WK.p=p||'strength';
   WK.setup=false;WK.i=i;
   if(!LAYERS.includes('wk'))openLayer('wk');renderWk(0);
 }
-function segsHTML(){const M=WM(),n=M.length;return Array.from({length:WN()},(_,k)=>`<i data-a="wkgo" data-i="${k}" class="${k<WK.i?'past':k===WK.i?'cur':''} ${k<n&&wDone(M[k])?'done':''}"></i>`).join('')}
+function segsHTML(){const M=WM(),n=M.length,N=WN();return Array.from({length:N},(_,k)=>`<i data-a="wkgo" data-i="${k}" class="${k<WK.i?'past':k===WK.i?'cur':''} ${k<n&&wDone(M[k])?'done':''}"></i>`).join('')+'<i class="ghost"></i>'.repeat(Math.max(0,4-N))}
 function renderWk(dir){
   const M=WM(),n=M.length,i=WK.i;let body;
   const step=lbl=>`<div class="wkstep"><div class="segs" id="wkSegs">${segsHTML()}</div><span>${lbl}</span></div>`;
@@ -1443,12 +1473,14 @@ function itemRemove(kind,id){
 }
 function renderSettings(){
   const tags=L=>L.length?`<div class="ptags">${L.map(x=>`<span>${esc(x.name)}</span>`).join('')}</div>`:'<div class="v mut">None yet</div>';
-  $('v-settings').innerHTML=`<h1>Settings</h1><div class="rowh" style="margin-top:22px"><h3>Your profile</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
+  $('v-settings').innerHTML=`<h1>Settings</h1><h2 class="sech">Profile</h2><div class="rowh" style="margin-top:14px"><h3>You</h3><button class="pill ${PROF_EDIT?'':'ghost '}sm" data-a="profedit">${PROF_EDIT?'Done':'Edit'}</button></div>
   ${PROF_EDIT?`${profileCard()}${listCard('habits')}`:`<div class="card"><div class="prow"><div class="k">Name</div><div class="v">${PROF.name?esc(PROF.name):'<span class="mut">Not set</span>'}</div></div>
    <div class="prow"><div class="k">Daily habits</div>${tags(PROF.habits)}</div></div>`}
-  ${schedCard()}${charCard()}${themeCard()}${settingsCard()}${SY.user||SET.syncUid?'':backupCard()}${syncCard()}${peopleCard()}
+  ${schedCard()}${themeCard()}${settingsCard()}<div class="rowh"><h3>Account</h3></div>${SY.user||SET.syncUid?'':backupCard()}${syncCard()}${peopleCard()}
+  <h2 class="sech">Character</h2><div class="sub" style="margin:6px 0 12px">Who demonstrates the exercises.</div>${charCard()}
   <a class="card" href="lab/3d/" style="display:block;text-decoration:none;color:inherit;margin-top:18px"><h3>3D lab <span class="mut" style="font-weight:var(--w-body);font-size:.85rem">· experimental</span></h3><div class="sub" style="margin:0">Try 3D characters doing the exercises ›</div></a>
   <p class="mut center" style="font-size:.82rem;margin-top:18px">Train at Home · your data is private to you</p>`;
+  s3mount();
 }
 
 /* ---------- keeping data safe ---------- */
@@ -1625,7 +1657,7 @@ let TAB='today';
 function show(t,keepScroll){
   TAB=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='v-'+t));
-  ({today:renderToday,strength:renderStrength,mobility:renderMobility,log:renderLog,settings:renderSettings})[t]();
+  ({today:renderToday,strength:renderStrength,mobility:renderMobility,log:renderLog,settings:renderSettings})[t]();if(t!=='settings')s3mount(); // the Settings preview lets go of the 3D view
   pruneFigs();if(!keepScroll)scrollTo(0,0);libSpy();
 }
 
@@ -1699,7 +1731,12 @@ document.addEventListener('click',ev=>{
     if(LAYERS[LAYERS.length-1]==='page'&&PGST.length)PGST[PGST.length-1]();else show(TAB,true);break;
   case 'restset':SET.rest=+b.dataset.s;store.set(K.set,SET);document.querySelectorAll('[data-a="restset"]').forEach(x=>x.classList.toggle('on',x.dataset.s===String(SET.rest)));break;
   case 'theme':SET.theme=b.dataset.c;store.set(K.set,SET);applyTheme(SET.theme);document.querySelectorAll('[data-a="theme"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.theme));break;
-  case 'char3':SET.char=b.dataset.c;store.set(K.set,SET);document.querySelectorAll('[data-a="char3"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.char));if(S3.mod)s3rig(SET.char).catch(()=>{});break;
+  case 'char3':SET.char=b.dataset.c;store.set(K.set,SET);document.querySelectorAll('[data-a="char3"]').forEach(x=>x.classList.toggle('on',x.dataset.c===SET.char));if(S3.mod)s3rig(SET.char).catch(()=>{});
+    if(LAYERS[LAYERS.length-1]==='page'&&PGST[PGST.length-1]===drawLook)drawLook();else s3mount();break;
+  case 'look':openLook();break;
+  case 'lookset':{const ch=curChar(),L=lookOf(ch),k=b.dataset.k,v=b.dataset.v;if(v)L[k]=v;else delete L[k];lookApply(ch);
+    b.parentNode.querySelectorAll('[data-a="lookset"]').forEach(x=>x.classList.toggle('on',x===b));break}
+  case 'lookreset':{const ch=curChar();SET.look[ch]={};lookApply(ch);drawLook();break}
   case 'sound':SET.sound=!SET.sound;store.set(K.set,SET);b.classList.toggle('on',SET.sound);b.textContent='Sound '+(SET.sound?'on':'off');unlockAudio();beep(880,.1);break;
   case 'rest+':R.end+=15000;R.total+=15;if(!R.timer){clearTimeout(R.hideT);$('rest').classList.remove('go');R.end=Date.now()+15000;R.total=15;R.timer=setInterval(tickRest,250)}tickRest();break;
   case 'restskip':hideRest();break;
